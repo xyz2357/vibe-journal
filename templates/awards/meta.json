@@ -1,0 +1,26 @@
+{
+  "id": "awards",
+  "order": 15,
+  "stage": "A",
+  "name": {
+    "zh": "颁奖典礼",
+    "en": "Award night"
+  },
+  "desc": {
+    "zh": "VIBE 颁奖典礼：幕布与聚光灯，逐个奖项公布提名与得主，附获奖感言。",
+    "en": "The VIBE Awards: curtains and spotlights, nominees and a revealed winner per category, plus acceptance speeches."
+  },
+  "slots": [
+    "opening",
+    "speeches",
+    "closing"
+  ],
+  "fit": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "kind": "overview",
+  "density": "mixed",
+  "art": "ok"
+}

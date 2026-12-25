@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Climate Bulletin</title>
+<!--
+  Style: weather (a national weather bureau's climate bulletin).
+  Text slots (all optional, each has a data-driven default):
+    summary    string   公报摘要 / bulletin summary paragraph
+    outlook    string   展望段落 / outlook paragraph (the forecast disclaimer is always appended by the template)
+    typhoon    string   台风段落 / the paragraph about the peak-month "typhoon"
+    stormName  string   台风名 / override for the generated storm name (default: top motif of the peak period, else a playful word)
+  Mapping: precipitation = new projects per bucket (month, or week for small data); temperature = projects
+  still active in that bucket; sunshine peak = busiest hour; night frost = activity 0:00-4:59; record highs =
+  busiest days; satellite cloud map = the 7x24 heat grid; dried-up rivers = VJ.agg.ruins; outlook = VJ.agg.fit.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!--VJ:HEAD-->
+<style>
+:root {
+  --paper: #eef3f7; --plate: #fbfdfe; --ink: #0f2236; --ink-2: #435569; --muted: #6f7f90;
+  --rule: #d3dde6; --rule-2: #aebccb; --grid: #e2e9ef; --navy: #12396b; --navy-ink: #12396b;
+  --rain: #2f7fcf; --temp: #d9650b; --sun: #e0a100; --frost: #4b8fd8; --storm: #c62828;
+  --lv-blue: #1d6fb8; --lv-yellow: #b88a00; --lv-orange: #d9650b; --lv-red: #c62828;
+  --chip-blue: #e3f0fb; --chip-yellow: #fdf3d2; --chip-orange: #fde6d3; --chip-red: #fbdcdc;
+  --vj-tip-bg: #ffffff; --vj-tip-fg: #0f2236; --vj-tip-border: #d3dde6;
+  --f-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, "SF Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0c141d; --plate: #121c28; --ink: #e8eef4; --ink-2: #aebccb; --muted: #7e8fa1;
+    --rule: #25344a; --rule-2: #36485f; --grid: #1c2938; --navy: #86b6ef; --navy-ink: #8fbdf2;
+    --rain: #4a9be8; --temp: #f08a3c; --sun: #f2bd2e; --frost: #6aa8ee; --storm: #f06565;
+    --lv-blue: #6aa8ee; --lv-yellow: #f2bd2e; --lv-orange: #f08a3c; --lv-red: #f06565;
+    --chip-blue: #14283e; --chip-yellow: #33290c; --chip-orange: #35200d; --chip-red: #381717;
+    --vj-tip-bg: #1b2735; --vj-tip-fg: #e8eef4; --vj-tip-border: #2c3d52; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0c141d; --plate: #121c28; --ink: #e8eef4; --ink-2: #aebccb; --muted: #7e8fa1;
+  --rule: #25344a; --rule-2: #36485f; --grid: #1c2938; --navy: #86b6ef; --navy-ink: #8fbdf2;
+  --rain: #4a9be8; --temp: #f08a3c; --sun: #f2bd2e; --frost: #6aa8ee; --storm: #f06565;
+  --lv-blue: #6aa8ee; --lv-yellow: #f2bd2e; --lv-orange: #f08a3c; --lv-red: #f06565;
+  --chip-blue: #14283e; --chip-yellow: #33290c; --chip-orange: #35200d; --chip-red: #381717;
+  --vj-tip-bg: #1b2735; --vj-tip-fg: #e8eef4; --vj-tip-border: #2c3d52; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75; }
+.wrap { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; }
+.col { max-width: 720px; }
+p { margin: 0 0 12px; }
+/* header */
+.mast { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 16px; align-items: center; border-top: 6px solid var(--navy); border-bottom: 2px solid var(--navy); padding: 14px 0; }
+.seal { width: 76px; height: 76px; }
+.seal circle.o { fill: none; stroke: var(--navy); stroke-width: 3; }
+.seal circle.i { fill: none; stroke: var(--navy); stroke-width: 1; }
+.seal path { fill: none; stroke: var(--rain); stroke-width: 3; stroke-linecap: round; }
+.seal .st { fill: var(--temp); }
+.seal text { fill: var(--navy); font-family: var(--f-mono); font-size: 7.5px; letter-spacing: .5px; }
+.bureau { font-family: var(--f-display); font-weight: 900; font-size: clamp(19px, 5vw, 28px); letter-spacing: .06em; line-height: 1.3; color: var(--navy-ink); }
+.bureau small { display: block; font-family: var(--f-mono); font-weight: 400; font-size: 11px; letter-spacing: .12em; color: var(--muted); margin-top: 2px; }
+.issueline { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 18px; font-family: var(--f-mono); font-size: 12px; color: var(--ink-2); padding: 8px 0; border-bottom: 1px solid var(--rule-2); }
+.banner { margin-top: 14px; padding: 8px 12px; border: 1px dashed var(--lv-blue); color: var(--navy-ink); font-size: 13.5px; border-radius: 4px; background: var(--chip-blue); }
+h1 { font-family: var(--f-display); font-weight: 900; font-size: clamp(25px, 6vw, 38px); line-height: 1.3; margin: 22px 0 6px; text-wrap: balance; }
+.sub { color: var(--ink-2); margin: 0 0 8px; font-size: 15px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); border: 1px solid var(--rule-2); background: var(--plate); margin-top: 18px; }
+.stat { padding: 10px 14px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 0 -1px -1px 0; }
+.stat .v { font-family: var(--f-mono); font-size: 26px; font-weight: 500; line-height: 1.2; color: var(--navy-ink); }
+.stat .v small { font-size: 12px; color: var(--ink-2); margin-left: 3px; }
+.stat .l { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+/* sections */
+section { margin-top: 44px; }
+h2.sec { display: flex; align-items: baseline; gap: 10px; font-family: var(--f-display); font-weight: 900; font-size: 22px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--navy); color: var(--navy-ink); }
+h2.sec .n { font-family: var(--f-mono); font-weight: 500; font-size: 14px; background: var(--navy); color: var(--paper); padding: 0 8px; border-radius: 2px; line-height: 1.7; }
+.lead { color: var(--ink-2); }
+.summary { background: var(--plate); border: 1px solid var(--rule); border-left: 5px solid var(--navy); padding: 14px 18px; font-family: var(--f-display); font-weight: 600; font-size: 16px; line-height: 1.95; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; line-height: 1.6; }
+/* badges */
+.badges { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.warn { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 10px 12px; border: 1px solid var(--c); border-left: 6px solid var(--c); background: var(--bg); border-radius: 3px; }
+.warn svg { width: 34px; height: 34px; color: var(--c); }
+.warn .w { font-weight: 700; font-size: 15px; line-height: 1.4; }
+.warn .w em { font-style: normal; display: inline-block; margin-left: 6px; font-family: var(--f-mono); font-size: 11.5px; font-weight: 500; padding: 0 6px; border: 1px solid var(--c); border-radius: 2px; color: var(--ink); background: var(--plate); vertical-align: 1px; }
+.warn .d { font-size: 13.5px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+.lv-blue { --c: var(--lv-blue); --bg: var(--chip-blue); } .lv-yellow { --c: var(--lv-yellow); --bg: var(--chip-yellow); }
+.lv-orange { --c: var(--lv-orange); --bg: var(--chip-orange); } .lv-red { --c: var(--lv-red); --bg: var(--chip-red); }
+.badge { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 6px; border: 1px solid var(--c); background: var(--bg); border-radius: 3px; font-weight: 700; font-size: 13.5px; }
+.badge svg { width: 16px; height: 16px; color: var(--c); }
+.clear { padding: 10px 14px; border: 1px dashed var(--rule-2); color: var(--ink-2); background: var(--plate); border-radius: 3px; font-size: 14px; }
+/* figures and plates */
+figure { margin: 18px 0 0; min-width: 0; }
+figcaption { margin-bottom: 8px; }
+figcaption .t { font-weight: 700; font-size: 15px; line-height: 1.5; }
+figcaption .t span { font-family: var(--f-mono); color: var(--navy-ink); margin-right: 8px; }
+figcaption .d { font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
+.plate { background: var(--plate); border: 1px solid var(--rule); border-radius: 3px; padding: 12px 12px 6px; }
+.chart { width: 100%; min-width: 0; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--ink-2); margin: 0 0 8px; }
+.legend i { display: inline-block; width: 12px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; }
+.legend i.ln { height: 3px; vertical-align: 3px; border-radius: 0; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }
+svg text { font-family: var(--f-body); fill: var(--ink-2); font-size: 11.5px; }
+svg .ax { fill: var(--muted); font-size: 10.5px; font-family: var(--f-mono); }
+svg .ann { fill: var(--ink); font-size: 12px; font-weight: 700; }
+svg .grid { stroke: var(--grid); stroke-width: 1; }
+svg .base { stroke: var(--rule-2); stroke-width: 1; }
+svg .rain { fill: var(--rain); } svg .rain.pk { fill: var(--storm); }
+svg .tline { fill: none; stroke: var(--temp); stroke-width: 2.2; stroke-linejoin: round; }
+svg .tdot { fill: var(--plate); stroke: var(--temp); stroke-width: 2; }
+svg .sunb { fill: var(--sun); } svg .nightb { fill: var(--frost); } svg .dayb { fill: var(--rain); opacity: .55; }
+svg .hit { fill: transparent; }
+svg .pkline { stroke: var(--storm); stroke-width: 1; stroke-dasharray: 3 3; }
+/* storm card */
+.storm { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 18px; background: var(--plate); border: 1px solid var(--rule); border-top: 4px solid var(--c, var(--lv-orange)); padding: 16px; border-radius: 3px; }
+.vortex { width: 96px; height: 96px; color: var(--c); }
+.vortex g { transform-origin: 50px 50px; }
+@media (prefers-reduced-motion: no-preference) { .vortex g { animation: spin 14s linear infinite; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 520px) { .storm { grid-template-columns: minmax(0, 1fr); } .vortex { width: 72px; height: 72px; } }
+.storm h3 { font-family: var(--f-display); font-weight: 900; font-size: 24px; margin: 0 0 4px; line-height: 1.3; overflow-wrap: anywhere; }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px 14px; margin: 10px 0; }
+.kv div { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+.kv b { display: block; font-family: var(--f-mono); font-size: 17px; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chips span, .ruins code { font-size: 13px; padding: 1px 9px; border: 1px solid var(--rule-2); border-radius: 3px; background: var(--paper); color: var(--ink-2); overflow-wrap: anywhere; }
+.ruins { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ruins code { font-family: var(--f-mono); border-style: dashed; }
+/* satellite panel: deliberately dark in both themes */
+.sat { background: #07162b; border: 1px solid #20395c; border-radius: 3px; padding: 12px 12px 8px; }
+.sat svg text { fill: #9fb6d1; } .sat svg .ax { fill: #86a0c0; }
+.sat .legend { color: #b7c8dc; }
+.satbar { display: inline-block; width: 110px; height: 10px; vertical-align: -1px; margin: 0 6px; border-radius: 2px; background: linear-gradient(90deg, rgba(120,170,220,.25), #bcd8f2, #fff, #ffd27a); }
+/* tables */
+.tablewrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 3px; background: var(--plate); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 500; letter-spacing: .06em; background: var(--paper); }
+td.n, th.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.k { white-space: nowrap; font-family: var(--f-mono); font-size: 12.5px; color: var(--ink-2); }
+tr.pk td { background: var(--chip-red); }
+.disclaimer { margin-top: 14px; padding: 10px 14px; border: 1px dashed var(--rule-2); color: var(--ink-2); font-size: 13px; background: var(--plate); }
+footer { margin-top: 48px; padding-top: 12px; border-top: 2px solid var(--navy); font-size: 12.5px; color: var(--muted); }
+@media print { .vortex g { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, P, DAY, esc, num } = VJ;
+  const zh = lang === "zh";
+  const t = VJ.i18n({
+    zh: {
+      bureau: "全国氛围气象局", bureauEn: "NATIONAL VIBE WEATHER BUREAU",
+      issue: v => `气候公报 第 ${v.no} 号`, issued: v => `发布日期：${v.d}`, period: v => `统计时段：${v.a} 至 ${v.b}`,
+      title: v => v.small ? `${v.subject}创作站 · 近期天气简报` : `${v.subject}创作站 · 气候公报`,
+      sub: v => `本站共观测到 ${v.n} 个新项目，观测时长 ${v.span}。以下天气术语均为玩笑，数据均为实测。`,
+      months: v => `${v.n} 个月`, weeks: v => `${v.n} 周`,
+      bannerA: "资料预报：站点仍在整理观测记录，分类与完成度稍后补发。", bannerB: v => `资料预报：已整理 ${v.k} / ${v.n} 个项目，其余仍在核对。`,
+      statP: "总降水量", statPD: "降水日数", statMax: v => `日最大降水（${v.d}）`, statSun: "日照峰值", statFrost: "夜间霜冻",
+      mm: "mm", d: "天", times: "次",
+      sSummary: "公报摘要", sWarn: "预警信号", sRain: v => v.week ? "逐周降水与气温" : "逐月降水与气温", sStorm: "台风路径与登陆", sClim: "气候态：日照与霜冻",
+      sSat: "卫星云图", sRec: "极值记录", sDry: "河流干涸情况", sOut: "未来展望", sTab: "附表：逐期站点数据",
+      fig: "图", tab: "表",
+      warnNone: "当前无任何预警信号生效，天气平稳。",
+      lvB: "蓝色", lvY: "黄色", lvO: "橙色", lvR: "红色", lvTag: v => `${v.l}预警`,
+      wTyphoon: v => `台风${v.l}预警`, wFrost: v => `夜间霜冻${v.l}预警`, wHigh: v => `高温纪录${v.l}预警`, wDry: v => `干旱${v.l}预警`,
+      wTyphoonD: v => `「${v.name}」于${v.p}登陆，一期内新增 ${v.n} 个项目。`,
+      wFrostD: v => `凌晨 0–5 点共出现 ${v.n} 次活动，占全部观测的 ${v.p}%，最强时段在${v.h}。`,
+      wHighD: v => `${v.d}单日新增 ${v.n} 个项目，为本站历史最高日降水。`,
+      wDryD: v => `${v.n} 条河流（项目）只剩会话记录，河床已干涸。`,
+      legRain: v => `降水量（mm，1 mm = 1 个新项目${v.w ? "，按周统计" : ""}）`, legTemp: "气温（℃，1 ℃ = 1 个仍在活动的项目）",
+      rainT: v => `${v.w ? "逐周" : "逐月"}降水量与气温`, rainD: v => `${v.pk}降水最强，达 ${v.n} mm；气温最高出现在${v.tk}，为 ${v.tn} ℃。`,
+      rainD0: "尚无足够的观测记录。",
+      weekN: v => `第 ${v.k} 周`, peakTag: "台风登陆",
+      stormNoneP: "本时段没有任何一期明显偏强，本站未命名风暴。风平浪静，适合出海。",
+      stormTitle: v => `台风「${v.name}」`, stormP: v => `${v.p}${v.wk ? "" : ""}受强对流影响，本站新增项目 ${v.n} 个，占全部降水的 ${v.pc}%，为本时段最强降水过程。`,
+      stormGen: "命名依据", stormGenMotif: "本期最常出现的母题", stormGenWord: "本局备用名单",
+      kvLand: "登陆时间", kvRain: "过程降水量", kvShare: "占总降水", kvInt: "强度", kvName: "命名",
+      intS: "超强台风", intM: "强台风", intL: "台风", intX: "热带风暴",
+      eye: "风眼附近的项目",
+      sunT: v => `逐时活动量（${v.src}，n = ${v.n}）`, sunD: v => `日照峰值出现在${v.h}，共 ${v.n} 次；最安静的是${v.q}。`,
+      wdT: "逐星期活动量", wdD: v => `周${v.a}最忙${v.b ? `，周${v.b}最闲` : ""}。`,
+      srcCommits: "git 提交", srcPrompts: "输入",
+      sunLab: "日照峰值", frostLab: "夜间霜冻时段（0–5 时）", dayLab: "其余时段",
+      heatNote: v => v.src === "commits" ? "提交时间包含 AI 代为提交的部分，这是「你和你的 AI」的作息。" : "按在 Claude Code 里输入的时间统计。",
+      noHeat: "本站未取得足够的逐时观测数据，气候态与云图暂缺。",
+      hour: h => `${h} 时`, hourL: h => h === 0 ? "午夜 0 点" : h < 6 ? `凌晨 ${h} 点` : h < 12 ? `上午 ${h} 点` : h === 12 ? "中午 12 点" : h < 18 ? `下午 ${h - 12} 点` : `晚上 ${h - 12} 点`,
+      wd: w => `周${w}`,
+      satT: v => `红外云图（周 × 时，n = ${v.n}）`, satD: "云越厚越白，核心偏黄的地方就是对流最强的时段。横向为一天的 24 小时，纵向为星期。",
+      satLess: "晴", satMore: v => `浓积云（单格最多 ${v.n} 次）`,
+      recT: "单日降水极值榜", recD: v => `按单日新增项目数排序，取前 ${v.n} 名。`, thRank: "名次", thDate: "日期", thN: "降水量", thWho: "当日项目",
+      recNone: "没有哪天出现一天多个新项目的情形，无高温纪录。",
+      dryP: "以下河流只在 AI 工具的会话记录里留下过水迹，河道本身已经不在，来源无从考证，本局列为「干涸待勘」。",
+      outDefault: v => `${v.a}${v.b}`,
+      outFit: v => `按现有降水趋势外推，新增项目数大约每 ${v.d} 天翻一番，第 ${v.target} 个项目预计在 ${v.date}前后出现。`,
+      outHeat: v => `气候态显示，${v.h}前后仍是最可能出现强对流的时段。`,
+      outNoFit: "现有观测不足以建立可靠的趋势模型，本局暂不作定量预报。",
+      outConf: v => `拟合优度 R² = ${v.r2}`,
+      disc: "预报免责声明：以上展望是对过去数据的简单外推，天气（和灵感）都可能随时变化。本局不对外推结果负责，出门请自带伞。",
+      sumA: v => `${v.a} 至 ${v.b}，本站共观测到 ${v.n} 个新项目（累计降水 ${v.n} mm）。`,
+      sumStorm: v => `${v.p}受台风「${v.name}」影响降水最强，达 ${v.pn} mm，占总量的 ${v.pc}%。`,
+      sumSun: v => `日照峰值出现在${v.h}。`, sumFrost: v => `凌晨 0–5 点有 ${v.n} 次活动，已发布夜间霜冻预警。`,
+      sumRec: v => `${v.d}单日降水 ${v.n} mm，为本站极值。`, sumDry: v => `另有 ${v.n} 条河流干涸。`,
+      sumQuiet: "整体天气平稳。",
+      ttl: "站点数据", thPeriod: "时段", thRain: "降水", thTemp: "气温", thWx: "代表项目",
+      footer: v => `数据截至 ${v.to}。所有气象术语纯属比喻；降水 = 新增项目数，气温 = 仍在活动的项目数。`,
+      none: "—", unnamed: "无名项目",
+    },
+    en: {
+      bureau: "National Vibe Weather Bureau", bureauEn: "CLIMATE SERVICES DIVISION",
+      issue: v => `Climate Bulletin No. ${v.no}`, issued: v => `Issued: ${v.d}`, period: v => `Period: ${v.a} to ${v.b}`,
+      title: v => v.small ? `${v.subject} Station: Recent Weather Brief` : `${v.subject} Station: Climate Bulletin`,
+      sub: v => `The station recorded ${v.n} new projects over ${v.span}. Weather terms are jokes; the numbers are observed.`,
+      months: v => `${v.n} months`, weeks: v => `${v.n} weeks`,
+      bannerA: "Preliminary: the station is still collating records. Categories and status will follow.", bannerB: v => `Preliminary: ${v.k} of ${v.n} projects collated so far.`,
+      statP: "total precipitation", statPD: "days with precipitation", statMax: v => `max daily (${v.d})`, statSun: "sunshine peak", statFrost: "night frost",
+      mm: "mm", d: " days", times: "",
+      sSummary: "Summary", sWarn: "Warnings in effect", sRain: v => v.week ? "Weekly precipitation and temperature" : "Monthly precipitation and temperature", sStorm: "Typhoon track and landfall", sClim: "Climatology: sunshine and frost",
+      sSat: "Satellite imagery", sRec: "Records", sDry: "Drought report", sOut: "Outlook", sTab: "Appendix: station data by period",
+      fig: "Fig.", tab: "Table",
+      warnNone: "No warnings are in effect. Conditions are calm.",
+      lvB: "Blue", lvY: "Yellow", lvO: "Orange", lvR: "Red", lvTag: v => `${v.l} alert`,
+      wTyphoon: v => `Typhoon warning`, wFrost: v => `Night frost warning`, wHigh: v => `Record high warning`, wDry: v => `Drought warning`,
+      wTyphoonD: v => `"${v.name}" made landfall ${v.p}, adding ${v.n} projects in one period.`,
+      wFrostD: v => `${v.n} events fell between midnight and 5 am (${v.p}% of observations), strongest at ${v.h}.`,
+      wHighD: v => `${v.n} new projects on ${v.d}, the station's highest daily precipitation.`,
+      wDryD: v => `${v.n} rivers (projects) survive only in session records. Riverbeds dry.`,
+      legRain: v => `Precipitation (mm; 1 mm = 1 new project${v.w ? ", by week" : ""})`, legTemp: "Temperature (°C; 1 °C = 1 project still active)",
+      rainT: v => `Precipitation and temperature by ${v.w ? "week" : "month"}`, rainD: v => `Heaviest rain in ${v.pk} at ${v.n} mm; warmest in ${v.tk} at ${v.tn} °C.`,
+      rainD0: "Not enough observations yet.",
+      weekN: v => `Wk ${v.k}`, peakTag: "landfall",
+      stormNoneP: "No period stood out enough to earn a name. Calm seas, good for sailing.",
+      stormTitle: v => `Typhoon ${v.name}`, stormP: v => `${v.p}: driven by strong convection, the station gained ${v.n} projects, ${v.pc}% of all precipitation and the strongest event on record.`,
+      stormGen: "Named after", stormGenMotif: "top motif of the period", stormGenWord: "the bureau's spare-name list",
+      kvLand: "Landfall", kvRain: "Event rainfall", kvShare: "Share of total", kvInt: "Intensity", kvName: "Naming",
+      intS: "Super typhoon", intM: "Severe typhoon", intL: "Typhoon", intX: "Tropical storm",
+      eye: "Projects near the eye",
+      sunT: v => `Activity by hour (${v.src}, n = ${v.n})`, sunD: v => `Sunshine peaks at ${v.h} with ${v.n}; quietest at ${v.q}.`,
+      wdT: "Activity by weekday", wdD: v => `${v.a} is busiest${v.b ? `, ${v.b} quietest` : ""}.`,
+      srcCommits: "git commits", srcPrompts: "prompts",
+      sunLab: "sunshine peak", frostLab: "night frost hours (0–5)", dayLab: "other hours",
+      heatNote: v => v.src === "commits" ? "Commit times include commits the AI made for you: this is you-and-your-AI's rhythm." : "Based on when you typed into Claude Code.",
+      noHeat: "Not enough hourly observations: climatology and satellite imagery unavailable.",
+      hour: h => `${h}:00`, hourL: h => h === 0 ? "midnight" : h < 12 ? `${h} am` : h === 12 ? "noon" : `${h - 12} pm`,
+      wd: w => w,
+      satT: v => `Infrared imagery (weekday × hour, n = ${v.n})`, satD: "Thicker cloud is whiter; yellowish cores mark the strongest convection. Horizontal: 24 hours; vertical: weekday.",
+      satLess: "clear", satMore: v => `deep convection (max ${v.n} per cell)`,
+      recT: "Daily precipitation records", recD: v => `Ranked by new projects in a day; top ${v.n}.`, thRank: "Rank", thDate: "Date", thN: "Rain", thWho: "Projects that day",
+      recNone: "No day saw more than one new project, so no record highs.",
+      dryP: "These rivers left traces only in AI tool session records. The channels themselves are gone and sources cannot be verified; filed as \"dry, pending survey\".",
+      outDefault: v => `${v.a} ${v.b}`,
+      outFit: v => `Extrapolating the precipitation trend, new projects double about every ${v.d} days and project #${v.target} is expected around ${v.date}.`,
+      outHeat: v => `Climatology suggests ${v.h} remains the likeliest window for strong convection.`,
+      outNoFit: "Observations are too thin for a reliable trend model; no quantitative forecast is issued.",
+      outConf: v => `Goodness of fit R² = ${v.r2}`,
+      disc: "Forecast disclaimer: the outlook is a simple extrapolation of past data. Weather (and inspiration) can change at any time. The bureau accepts no responsibility; bring an umbrella.",
+      sumA: v => `From ${v.a} to ${v.b} the station recorded ${v.n} new projects (${v.n} mm of precipitation).`,
+      sumStorm: v => `${v.p} was the wettest at ${v.pn} mm (${v.pc}% of the total), under Typhoon ${v.name}.`,
+      sumSun: v => `Sunshine peaked at ${v.h}.`, sumFrost: v => `${v.n} night events between midnight and 5 am triggered a night frost warning.`,
+      sumRec: v => `${v.n} mm fell on ${v.d}, a station record.`, sumDry: v => `${v.n} more rivers have dried up.`,
+      sumQuiet: "Conditions were calm overall.",
+      ttl: "Station data", thPeriod: "Period", thRain: "Rain", thTemp: "Temp", thWx: "Notable projects",
+      footer: v => `Data as of ${v.to}. All weather terms are metaphors: precipitation = new projects, temperature = projects still active.`,
+      none: "—", unnamed: "unnamed",
+    },
+  });
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const sep = zh ? "、" : ", ";
+  const fmtD = s => VJ.fmtDate(s);
+  const subject = meta.subject || (zh ? "你" : "You");
+  const issueNo = (meta.issue && meta.issue.no) || 1;
+  const toD = P(agg.to);
+  const small = agg.tier === "small" || agg.monthly.length < 3;
+  const spanTxt = agg.spanDays < 60 ? t("weeks", { n: Math.max(1, Math.round(agg.spanDays / 7)) }) : t("months", { n: Math.max(1, Math.round(agg.spanDays / 30.44)) });
+  const titleText = t("title", { subject: zh ? subject : subject.charAt(0).toUpperCase() + subject.slice(1), small: agg.tier === "small" });
+  document.title = `${t("bureau")} · ${titleText}`;
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+
+  function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  let secNo = 0, figNo = 0;
+  function section(id, title, cls) {
+    const s = h("section", cls || ""); s.id = id;
+    s.appendChild(h("h2", "sec", `<span class="n">${++secNo}</span>${esc(title)}`));
+    app.appendChild(s); return s;
+  }
+  function figure(parent, title, desc) {
+    const f = h("figure");
+    f.appendChild(h("figcaption", "", `<div class="t"><span>${t("fig")} ${++figNo}</span>${esc(title)}</div>${desc ? `<div class="d">${esc(desc)}</div>` : ""}`));
+    parent.appendChild(f); return f;
+  }
+  function plate(f, legendHtml, cls) {
+    const p = h("div", cls || "plate");
+    if (legendHtml) p.appendChild(h("div", "legend", legendHtml));
+    const c = h("div", "chart"); p.appendChild(c); f.appendChild(p); return c;
+  }
+  const slotStr = (slot, fb) => { const v = VJ.text(slot, fb); return Array.isArray(v) ? v.join(zh ? "" : " ") : String(v); };
+  const draws = [];
+
+  /* ---------- icons ---------- */
+  const ICON = {
+    storm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 3-6 7-5M12 14c0 4-3 6-7 5M10 12c-4 0-6-3-5-7M14 12c4 0 6 3 5 7"/></svg>',
+    frost: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg>',
+    heat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
+    dry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3c3 4 6 7 6 10.5a6 6 0 0 1-12 0C6 10 9 7 12 3z"/><path d="M4 4l16 16"/></svg>',
+  };
+  const LV = [["blue", "lvB"], ["yellow", "lvY"], ["orange", "lvO"], ["red", "lvR"]];
+  const lvName = i => t(LV[i][1]);
+  const warn = (icon, key, lvI, desc) => `<div class="warn lv-${LV[lvI][0]}">${ICON[icon]}<div><div class="w">${esc(t(key, { l: lvName(lvI) }))}<em>${esc(lvName(lvI))}</em></div><div class="d">${esc(desc)}</div></div></div>`;
+
+  /* ---------- buckets (month, or week for small data) ---------- */
+  const buckets = [];
+  if (agg.n) {
+    if (!small) {
+      agg.monthly.forEach(m => {
+        const s = P(m.ym + "-01"), e = new Date(s.getFullYear(), s.getMonth() + 1, 0);
+        buckets.push({ key: m.ym, start: s, end: e, born: m.items, label: VJ.fmtMonth(m.ym, "short"), full: VJ.fmtMonth(m.ym) });
+      });
+    } else {
+      const w = Math.max(1, Math.ceil((+P(agg.to) - +P(agg.first)) / DAY / 7 + 1e-9));
+      for (let k = 0; k < Math.max(1, w); k++) {
+        const s = new Date(+P(agg.first) + k * 7 * DAY), e = new Date(+s + 6 * DAY);
+        buckets.push({ key: "w" + k, start: s, end: e, born: items.filter(i => +P(i.date) >= +s && +P(i.date) <= +e), label: VJ.fmtDate(s, "short"), full: t("weekN", { k: k + 1 }) + (zh ? "（" : " (") + VJ.fmtDate(s, "short") + (zh ? "起）" : ")") });
+      }
+    }
+    buckets.forEach(b => {
+      b.n = b.born.length;
+      b.active = items.filter(i => +P(i.date) <= +b.end && +P(i.last || i.date) >= +b.start).length;
+    });
+  }
+  const maxN = buckets.reduce((m, b) => Math.max(m, b.n), 0);
+  const maxA = buckets.reduce((m, b) => Math.max(m, b.active), 0);
+  const peak = buckets.reduce((b, x) => (!b || x.n > b.n ? x : b), null);
+  const warmest = buckets.reduce((b, x) => (!b || x.active > b.active ? x : b), null);
+  const meanN = buckets.length ? agg.n / buckets.length : 0;
+  const hasStorm = !!peak && peak.n >= 2;
+  const ratio = hasStorm && meanN ? peak.n / meanN : 0;
+  const stormLv = ratio >= 3 ? 3 : ratio >= 2 ? 2 : 1;       // index into LV: yellow / orange / red
+  const stormInt = ratio >= 3 ? "intS" : ratio >= 2 ? "intM" : "intL";
+
+  /* storm name: slot > top motif of the peak period > top overall motif > a playful word picked by the data */
+  const POOL = {
+    zh: ["烟花", "山竹", "海燕", "白鹿", "木兰", "玲玲", "彩虹", "纸船"],
+    en: ["Lantern", "Kite", "Marble", "Paper Boat", "Comet", "Whistle", "Pebble", "Ember"],
+  };
+  let stormName = "", nameBy = "word";
+  if (hasStorm) {
+    const tc = {};
+    peak.born.forEach(i => (i.tags || []).forEach(g => (tc[g] = (tc[g] || 0) + 1)));
+    const top = Object.entries(tc).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+    const slotName = VJ.data.texts && VJ.data.texts.stormName;
+    if (slotName) stormName = String(slotName);
+    else if (top) { stormName = top[0]; nameBy = "motif"; }
+    else if (agg.motifs.length) { stormName = agg.motifs[0].tag; nameBy = "motif"; }
+    else {
+      let hs = 0; String(peak.key + agg.n).split("").forEach(c => (hs = (hs * 31 + c.charCodeAt(0)) >>> 0));
+      stormName = POOL[lang][hs % POOL[lang].length];
+    }
+  }
+  const landing = peak && hasStorm ? (() => {
+    const ds = peak.born.map(i => i.date).sort();
+    return ds[0] === ds[ds.length - 1] ? VJ.fmtDate(ds[0], "short") : `${VJ.fmtDate(ds[0], "short")}${zh ? "至" : " – "}${VJ.fmtDate(ds[ds.length - 1], "short")}`;
+  })() : "";
+  const stormPeriodTxt = peak ? (small ? peak.full : peak.full) : "";
+
+  const H = agg.heat && gates.heat ? agg.heat : null;
+  const hourL = hh => t("hourL", hh);
+  const wdName = w => (zh ? VJ.WD[w] : VJ.WD[w]);
+  const shareNight = H ? pct(H.lateNight, H.total) : 0;
+  const frostLv = !H || !H.lateNight ? -1 : shareNight >= 25 ? 3 : shareNight >= 12 ? 2 : shareNight >= 4 ? 1 : 0;
+  const td = agg.topDay;
+  const highLv = td && td.n >= 2 ? (td.n >= 4 ? 3 : td.n >= 3 ? 2 : 1) : -1;
+  const dryLv = agg.ruins.length ? (agg.ruins.length >= 6 ? 3 : agg.ruins.length >= 3 ? 2 : 1) : -1;
+
+  /* ---------- header ---------- */
+  {
+    const header = h("header");
+    const seal = `<svg class="seal" viewBox="0 0 76 76" role="img" aria-label="${esc(t("bureau"))}"><circle class="o" cx="38" cy="38" r="35"/><circle class="i" cx="38" cy="38" r="29"/><path d="M14 44c6-6 10 6 16 0s10 6 16 0 10 6 16 0"/><path d="M16 53c5-5 9 5 14 0s9 5 14 0 9 5 14 0" opacity=".5"/><circle class="st" cx="38" cy="26" r="6"/><path d="M38 14v4M26 26h4M46 26h4M29.5 17.5l2.8 2.8M46.5 17.5l-2.8 2.8" stroke="var(--temp)" stroke-width="2"/></svg>`;
+    header.appendChild(h("div", "mast", `${seal}<div class="bureau">${esc(t("bureau"))}<small>${esc(t("bureauEn"))}</small></div>`));
+    header.appendChild(h("div", "issueline", `<span>${esc(t("issue", { no: issueNo }))}</span><span>${esc(t("period", { a: fmtD(agg.first), b: fmtD(agg.to) }))}</span><span>${esc(t("issued", { d: fmtD(agg.to) }))}</span>`));
+    if (agg.stage !== "C") header.appendChild(h("div", "banner col", esc(agg.stage === "A" ? t("bannerA") : t("bannerB", { k: agg.scanned, n: agg.n }))));
+    header.appendChild(h("h1", "", esc(titleText)));
+    header.appendChild(h("p", "sub col", esc(t("sub", { n: agg.n, span: spanTxt }))));
+    const st = [[num(agg.n), t("mm"), t("statP")], [Object.keys(agg.byDay).length, t("d"), t("statPD")]];
+    if (td) st.push([td.n, t("mm"), t("statMax", { d: VJ.fmtDate(td.date, "short") })]);
+    if (H) { st.push([t("hour", H.peakHour), "", t("statSun")]); st.push([num(H.lateNight), t("times"), t("statFrost")]); }
+    header.appendChild(h("div", "stats", st.map(([v, u, l]) => `<div class="stat"><div class="v">${esc(v)}${u ? `<small>${esc(u)}</small>` : ""}</div><div class="l">${esc(l)}</div></div>`).join("")));
+    app.appendChild(header);
+  }
+
+  /* ---------- 1 summary ---------- */
+  {
+    const s = section("s-sum", t("sSummary"));
+    const parts = [t("sumA", { a: fmtD(agg.first), b: fmtD(agg.to), n: agg.n })];
+    if (hasStorm) parts.push(t("sumStorm", { p: stormPeriodTxt, name: stormName, pn: peak.n, pc: pct(peak.n, agg.n) }));
+    if (H) parts.push(t("sumSun", { h: hourL(H.peakHour) }));
+    if (frostLv >= 1) parts.push(t("sumFrost", { n: H.lateNight }));
+    if (highLv >= 1) parts.push(t("sumRec", { d: fmtD(td.date), n: td.n }));
+    if (agg.ruins.length) parts.push(t("sumDry", { n: agg.ruins.length }));
+    if (parts.length === 1) parts.push(t("sumQuiet"));
+    s.appendChild(h("div", "summary col", esc(slotStr("summary", parts.join(zh ? "" : " ")))));
+  }
+
+  /* ---------- 2 warnings ---------- */
+  {
+    const s = section("s-warn", t("sWarn"));
+    const w = [];
+    if (hasStorm) w.push(warn("storm", "wTyphoon", stormLv, t("wTyphoonD", { name: stormName, p: landing, n: peak.n })));
+    if (frostLv >= 0) w.push(warn("frost", "wFrost", frostLv, t("wFrostD", { n: H.lateNight, p: shareNight, h: hourL(H.lateNightPeakHour) })));
+    if (highLv >= 1) w.push(warn("heat", "wHigh", highLv, t("wHighD", { d: fmtD(td.date), n: td.n })));
+    if (dryLv >= 1) w.push(warn("dry", "wDry", dryLv, t("wDryD", { n: agg.ruins.length })));
+    s.appendChild(w.length ? h("div", "badges", w.join("")) : h("div", "clear", esc(t("warnNone"))));
+  }
+
+  /* ---------- 3 precipitation and temperature ---------- */
+  {
+    const s = section("s-rain", t("sRain", { week: small }));
+    if (buckets.length) {
+      const f = figure(s, t("rainT", { w: small }), t("rainD", { pk: peak.full, n: peak.n, tk: warmest.full, tn: warmest.active }));
+      const c = plate(f, `<span><i style="background:var(--rain)"></i>${esc(t("legRain", { w: small }))}</span><span><i class="ln" style="background:var(--temp)"></i>${esc(t("legTemp"))}</span>`);
+      draws.push(() => drawRain(c));
+    } else s.appendChild(h("p", "lead", esc(t("rainD0"))));
+  }
+
+  /* ---------- 4 typhoon ---------- */
+  {
+    const s = section("s-storm", t("sStorm"));
+    if (hasStorm) {
+      const intTxt = t(stormInt);
+      const names = peak.born.slice(0, 8).map(i => i.name);
+      const body = slotStr("typhoon", t("stormP", { p: stormPeriodTxt, n: peak.n, pc: pct(peak.n, agg.n) }));
+      const gen = nameBy === "motif" ? t("stormGenMotif") : t("stormGenWord");
+      const card = h("div", `storm lv-${LV[stormLv][0]}`);
+      card.innerHTML = `<svg class="vortex" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true"><g><path d="M50 50c0-14 10-22 26-20M50 50c0 14-10 22-26 20M50 50c-14 0-22-10-20-26M50 50c14 0 22 10 20 26" opacity=".9"/><path d="M50 30c18-4 34 10 28 30M50 70c-18 4-34-10-28-30" opacity=".35"/></g><circle cx="50" cy="50" r="4" fill="var(--paper)" stroke="none"/></svg>
+        <div><h3>${esc(t("stormTitle", { name: stormName }))}</h3><span class="badge lv-${LV[stormLv][0]}">${ICON.storm}${esc(intTxt)}</span>
+        <div class="kv"><div>${esc(t("kvLand"))}<b>${esc(landing)}</b></div><div>${esc(t("kvRain"))}<b>${peak.n} ${esc(t("mm"))}</b></div><div>${esc(t("kvShare"))}<b>${pct(peak.n, agg.n)}%</b></div><div>${esc(t("kvName"))}<b>${esc(gen)}</b></div></div>
+        <p>${esc(body)}</p>
+        <div class="note" style="margin:0 0 4px">${esc(t("eye"))}</div><div class="chips">${names.map(n => `<span>${esc(n)}</span>`).join("")}</div></div>`;
+      s.appendChild(card);
+    } else s.appendChild(h("div", "clear", esc(slotStr("typhoon", t("stormNoneP")))));
+  }
+
+  /* ---------- 5 climatology ---------- */
+  {
+    const s = section("s-clim", t("sClim"));
+    if (H) {
+      const src = H.source === "commits" ? t("srcCommits") : t("srcPrompts");
+      const two = h("div", "two"); s.appendChild(two);
+      const f1 = figure(two, t("sunT", { src, n: num(H.total) }), t("sunD", { h: hourL(H.peakHour), n: H.byHour[H.peakHour], q: hourL(H.quietHour) }));
+      const c1 = plate(f1, `<span><i style="background:var(--sun)"></i>${esc(t("sunLab"))}</span><span><i style="background:var(--frost)"></i>${esc(t("frostLab"))}</span><span><i style="background:var(--rain);opacity:.55"></i>${esc(t("dayLab"))}</span>`);
+      draws.push(() => drawHours(c1));
+      const f2 = figure(two, t("wdT"), t("wdD", { a: wdName(H.peakWeekday), b: wdName(H.quietWeekday) }));
+      const c2 = plate(f2); draws.push(() => drawWeekdays(c2));
+      s.appendChild(h("p", "note col", esc(t("heatNote", { src: H.source }))));
+    } else s.appendChild(h("div", "clear", esc(t("noHeat"))));
+  }
+
+  /* ---------- 6 satellite ---------- */
+  {
+    const s = section("s-sat", t("sSat"));
+    if (H) {
+      const f = figure(s, t("satT", { n: num(H.total) }), t("satD"));
+      const c = plate(f, `<span>${esc(t("satLess"))}<span class="satbar"></span>${esc(t("satMore", { n: H.max }))}</span>`, "sat");
+      draws.push(() => drawSat(c));
+    } else s.appendChild(h("div", "clear", esc(t("noHeat"))));
+  }
+
+  /* ---------- 7 records ---------- */
+  {
+    const s = section("s-rec", t("sRec"));
+    const days = Object.entries(agg.byDay).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).filter(d => d[1].length >= 2).slice(0, 5);
+    if (days.length) {
+      const f = figure(s, t("recT"), t("recD", { n: days.length }));
+      const w = h("div", "tablewrap");
+      w.innerHTML = `<table><thead><tr><th class="n">${t("thRank")}</th><th>${t("thDate")}</th><th class="n">${t("thN")}</th><th>${t("thWho")}</th></tr></thead><tbody>${days.map(([d, its], k) =>
+        `<tr${k === 0 ? ' class="pk"' : ""}><td class="n">${k + 1}</td><td class="k">${esc(VJ.fmtDate(d, "dot"))}</td><td class="n">${its.length} ${esc(t("mm"))}</td><td>${its.map(i => esc(i.name)).join(sep)}</td></tr>`).join("")}</tbody></table>`;
+      f.appendChild(w);
+    } else s.appendChild(h("div", "clear", esc(t("recNone"))));
+  }
+
+  /* ---------- 8 dried-up rivers ---------- */
+  if (gates.ruins) {
+    const s = section("s-dry", t("sDry"));
+    s.appendChild(h("p", "col", esc(t("dryP"))));
+    s.appendChild(h("div", "ruins", agg.ruins.map(r => `<code>${esc(r)}</code>`).join("")));
+  }
+
+  /* ---------- 9 outlook ---------- */
+  {
+    const s = section("s-out", t("sOut"));
+    const parts = [];
+    if (gates.fit) {
+      const F = agg.fit;
+      parts.push(t("outFit", { d: Math.round(F.doubling), target: num(F.target), date: VJ.fmtMonth(F.targetDate.slice(0, 7)) }));
+    } else parts.push(t("outNoFit"));
+    if (H) parts.push(t("outHeat", { h: hourL(H.peakHour) }));
+    s.appendChild(h("div", "summary col", esc(slotStr("outlook", parts.join(zh ? "" : " ")))));
+    if (gates.fit) s.appendChild(h("p", "note col", esc(t("outConf", { r2: agg.fit.r2.toFixed(2) }))));
+    s.appendChild(h("div", "disclaimer col", esc(t("disc"))));
+  }
+
+  /* ---------- appendix ---------- */
+  if (buckets.length) {
+    const s = section("s-tab", t("sTab"));
+    const w = h("div", "tablewrap");
+    w.innerHTML = `<table><thead><tr><th>${t("thPeriod")}</th><th class="n">${t("thRain")} (${t("mm")})</th><th class="n">${t("thTemp")} (℃)</th><th>${t("thWx")}</th></tr></thead><tbody>${buckets.map(b =>
+      `<tr${b === peak && hasStorm ? ' class="pk"' : ""}><td class="k">${esc(b.full)}</td><td class="n">${b.n}</td><td class="n">${b.active}</td><td>${b.born.length ? b.born.slice(0, 3).map(i => esc(i.name)).join(sep) + (b.born.length > 3 ? "…" : "") : esc(t("none"))}</td></tr>`).join("")}</tbody></table>`;
+    s.appendChild(w);
+  }
+  app.appendChild(h("footer", "", esc(t("footer", { to: fmtD(agg.to) }))));
+
+  /* ---------- charts ---------- */
+  const niceMax = v => { const st = Math.max(1, Math.ceil(Math.max(1, v) / 4)); return st * 4; };
+  function drawRain(box) {
+    const W = Math.max(290, box.clientWidth), Ht = 250, ml = 30, mr = 30, mt = 26, mb = 40;
+    const s = VJ.svg(box, W, Ht), n = buckets.length, bw = (W - ml - mr) / n, plotH = Ht - mt - mb;
+    const mL = niceMax(maxN), mR = niceMax(maxA), yL = v => mt + plotH * (1 - v / mL), yR = v => mt + plotH * (1 - v / mR);
+    for (let k = 0; k <= 4; k++) {
+      const y = mt + plotH * k / 4;
+      VJ.el("line", { x1: ml, x2: W - mr, y1: y, y2: y, class: k === 4 ? "base" : "grid" }, s);
+      VJ.tx(s, ml - 5, y + 4, String(mL * (4 - k) / 4), "ax", { "text-anchor": "end" });
+      VJ.tx(s, W - mr + 5, y + 4, String(mR * (4 - k) / 4), "ax");
+    }
+    VJ.tx(s, ml - 5, mt - 11, "mm", "ax", { "text-anchor": "end" });
+    VJ.tx(s, W - mr + 5, mt - 11, "℃", "ax");
+    const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - ml - mr) / (small ? 60 : 34)))));
+    const bar = Math.min(44, bw * 0.62);
+    const pts = [];
+    buckets.forEach((b, i) => {
+      const cx = ml + bw * (i + 0.5), top = yL(b.n), isPk = b === peak && hasStorm;
+      if (b.n > 0) VJ.el("rect", { x: cx - bar / 2, y: top, width: bar, height: yL(0) - top, rx: 2, class: "rain" + (isPk ? " pk" : "") }, s);
+      pts.push([cx, yR(b.active)]);
+      if (i % every === 0) {
+        VJ.tx(s, cx, Ht - mb + 15, b.label, "ax", { "text-anchor": "middle" });
+        if (!small && (b.start.getMonth() === 0 || i === 0)) VJ.tx(s, cx, Ht - mb + 28, String(b.start.getFullYear()), "ax", { "text-anchor": "middle", "font-weight": 500 });
+      }
+      if (isPk) {
+        VJ.el("line", { x1: cx, x2: cx, y1: top - 4, y2: mt - 6, class: "pkline" }, s);
+        VJ.tx(s, Math.min(W - mr - 4, Math.max(ml + 4, cx)), mt - 12, `${t("peakTag")} · ${stormName}`, "ann", { "text-anchor": cx > W * 0.6 ? "end" : cx < W * 0.25 ? "start" : "middle" });
+      }
+    });
+    VJ.el("polyline", { points: pts.map(p => p.join(",")).join(" "), class: "tline" }, s);
+    pts.forEach(p => VJ.el("circle", { cx: p[0], cy: p[1], r: 3, class: "tdot" }, s));
+    buckets.forEach((b, i) => {
+      const hit = VJ.el("rect", { x: ml + bw * i, y: mt, width: bw, height: plotH, class: "hit" }, s);
+      VJ.tip.bind(hit, `<b>${esc(b.full)}</b><br>${esc(t("thRain"))} ${b.n} mm　${esc(t("thTemp"))} ${b.active} ℃` + (b.born.length ? `<br><span class="m">${b.born.slice(0, 5).map(i => esc(i.name)).join(sep)}</span>` : ""));
+    });
+  }
+  function drawHours(box) {
+    const W = Math.max(260, box.clientWidth), Ht = 190, ml = 4, mr = 4, mt = 24, mb = 24;
+    const s = VJ.svg(box, W, Ht), bw = (W - ml - mr) / 24, plotH = Ht - mt - mb, max = Math.max(1, ...H.byHour);
+    VJ.el("line", { x1: ml, x2: W - mr, y1: Ht - mb, y2: Ht - mb, class: "base" }, s);
+    H.byHour.forEach((v, hh) => {
+      const x = ml + bw * hh, bh = plotH * v / max;
+      const cls = hh === H.peakHour ? "sunb" : hh < 5 ? "nightb" : "dayb";
+      if (v > 0) VJ.el("rect", { x: x + 1, y: Ht - mb - bh, width: Math.max(1, bw - 2), height: bh, rx: 1.5, class: cls }, s);
+      if (hh % 3 === 0) VJ.tx(s, x + bw / 2, Ht - 8, String(hh), "ax", { "text-anchor": "middle" });
+      VJ.tip.bind(VJ.el("rect", { x, y: mt, width: bw, height: plotH + mb - 18, class: "hit" }, s), `<b>${esc(t("hour", hh))}</b><br>${v}`);
+    });
+    const px = ml + bw * (H.peakHour + 0.5);
+    VJ.tx(s, Math.min(W - 6, Math.max(6, px)), mt - 8, `${t("sunLab")} ${t("hour", H.peakHour)}`, "ann", { "text-anchor": px > W * 0.7 ? "end" : px < W * 0.3 ? "start" : "middle" });
+  }
+  function drawWeekdays(box) {
+    const W = Math.max(260, box.clientWidth), rh = 26, Ht = 7 * rh + 6, ml = zh ? 34 : 40, mr = 36;
+    const s = VJ.svg(box, W, Ht), max = Math.max(1, ...H.byWeekday);
+    H.byWeekday.forEach((v, w) => {
+      const y = w * rh + 3, bwid = (W - ml - mr) * v / max;
+      VJ.tx(s, ml - 8, y + 17, t("wd", wdName(w)), "ax", { "text-anchor": "end" });
+      if (v > 0) VJ.el("rect", { x: ml, y: y + 4, width: Math.max(2, bwid), height: rh - 10, rx: 2, class: w === H.peakWeekday ? "sunb" : "dayb" }, s);
+      VJ.tx(s, ml + bwid + 6, y + 17, String(v), "ax");
+      VJ.tip.bind(VJ.el("rect", { x: 0, y, width: W, height: rh, class: "hit" }, s), `<b>${esc(t("wd", wdName(w)))}</b><br>${v}`);
+    });
+  }
+  function drawSat(box) {
+    const W = Math.max(290, box.clientWidth), ml = zh ? 28 : 34, mr = 6, mt = 6, cw = (W - ml - mr) / 24, ch = Math.min(30, Math.max(18, cw * 1.1));
+    const Ht = mt + 7 * ch + 22, s = VJ.svg(box, W, Ht), max = H.max || 1;
+    const id = "vjblur" + Math.floor(Math.random() * 1e6);
+    const defs = VJ.el("defs", {}, s);
+    const flt = VJ.el("filter", { id, x: "-20%", y: "-40%", width: "140%", height: "180%" }, defs);
+    VJ.el("feGaussianBlur", { stdDeviation: String(Math.min(9, Math.max(2.5, cw * 0.4))) }, flt);
+    const gridG = VJ.el("g", {}, s), cloudG = VJ.el("g", { filter: `url(#${id})` }, s), topG = VJ.el("g", {}, s);
+    VJ.el("rect", { x: ml, y: mt, width: 24 * cw, height: 7 * ch, fill: "#0a2240" }, gridG);
+    for (let k = 0; k <= 7; k++) VJ.el("line", { x1: ml, x2: ml + 24 * cw, y1: mt + k * ch, y2: mt + k * ch, stroke: "#17335a", "stroke-width": 1, "stroke-dasharray": "2 4" }, gridG);
+    for (let k = 0; k <= 24; k += 3) VJ.el("line", { x1: ml + k * cw, x2: ml + k * cw, y1: mt, y2: mt + 7 * ch, stroke: "#17335a", "stroke-width": 1, "stroke-dasharray": "2 4" }, gridG);
+    H.grid.forEach((row, w) => {
+      VJ.tx(s, ml - 6, mt + w * ch + ch / 2 + 4, t("wd", wdName(w)), "ax", { "text-anchor": "end" });
+      row.forEach((v, hh) => {
+        const x = ml + hh * cw, y = mt + w * ch;
+        if (v > 0) {
+          const f = Math.pow(v / max, 0.6);
+          VJ.el("ellipse", { cx: x + cw / 2, cy: y + ch / 2, rx: cw * 0.8, ry: ch * 0.48, fill: f > 0.85 ? "#ffd27a" : f > 0.5 ? "#ffffff" : "#bcd8f2", opacity: String(Math.min(1, 0.22 + f * 0.85).toFixed(2)) }, cloudG);
+        }
+        VJ.tip.bind(VJ.el("rect", { x, y, width: cw, height: ch, class: "hit" }, topG), `<b>${esc(t("wd", wdName(w)))} ${esc(t("hour", hh))}</b><br>${v}`);
+      });
+    });
+    for (let hh = 0; hh < 24; hh += 3) VJ.tx(s, ml + hh * cw, Ht - 6, String(hh), "ax");
+  }
+
+  function drawAll() { draws.forEach(f => f()); }
+  drawAll();
+  let rt, lastW = innerWidth;
+  addEventListener("resize", () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(drawAll, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+})();
+</script>
+</body>
+</html>

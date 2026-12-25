@@ -1,0 +1,25 @@
+{
+  "id": "metro",
+  "order": 5,
+  "stage": "C",
+  "name": {
+    "zh": "地铁线路图",
+    "en": "Metro map"
+  },
+  "desc": {
+    "zh": "每个项目家族是一条地铁线，项目是按出生先后排开的车站；带着别家招牌母题的车站是两条线共用的换乘站。",
+    "en": "Each project family is a metro line and its projects are stations in birth order; a station carrying another line's signature motif is an interchange shared by both lines."
+  },
+  "slots": [
+    "tagline",
+    "notices",
+    "line_notes"
+  ],
+  "fit": [
+    "medium",
+    "large"
+  ],
+  "kind": "visual",
+  "density": "visual",
+  "art": "ok"
+}

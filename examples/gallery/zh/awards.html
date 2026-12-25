@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The VIBE Awards</title>
+<!--
+  Style: awards (an award-ceremony night: curtains, spotlight, nominees, a winner and a speech per award).
+  Text slots (all optional, each has a data-driven default):
+    opening   string               host's opening line under the title
+    speeches  {awardKey: string}   acceptance speech per award. Keys: worker, chatter, veteran, newcomer,
+                                   marathon, busiest, owl, cat_<categoryId>, sequel, lifetime, shipped
+    closing   string               closing line at the bottom
+  Winners are shown by default; the "replay" button veils them again and each card can be opened by click/tap.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* vibe-journal shared styles, inlined by render.py before each template's own <style>.
+   Templates override the --vj-tip-* variables to match their look. */
+.vj-tip {
+  position: fixed; z-index: 50; pointer-events: none; max-width: 280px;
+  background: var(--vj-tip-bg, #fff); color: var(--vj-tip-fg, #15191e);
+  border: 1px solid var(--vj-tip-border, rgba(0, 0, 0, .12)); border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18); padding: 8px 10px;
+  font: 13px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.vj-tip b { font-weight: 700; }
+.vj-tip .m { opacity: .7; font-size: 12px; }
+[hidden] { display: none !important; }
+/* hints that differ between screen and print (render.py --pdf) */
+.vj-print-hint { display: none; }
+@media print { .vj-hover-hint { display: none !important; } .vj-print-hint { display: inline !important; } }
+/* save-as-image button and the image it opens (render.py --images). Id selectors so the templates' own
+   button / svg / img rules don't reach them; one dark look that reads on every template. */
+#vj-save {
+  position: fixed; z-index: 60; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; width: auto; height: auto; padding: 8px 13px 8px 11px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0; text-transform: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); cursor: pointer; opacity: .9;
+}
+#vj-save:hover { opacity: 1; background: rgba(22, 24, 28, .94); color: #fff; }
+#vj-save:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-save:disabled { cursor: progress; opacity: .75; }
+#vj-save svg { display: block; width: 15px; height: 15px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#vj-shot {
+  position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; background: #0e1012; color: #eef0f2;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#vj-shot .vj-shot-bar { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; }
+#vj-shot .vj-shot-bar p { flex: 1; min-width: 0; margin: 0; }
+#vj-shot button {
+  flex: none; margin: 0; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+#vj-shot button:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-shot .vj-shot-sc { flex: 1; min-height: 0; overflow: auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#vj-shot img { display: block; width: 100%; max-width: 1200px; height: auto; margin: 0 auto; outline: 1px solid rgba(255, 255, 255, .22); }
+#vj-back {
+  position: fixed; z-index: 60; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 9px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0;
+  text-decoration: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); opacity: .9;
+}
+#vj-back:hover { opacity: 1; }
+#vj-back:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+@media print { #vj-save, #vj-back, #vj-shot { display: none !important; } }
+
+</style>
+<style>
+/* 版式：深色夜场 + 金色。所有颜色都写死，不跟系统深浅色走。 */
+:root {
+  --night: #120d0c; --stage: #1c1513; --card: #241b18; --card-2: #2c211d; --line: #4a3a2e;
+  --ink: #f6ecd9; --ink-2: #cdbfa6; --muted: #9a8b75;
+  --gold: #e7b74a; --gold-hi: #fbe39a; --gold-lo: #a97a1e; --velvet: #8c1a2b; --velvet-lo: #5a0f1c; --velvet-hi: #b3283c;
+  --vj-tip-bg: #2c211d; --vj-tip-fg: #f6ecd9; --vj-tip-border: #4a3a2e;
+  --f-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, "Times New Roman", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { color-scheme: dark; }
+body { margin: 0; background: var(--night); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.7; overflow-x: hidden; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 16px 64px; }
+
+/* ---------- 舞台 ---------- */
+.stagehead { position: relative; margin: 0 -16px; padding: 56px 16px 40px; text-align: center; overflow: hidden; background: linear-gradient(#0b0807, #1c1513 70%, var(--night)); isolation: isolate; }
+.curtain { position: absolute; top: 0; bottom: 0; width: 17%; z-index: -1;
+  background: repeating-linear-gradient(90deg, var(--velvet-lo) 0, var(--velvet) 14px, var(--velvet-hi) 22px, var(--velvet) 30px, var(--velvet-lo) 44px); }
+.curtain.l { left: 0; border-bottom-right-radius: 60% 22%; box-shadow: 8px 0 24px rgba(0,0,0,.6); }
+.curtain.r { right: 0; border-bottom-left-radius: 60% 22%; box-shadow: -8px 0 24px rgba(0,0,0,.6); }
+.valance { position: absolute; top: 0; left: 0; right: 0; height: 22px; z-index: -1; background: linear-gradient(var(--velvet-lo), var(--velvet)); border-bottom: 3px solid var(--gold-lo); }
+.beam { position: absolute; top: 0; width: 38%; height: 100%; z-index: -1; opacity: .5; transform-origin: 50% 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(251,227,154,.55), rgba(251,227,154,0) 85%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
+.beam.a { left: 14%; animation: sway 9s ease-in-out infinite alternate; }
+.beam.b { right: 14%; animation: sway 11s ease-in-out infinite alternate-reverse; }
+@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.bulbs { display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; }
+.bulbs i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 8px var(--gold); animation: blink 2.4s infinite; }
+.bulbs i:nth-child(even) { animation-delay: 1.2s; }
+@keyframes blink { 50% { opacity: .35; } }
+.presents { font-size: 12.5px; letter-spacing: .32em; color: var(--gold); text-transform: uppercase; margin: 0 0 6px; }
+h1 { margin: 0; font-family: var(--f-display); font-weight: 900; line-height: 1.12; font-size: clamp(34px, 8.4vw, 68px); text-wrap: balance; color: var(--gold-hi);
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold) 55%, var(--gold-lo)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.sub { margin: 12px auto 0; max-width: 560px; color: var(--ink-2); font-size: 15px; }
+.opening { margin: 18px auto 0; max-width: 600px; font-family: var(--f-display); font-weight: 600; font-size: 16px; line-height: 1.9; color: var(--ink); background: rgba(18,13,12,.62); border-radius: 8px; padding: 10px 14px; }
+.tonight { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 26px; margin: 22px auto 0; }
+.tonight div { text-align: center; background: rgba(18,13,12,.62); border-radius: 8px; padding: 4px 14px; }
+.tonight b { display: block; font-family: var(--f-display); font-size: 26px; color: var(--gold); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tonight span { font-size: 12.5px; color: var(--ink-2); }
+.replay { margin-top: 20px; font: inherit; font-size: 13.5px; color: var(--gold-hi); background: rgba(18,13,12,.7); border: 1px solid var(--gold-lo); border-radius: 999px; padding: 6px 16px; cursor: pointer; }
+.replay:hover { background: var(--gold-lo); color: var(--night); }
+.replay:focus-visible, .env:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.banner { margin: 18px 0 0; padding: 9px 14px; border: 1px dashed var(--gold-lo); color: var(--gold-hi); font-size: 13.5px; border-radius: 6px; background: rgba(231,183,74,.06); }
+
+/* ---------- 幕 ---------- */
+.act { margin-top: 44px; }
+.act > h2 { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; font-family: var(--f-display); font-weight: 900; font-size: 20px; color: var(--gold); letter-spacing: .06em; }
+.act > h2::before, .act > h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-lo)); }
+.act > h2::after { background: linear-gradient(270deg, transparent, var(--gold-lo)); }
+.act > h2 span { text-align: center; text-wrap: balance; }
+.cards { display: grid; gap: 18px; }
+
+/* ---------- 奖项卡 ---------- */
+.card { position: relative; min-width: 0; background: linear-gradient(180deg, var(--card-2), var(--card)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi), var(--gold-lo)); }
+.card header { padding: 18px 20px 4px; }
+.card h3 { margin: 0; font-family: var(--f-display); font-weight: 900; font-size: 22px; line-height: 1.3; color: var(--gold-hi); text-wrap: balance; }
+.card .crit { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.tag { display: inline-block; vertical-align: 2px; margin-left: 8px; font-family: var(--f-body); font-weight: 500; font-size: 11.5px; letter-spacing: .06em; color: var(--night); background: var(--gold); border-radius: 3px; padding: 0 7px; }
+.body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 8px 24px; padding: 12px 20px 20px; align-items: start; }
+@media (max-width: 720px) { .body { grid-template-columns: minmax(0, 1fr); } }
+
+.winner { position: relative; min-width: 0; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 14px; align-items: start; }
+.winner .cup { width: 56px; height: 70px; filter: drop-shadow(0 0 10px rgba(231,183,74,.45)); }
+.winner .and { font-size: 12px; letter-spacing: .22em; color: var(--gold); margin: 2px 0 0; }
+.winner .wn { font-family: var(--f-display); font-weight: 900; font-size: clamp(22px, 5vw, 28px); line-height: 1.25; margin: 0; overflow-wrap: anywhere; color: var(--ink); }
+.winner .wl { margin: 2px 0 0; font-size: 13.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.winner .wv { margin: 4px 0 0; font-family: var(--f-display); font-weight: 600; font-size: 15px; color: var(--gold); overflow-wrap: anywhere; }
+.speech { grid-column: 1 / -1; margin: 10px 0 0; padding: 10px 14px; border-left: 3px solid var(--gold-lo); background: rgba(231,183,74,.07); border-radius: 0 6px 6px 0; font-size: 14.5px; color: var(--ink); line-height: 1.8; overflow-wrap: anywhere; }
+.speech small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+
+.noms { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.noms .hd { font-size: 12px; letter-spacing: .2em; color: var(--muted); padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.noms li:not(.hd) { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 8px 0 6px; border-bottom: 1px solid rgba(74,58,46,.6); position: relative; }
+.noms .rk { font-family: var(--f-display); font-weight: 900; color: var(--muted); font-size: 14px; }
+.noms .nm { min-width: 0; font-weight: 500; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.noms .ns { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.noms .nv { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.noms .bar { grid-column: 2 / -1; height: 4px; border-radius: 2px; background: rgba(205,191,166,.14); overflow: hidden; }
+.noms .bar i { display: block; height: 100%; background: var(--line); border-radius: 2px; }
+.card:not(.veiled) .noms li.w .rk { color: var(--gold); }
+.card:not(.veiled) .noms li.w .nm { color: var(--gold-hi); }
+.card:not(.veiled) .noms li.w .nv { color: var(--gold); }
+.card:not(.veiled) .noms li.w .bar i { background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
+
+/* 蒙住 / 揭晓 */
+.env { display: none; }
+.card.veiled .winner > *:not(.env) { visibility: hidden; }
+.card.veiled .speech { display: none; }
+.card.veiled .env { display: flex; position: absolute; inset: 0; align-items: center; justify-content: center; font: inherit; font-family: var(--f-display); font-weight: 900; font-size: 16px; color: var(--night);
+  background: linear-gradient(135deg, var(--gold-hi), var(--gold)); border: 0; border-radius: 8px; cursor: pointer; min-height: 70px; }
+.card.veiled .noms li.w .nm::after { content: ""; }
+.card.opened .winner { animation: pop .7s ease-out; }
+@keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.lock { border-style: dashed; background: transparent; }
+.lock::before { display: none; }
+.lock p { margin: 0; padding: 18px 20px; color: var(--ink-2); font-size: 14.5px; }
+.lock ul { list-style: none; margin: 0; padding: 0 20px 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.lock li { border: 1px dashed var(--line); border-radius: 999px; padding: 1px 12px; font-size: 13px; color: var(--muted); }
+.thanks { margin-top: 52px; text-align: center; }
+.thanks p { margin: 0 auto; max-width: 600px; font-family: var(--f-display); font-weight: 600; font-size: 17px; line-height: 1.9; color: var(--ink); text-wrap: pretty; }
+.thanks .cup { width: 44px; height: 55px; margin-bottom: 8px; }
+footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); text-align: center; }
+.empty { text-align: center; color: var(--ink-2); padding: 40px 0; }
+@media (prefers-reduced-motion: reduce) {
+  .beam, .bulbs i, .card.opened .winner { animation: none !important; }
+}
+@media print { .replay { display: none; } .card { break-inside: avoid; } .card.veiled .winner > * { visibility: visible !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gold-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe39a"/><stop offset=".5" stop-color="#e7b74a"/><stop offset="1" stop-color="#a97a1e"/></linearGradient>
+    <symbol id="cup" viewBox="0 0 56 70">
+      <path d="M14 4h28v20c0 10-6 17-14 17S14 34 14 24z" fill="url(#gold-g)"/>
+      <path d="M14 9H5c0 12 4 18 11 20M42 9h9c0 12-4 18-11 20" fill="none" stroke="#e7b74a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M25 41h6v10h-6z" fill="#e7b74a"/>
+      <path d="M17 51h22l3 8H14z" fill="url(#gold-g)"/>
+      <rect x="11" y="59" width="34" height="8" rx="2" fill="#a97a1e"/>
+      <path d="M28 12l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="#fff3c4" opacity=".85"/>
+    </symbol>
+  </defs>
+</svg>
+<div class="wrap" id="app"></div>
+<script>window.__VJ__={"version":1,"lang":"zh","meta":{"subject":"你","from":"2026-01-19","to":"2026-09-30","roots":["side-projects","Desktop","code"],"issue":null,"sample":true},"categories":[{"id":"game","name":"游戏"},{"id":"tool","name":"工具"},{"id":"lab","name":"AI 实验"},{"id":"visual","name":"3D 与视觉"},{"id":"words","name":"文字"}],"status_names":["想法","原型","能玩能用","已上线"],"items":[{"id":"p001","name":"日程机器人","has_title":true,"date":"2026-01-19","last":"2026-01-31","commits":0,"files":58,"prompts":11,"sessions":2,"where":"code","line":"群里说一句就进日历","cat":"tool","st":2,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p002","name":"骰子地牢","has_title":true,"date":"2026-01-26","last":"2026-01-27","commits":0,"files":16,"prompts":18,"sessions":1,"where":"side-projects","line":"每一格地牢都是一颗骰子","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p003","name":"咒语生成器","has_title":false,"date":"2026-02-02","last":"2026-02-10","commits":0,"files":308,"prompts":36,"sessions":3,"where":"side-projects","line":"给 AI 画图写咒语","cat":"lab","st":0,"fam":null,"tags":["AI 协作","生成"],"carried":null},{"id":"p004","name":"小行星矿工","has_title":true,"date":"2026-02-03","last":"2026-03-23","commits":0,"files":64,"prompts":16,"sessions":3,"where":"side-projects","line":"挖矿、躲陨石，一局五分钟","cat":"game","st":2,"fam":"太空","tags":["太空","肉鸽"],"carried":null},{"id":"p005","name":"轨道快递","has_title":true,"date":"2026-02-05","last":"2026-02-07","commits":0,"files":13,"prompts":16,"sessions":5,"where":"side-projects","line":"用引力弹弓送包裹","cat":"game","st":2,"fam":"太空","tags":["太空","物理"],"carried":null},{"id":"p006","name":"天气日记","has_title":true,"date":"2026-02-09","last":"2026-02-12","commits":0,"files":19,"prompts":19,"sessions":0,"where":"side-projects","line":"每天记一句话，配当天的天气","cat":"tool","st":2,"fam":"天气","tags":["天气","习惯"],"carried":null},{"id":"p007","name":"二维码艺术","has_title":true,"date":"2026-02-10","last":"2026-03-23","commits":0,"files":141,"prompts":6,"sessions":0,"where":"side-projects","line":"能扫的像素画","cat":"visual","st":2,"fam":null,"tags":["生成"],"carried":null},{"id":"p008","name":"打字赛车","has_title":true,"date":"2026-02-19","last":"2026-03-20","commits":27,"files":16,"prompts":25,"sessions":1,"where":"side-projects","line":"打字越准车越快","cat":"game","st":2,"fam":null,"tags":["竞速"],"carried":null},{"id":"p009","name":"猫咖经营","has_title":true,"date":"2026-03-04","last":"2026-04-16","commits":151,"files":48,"prompts":20,"sessions":0,"where":"side-projects","line":"开一家猫咖，猫会挑客人","cat":"game","st":2,"fam":"猫咖","tags":["经营","猫"],"carried":null},{"id":"p010","name":"云朵收集册","has_title":true,"date":"2026-03-04","last":"2026-03-08","commits":0,"files":8,"prompts":15,"sessions":1,"where":"side-projects","line":"拍云，自动认出是哪种云","cat":"visual","st":2,"fam":"天气","tags":["天气","生成"],"carried":null},{"id":"p011","name":"星图生成器","has_title":true,"date":"2026-03-07","last":"2026-03-30","commits":0,"files":26,"prompts":33,"sessions":3,"where":"code","line":"输入生日，画一张专属星图","cat":"visual","st":3,"fam":"太空","tags":["太空","生成"],"carried":null},{"id":"p012","name":"体素灯塔","has_title":true,"date":"2026-03-15","last":"2026-03-16","commits":9,"files":59,"prompts":15,"sessions":5,"where":"side-projects","line":"会转的灯塔，夜里有雾","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p013","name":"周报生成器","has_title":true,"date":"2026-03-18","last":"2026-03-18","commits":0,"files":52,"prompts":29,"sessions":3,"where":"side-projects","line":"把一周的提交写成周报","cat":"words","st":2,"fam":"写作助手","tags":["写作","AI 协作"],"carried":null},{"id":"p014","name":"体素面馆","has_title":true,"date":"2026-03-29","last":"2026-05-24","commits":0,"files":48,"prompts":65,"sessions":5,"where":"Desktop","line":"热气会从锅里冒出来","cat":"visual","st":2,"fam":"体素小景","tags":["3D","料理"],"carried":null},{"id":"p015","name":"字体试衣间","has_title":true,"date":"2026-04-07","last":"2026-04-12","commits":0,"files":11,"prompts":10,"sessions":0,"where":"Desktop","line":"一句话换二十种字体看","cat":"tool","st":2,"fam":null,"tags":["设计"],"carried":null},{"id":"p016","name":"读书时间统计","has_title":true,"date":"2026-04-12","last":"2026-05-31","commits":11,"files":7,"prompts":20,"sessions":3,"where":"side-projects","line":"电子书阅读时长画成图","cat":"tool","st":2,"fam":null,"tags":["阅读","数据"],"carried":null},{"id":"p017","name":"猫咪拼图","has_title":true,"date":"2026-04-19","last":"2026-04-21","commits":0,"files":11,"prompts":43,"sessions":1,"where":"side-projects","line":"拼图拼完猫会伸懒腰","cat":"game","st":2,"fam":"猫咖","tags":["解谜","猫"],"carried":null},{"id":"p018","name":"咖啡因爬塔","has_title":true,"date":"2026-05-02","last":"2026-05-02","commits":19,"files":33,"prompts":4,"sessions":3,"where":"side-projects","line":"咖啡当法力，喝多了会手抖","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p019","name":"邮差卡牌","has_title":true,"date":"2026-05-03","last":"2026-05-14","commits":39,"files":42,"prompts":21,"sessions":2,"where":"side-projects","line":"送信路线就是出牌顺序","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p020","name":"网页摘要插件","has_title":true,"date":"2026-05-06","last":"2026-06-04","commits":53,"files":12,"prompts":10,"sessions":2,"where":"side-projects","line":"浏览器里一键摘要","cat":"tool","st":3,"fam":"AI 管家","tags":["AI 协作","阅读"],"carried":null},{"id":"p021","name":"菜市场肉鸽","has_title":true,"date":"2026-05-08","last":"2026-05-08","commits":0,"files":106,"prompts":41,"sessions":4,"where":"side-projects","line":"砍价就是战斗","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","料理"],"carried":null},{"id":"p022","name":"旅行打包清单","has_title":true,"date":"2026-05-10","last":"2026-06-25","commits":0,"files":100,"prompts":2,"sessions":4,"where":"side-projects","line":"按目的地天气生成清单","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p023","name":"读书笔记卡","has_title":true,"date":"2026-05-12","last":"2026-05-27","commits":0,"files":21,"prompts":7,"sessions":0,"where":"side-projects","line":"划线一键变卡片","cat":"words","st":2,"fam":"写作助手","tags":["写作","阅读"],"carried":null},{"id":"p024","name":"冰箱库存","has_title":true,"date":"2026-05-24","last":"2026-05-24","commits":0,"files":14,"prompts":20,"sessions":5,"where":"code","line":"快过期的先吃","cat":"tool","st":1,"fam":null,"tags":["料理"],"carried":null},{"id":"p025","name":"公司周报自动化","has_title":true,"date":"2026-05-25","last":"2026-05-29","commits":0,"files":19,"prompts":5,"sessions":4,"where":"side-projects","line":"给公司内部系统填周报","cat":"tool","st":2,"fam":null,"tags":["AI 协作"],"carried":null},{"id":"p026","name":"拼豆图案","has_title":true,"date":"2026-06-01","last":"2026-07-21","commits":0,"files":42,"prompts":33,"sessions":0,"where":"code","line":"照片转拼豆图纸","cat":"visual","st":3,"fam":null,"tags":["生成"],"carried":null},{"id":"p027","name":"猫咖物语 2","has_title":true,"date":"2026-06-08","last":"2026-07-21","commits":6,"files":26,"prompts":61,"sessions":1,"where":"side-projects","line":"每只猫有自己的日记","cat":"game","st":1,"fam":"猫咖","tags":["经营","猫","叙事"],"carried":null},{"id":"p028","name":"会议纪要助手","has_title":true,"date":"2026-06-08","last":"2026-06-08","commits":7,"files":14,"prompts":5,"sessions":1,"where":"side-projects","line":"录音转纪要，自动分人","cat":"tool","st":1,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p029","name":"表情包搜索","has_title":true,"date":"2026-06-10","last":"2026-06-17","commits":0,"files":32,"prompts":11,"sessions":0,"where":"Desktop","line":"用一句话搜表情包","cat":"lab","st":2,"fam":null,"tags":["AI 协作","图像"],"carried":null},{"id":"p030","name":"跳绳计数器","has_title":true,"date":"2026-06-15","last":"2026-06-24","commits":23,"files":30,"prompts":62,"sessions":4,"where":"side-projects","line":"用摄像头数跳绳","cat":"tool","st":2,"fam":null,"tags":["运动"],"carried":null},{"id":"p031","name":"古诗配图","has_title":true,"date":"2026-06-27","last":"2026-07-04","commits":8,"files":18,"prompts":114,"sessions":1,"where":"side-projects","line":"给古诗生成插画","cat":"lab","st":1,"fam":null,"tags":["中文","生成"],"carried":null},{"id":"p032","name":"汉字俄罗斯方块","has_title":true,"date":"2026-07-01","last":"2026-07-13","commits":0,"files":11,"prompts":12,"sessions":0,"where":"side-projects","line":"部首拼成字才会消除","cat":"game","st":2,"fam":null,"tags":["中文","解谜"],"carried":null},{"id":"p033","name":"雨声白噪音","has_title":true,"date":"2026-07-03","last":"2026-07-05","commits":10,"files":29,"prompts":13,"sessions":2,"where":"side-projects","line":"按城市实时天气放雨声","cat":"tool","st":3,"fam":"天气","tags":["天气","音乐"],"carried":null},{"id":"p034","name":"太空电台","has_title":true,"date":"2026-07-06","last":"2026-07-11","commits":0,"files":10,"prompts":24,"sessions":3,"where":"side-projects","line":"把 NASA 音频剪成白噪音","cat":"tool","st":1,"fam":"太空","tags":["太空","音乐"],"carried":null},{"id":"p035","name":"雪夜车站","has_title":true,"date":"2026-07-12","last":"2026-07-18","commits":8,"files":81,"prompts":101,"sessions":4,"where":"Desktop","line":"火车进站，雪落在月台上","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p036","name":"键盘音效试听","has_title":false,"date":"2026-07-12","last":"2026-08-22","commits":10,"files":106,"prompts":50,"sessions":1,"where":"side-projects","line":"比较二十种机械轴的声音","cat":"lab","st":1,"fam":null,"tags":["音乐"],"carried":null},{"id":"p037","name":"路线随机器","has_title":false,"date":"2026-07-13","last":"2026-07-20","commits":0,"files":37,"prompts":36,"sessions":2,"where":"side-projects","line":"周末随机一条散步路线","cat":"tool","st":0,"fam":null,"tags":["地图"],"carried":null},{"id":"p038","name":"家庭账本 AI","has_title":true,"date":"2026-07-14","last":"2026-07-29","commits":17,"files":34,"prompts":13,"sessions":1,"where":"side-projects","line":"拍小票记账","cat":"tool","st":0,"fam":"AI 管家","tags":["AI 协作","数据"],"carried":null},{"id":"p039","name":"生日倒数","has_title":true,"date":"2026-07-23","last":"2026-08-24","commits":0,"files":138,"prompts":14,"sessions":4,"where":"code","line":"朋友生日前一周提醒","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p040","name":"诗词接龙","has_title":true,"date":"2026-07-25","last":"2026-07-26","commits":6,"files":7,"prompts":9,"sessions":0,"where":"side-projects","line":"和 AI 用古诗接龙","cat":"words","st":3,"fam":"写作助手","tags":["写作","中文"],"carried":null},{"id":"p041","name":"城市噪音地图","has_title":false,"date":"2026-07-28","last":"2026-08-24","commits":0,"files":76,"prompts":10,"sessions":2,"where":"side-projects","line":"众包测分贝","cat":"lab","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p042","name":"浇水提醒","has_title":true,"date":"2026-08-03","last":"2026-09-19","commits":0,"files":20,"prompts":74,"sessions":1,"where":"side-projects","line":"按植物种类算浇水日","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p043","name":"失重料理","has_title":true,"date":"2026-08-06","last":"2026-08-26","commits":7,"files":9,"prompts":54,"sessions":5,"where":"side-projects","line":"在空间站里做饭，汤会飘走","cat":"game","st":0,"fam":"太空","tags":["太空","料理"],"carried":null},{"id":"p044","name":"迷你钢琴","has_title":true,"date":"2026-08-12","last":"2026-09-29","commits":0,"files":28,"prompts":18,"sessions":0,"where":"side-projects","line":"键盘弹钢琴，自动配和弦","cat":"game","st":2,"fam":null,"tags":["音乐"],"carried":null},{"id":"p045","name":"猫咖桌宠","has_title":true,"date":"2026-08-24","last":"2026-09-30","commits":0,"files":54,"prompts":48,"sessions":2,"where":"side-projects","line":"趴在任务栏上的猫，久坐会提醒","cat":"tool","st":3,"fam":"猫咖","tags":["猫","桌宠"],"carried":null},{"id":"p046","name":"收据整理","has_title":false,"date":"2026-08-28","last":"2026-09-04","commits":11,"files":24,"prompts":41,"sessions":5,"where":"side-projects","line":"拍照归档报销单","cat":"tool","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p047","name":"番茄钟花园","has_title":true,"date":"2026-08-30","last":"2026-09-14","commits":0,"files":13,"prompts":74,"sessions":5,"where":"code","line":"专注一次长一朵花","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p048","name":"骰子地牢 2","has_title":true,"date":"2026-09-05","last":"2026-09-30","commits":6,"files":21,"prompts":27,"sessions":0,"where":"Desktop","line":"骰子会进化","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p049","name":"旧信重写","has_title":true,"date":"2026-09-08","last":"2026-09-13","commits":8,"files":10,"prompts":10,"sessions":2,"where":"side-projects","line":"把旧信改写成小说片段","cat":"words","st":1,"fam":"写作助手","tags":["写作","叙事"],"carried":null},{"id":"p050","name":"家谱查看器","has_title":true,"date":"2026-09-21","last":"2026-09-23","commits":0,"files":110,"prompts":10,"sessions":0,"where":"side-projects","line":"把家谱表格画成树","cat":"visual","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p051","name":"夜市大亨","has_title":true,"date":"2026-09-26","last":"2026-09-29","commits":0,"files":12,"prompts":15,"sessions":3,"where":"side-projects","line":"摆摊卡牌，一晚一局","cat":"game","st":0,"fam":"卡牌肉鸽","tags":["肉鸽","经营"],"carried":null},{"id":"p052","name":"纸灯笼展","has_title":true,"date":"2026-09-26","last":"2026-09-26","commits":0,"files":9,"prompts":86,"sessions":1,"where":"side-projects","line":"可以自己画灯笼","cat":"visual","st":1,"fam":"体素小景","tags":["3D","中文"],"carried":null}],"heat":{"commits":[[1,1,1,1,1,0,0,1,0,2,4,3,4,5,5,3,5,6,5,5,4,3,5,4],[1,1,2,1,1,1,1,1,1,4,3,4,4,3,3,4,6,4,5,3,4,4,3,4],[1,2,2,2,1,1,1,0,1,4,4,3,4,4,6,5,4,3,6,5,3,5,4,3],[1,2,2,1,1,0,1,1,1,4,3,4,3,3,5,3,4,4,5,3,2,5,3,5],[2,1,1,1,1,1,1,1,1,3,3,4,2,4,6,5,5,3,4,4,2,4,4,3],[1,1,1,1,0,0,0,0,0,3,2,2,2,3,3,3,3,4,3,2,3,2,3,3],[1,1,1,1,0,0,0,0,0,2,3,2,3,2,3,4,4,3,3,2,3,2,3,3]],"prompts":[[5,5,8,7,2,2,1,2,2,9,9,10,10,15,21,11,10,21,21,18,12,18,18,10],[8,8,7,7,2,2,2,1,2,9,13,7,14,18,21,21,21,17,10,16,10,11,15,13],[6,9,7,6,2,3,2,2,2,8,11,13,8,20,21,20,20,10,17,17,8,11,11,13],[6,6,8,4,1,1,1,1,3,14,7,11,9,13,14,18,17,14,12,11,9,14,15,12],[4,5,6,7,2,2,2,2,2,9,11,12,10,18,15,13,16,18,10,12,12,17,18,12],[6,6,4,4,1,2,2,2,2,8,9,8,5,12,7,8,14,7,7,6,12,7,6,12],[3,6,5,6,2,1,2,1,2,7,9,5,9,15,7,10,12,14,9,7,7,10,11,8]]},"milestones":[["2026-01-19","第一个点子","日程机器人"],["2026-01-19","第一个系列开篇","日程机器人"],["2026-01-26","第一个游戏","骰子地牢"],["2026-03-07","第一次上线","星图生成器"],["2026-03-15","第一个 3D 作品","体素灯塔"]],"ruins":["old-bot","test2"],"texts":{}};</script>
+<script>
+/* vibe-journal shared runtime. render.py inlines this file into every template.
+ * Reads window.__VJ__ (see references/schema.md) and exposes window.VJ:
+ *   VJ.data, VJ.lang, VJ.items          raw data
+ *   VJ.agg                              derived numbers (computed once)
+ *   VJ.short                            text-heavy styles use their short layout (see below)
+ *   VJ.shot                             the page is being captured whole (render.py --images / --pdf): no paging, everything at once
+ *   VJ.gates                            which sections have enough data to show
+ *   VJ.i18n(dict) -> t(key, vars)       per-template strings, dict = {zh:{...}, en:{...}}
+ *   VJ.text(slot, fallback)             model-written prose with a data-driven fallback
+ *   VJ.P, VJ.ymd, VJ.fmtDate, VJ.fmtMonth, VJ.num   date and number helpers
+ *   VJ.tip.bind(el, html), VJ.tip.show(e, html), VJ.tip.hide()
+ *   VJ.svg(box, w, h), VJ.el(tag, attrs, parent), VJ.tx(parent, x, y, s, cls, attrs), VJ.esc(s)
+ */
+(function () {
+  "use strict";
+  const D = window.__VJ__ || { lang: "zh", meta: {}, items: [], categories: [], status_names: [], heat: {}, milestones: [], ruins: [], texts: {} };
+  const lang = D.lang === "en" ? "en" : "zh";
+  const DAY = 864e5;
+
+  /* ---------- dates and numbers ---------- */
+  const P = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+  const ymd = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WD = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
+  function fmtDate(s, style) {
+    const t = typeof s === "string" ? P(s) : s;
+    const y = t.getFullYear(), m = t.getMonth() + 1, d = t.getDate();
+    if (style === "short") return lang === "zh" ? `${m}月${d}日` : `${MON_EN[m - 1]} ${d}`;
+    if (style === "dot") return `${y}.${String(m).padStart(2, "0")}.${String(d).padStart(2, "0")}`;
+    return lang === "zh" ? `${y} 年 ${m} 月 ${d} 日` : `${MON_EN[m - 1]} ${d}, ${y}`;
+  }
+  function fmtMonth(ym, style) {
+    const [y, m] = ym.split("-").map(Number);
+    if (style === "short") return lang === "zh" ? `${m}月` : MON_EN[m - 1];
+    return lang === "zh" ? `${y} 年 ${m} 月` : `${MON_EN[m - 1]} ${y}`;
+  }
+  const num = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- i18n ---------- */
+  function i18n(dict) {
+    const table = (dict && (dict[lang] || dict.zh)) || {};
+    return (key, vars) => {
+      let s = table[key];
+      if (s == null) s = (dict.zh && dict.zh[key]) || key;
+      if (typeof s === "function") return s(vars == null ? {} : vars);
+      return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : `{${k}}`));
+    };
+  }
+  const text = (slot, fallback) => {
+    const v = D.texts && D.texts[slot];
+    return v == null || v === "" || (Array.isArray(v) && !v.length) ? fallback : v;
+  };
+
+  /* ---------- aggregates ---------- */
+  const items = (D.items || []).slice().sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const agg = (() => {
+    const n = items.length;
+    const first = n ? items[0].date : (D.meta && D.meta.to) || ymd(new Date());
+    const to = (D.meta && D.meta.to) || (n ? items.reduce((m, i) => (i.last > m ? i.last : m), items[n - 1].date) : first);
+    const spanDays = Math.max(1, Math.round((P(to) - P(first)) / DAY));
+
+    const monthly = [];
+    if (n) {
+      let d = new Date(P(first).getFullYear(), P(first).getMonth(), 1);
+      const end = P(to);
+      while (d <= end) {
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        monthly.push({ ym, items: items.filter(i => i.date.startsWith(ym)) });
+        d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      }
+      monthly.forEach(m => (m.n = m.items.length));
+    }
+    const peakMonth = monthly.reduce((b, m) => (!b || m.n > b.n ? m : b), null);
+
+    // births per day; projects carried into a dated report (item.carried) were not born on its first day
+    const byDay = {};
+    items.filter(i => !i.carried).forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
+    const topDay = Object.entries(byDay).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+
+    const catIds = (D.categories || []).map(c => c.id);
+    const cats = (D.categories || []).map(c => ({ id: c.id, name: c.name, items: items.filter(i => i.cat === c.id) }));
+    cats.forEach(c => (c.n = c.items.length));
+    const classified = items.some(i => i.cat != null && catIds.includes(i.cat));
+
+    const hasStatus = items.some(i => i.st != null);
+    const status = [0, 0, 0, 0];
+    items.forEach(i => { if (i.st != null) status[i.st]++; });
+
+    const famMap = {};
+    items.forEach(i => { if (i.fam) (famMap[i.fam] = famMap[i.fam] || []).push(i); });
+    const fams = Object.entries(famMap)
+      .map(([name, its]) => ({ name, items: its }))
+      .filter(f => f.items.length >= 2)
+      .sort((a, b) => a.items[0].date.localeCompare(b.items[0].date) || b.items.length - a.items.length);
+    const inFam = fams.reduce((s, f) => s + f.items.length, 0);
+    const famNames = new Set(fams.map(f => f.name));
+
+    // sequel rate over four equal time slices
+    const sequel = [];
+    if (n && fams.length) {
+      const t0 = +P(first), t1 = +P(to) + DAY, w = (t1 - t0) / 4, seen = new Set();
+      for (let k = 0; k < 4; k++) sequel.push({ from: ymd(new Date(t0 + k * w)), to: ymd(new Date(t0 + (k + 1) * w - DAY)), n: 0, seq: 0 });
+      items.forEach(i => {
+        const k = Math.min(3, Math.floor((+P(i.date) - t0) / w));
+        sequel[k].n++;
+        if (i.fam && famNames.has(i.fam)) { if (seen.has(i.fam)) sequel[k].seq++; seen.add(i.fam); }
+      });
+      sequel.forEach(s => (s.rate = s.n ? s.seq / s.n : null));
+    }
+
+    const motifMap = {};
+    items.forEach(i => (i.tags || []).forEach(t => (motifMap[t] = motifMap[t] || []).push(i)));
+    const motifs = Object.entries(motifMap).map(([tag, its]) => ({ tag, items: its, n: its.length }))
+      .sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
+
+    const commits = items.reduce((s, i) => s + (i.commits || 0), 0);
+    const prompts = items.reduce((s, i) => s + (i.prompts || 0), 0);
+    const topCommit = items.reduce((b, i) => (!b || (i.commits || 0) > (b.commits || 0) ? i : b), null);
+    const noGit = items.filter(i => !i.commits).length;
+    const named = items.filter(i => i.has_title).length;
+    const scanned = items.filter(i => i.line).length;
+
+    // activity heat: prefer git commits when there are enough, else prompt timestamps
+    const sum = g => (g ? g.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0) : 0);
+    const hc = D.heat && D.heat.commits, hp = D.heat && D.heat.prompts;
+    let heat = null;
+    const pick = sum(hc) >= 100 ? ["commits", hc] : sum(hp) >= 50 ? ["prompts", hp] : sum(hc) > 0 ? ["commits", hc] : sum(hp) > 0 ? ["prompts", hp] : null;
+    if (pick) {
+      const [source, grid] = pick;
+      const byHour = Array.from({ length: 24 }, (_, h) => grid.reduce((s, r) => s + r[h], 0));
+      const byWeekday = grid.map(r => r.reduce((a, b) => a + b, 0));
+      const total = byHour.reduce((a, b) => a + b, 0);
+      const argmax = a => a.indexOf(Math.max(...a)), argmin = a => a.indexOf(Math.min(...a));
+      const night = byHour.slice(0, 5);
+      // a window shorter than a week leaves some weekdays out: those can't be the quietest day
+      const seen = new Set(), start = P((D.meta && (D.meta.since || D.meta.from)) || first);
+      for (let d = start; d <= P(to) && seen.size < 7; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) seen.add((d.getDay() + 6) % 7);
+      const inWindow = seen.size ? [...seen] : [0, 1, 2, 3, 4, 5, 6];
+      const quietWeekday = inWindow.length < 2 ? null : inWindow.reduce((b, w) => (byWeekday[w] < byWeekday[b] || (byWeekday[w] === byWeekday[b] && w < b) ? w : b));
+      heat = {
+        source, grid, byHour, byWeekday, total,
+        max: Math.max(...grid.flat()),
+        peakHour: argmax(byHour), quietHour: argmin(byHour),
+        peakWeekday: argmax(byWeekday), quietWeekday,                   // null when the window covers a single weekday
+        lateNight: night.reduce((a, b) => a + b, 0),          // 0:00-4:59
+        lateNightPeakHour: argmax(night), lateNightPeak: Math.max(...night),
+      };
+    }
+
+    // exponential fit of the cumulative count
+    let fit = null;
+    if (n >= 20 && spanDays >= 90) {
+      const t0 = +P(first), xs = [], ys = [];
+      items.forEach((it, k) => { if (k + 1 >= 3) { xs.push((+P(it.date) - t0) / DAY); ys.push(Math.log(k + 1)); } });
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+      if (sxx > 0) {
+        const b = xs.reduce((s, x, k) => s + (x - mx) * (ys[k] - my), 0) / sxx, a = my - b * mx;
+        const ssr = ys.reduce((s, y, k) => s + (y - (a + b * xs[k])) ** 2, 0), sst = ys.reduce((s, y) => s + (y - my) ** 2, 0);
+        const r2 = sst ? 1 - ssr / sst : 0;
+        if (b > 0 && r2 >= 0.85) {
+          const target = n < 100 ? 100 : n < 1000 ? 1000 : 10000;
+          const tt = (Math.log(target) - a) / b;
+          fit = { a, b, r2, doubling: Math.LN2 / b, t0: first, target, targetDate: ymd(new Date(t0 + tt * DAY)) };
+        }
+      }
+    }
+
+    // a short span reads as a newcomer's first steps, except in a follow-up issue (meta.issue.prev):
+    // there the window is short by design and the size of the work decides. Same rule in render.py gallery().
+    const followUp = !!(D.meta && D.meta.issue && D.meta.issue.prev);
+    const tier = n < 10 || (spanDays < 42 && !followUp) ? "small" : n < 40 ? "medium" : "large";
+    const stage = classified ? "C" : scanned ? "B" : "A";
+    return {
+      n, first, to, spanDays, monthly, peakMonth, byDay,
+      topDay: topDay ? { date: topDay[0], items: topDay[1], n: topDay[1].length } : null,
+      cats, classified, hasStatus, status, fams, inFam, sequel, motifs,
+      commits, prompts, topCommit, noGit, named, scanned, heat, fit, tier, stage,
+      ruins: D.ruins || [], milestones: D.milestones || [],
+    };
+  })();
+
+  const gates = {
+    timeline: agg.n >= 1,
+    monthly: agg.monthly.length >= 3,
+    fit: !!agg.fit,
+    families: agg.fams.length >= 3,
+    sequel: agg.fams.length >= 3 && agg.n >= 20,
+    categories: agg.classified,
+    status: agg.hasStatus,
+    motifs: agg.motifs.length >= 3,
+    heat: !!agg.heat && agg.heat.total >= 30,
+    milestones: agg.milestones.length >= 3,
+    ruins: agg.ruins.length > 0,
+  };
+
+  /* ---------- svg helpers ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tx(parent, x, y, s, cls, attrs) {
+    const t = el("text", Object.assign({ x, y }, cls ? { class: cls } : {}, attrs || {}), parent);
+    t.textContent = s;
+    return t;
+  }
+  function svg(box, w, h) {
+    box.innerHTML = "";
+    return el("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img" }, box);
+  }
+
+  /* ---------- tooltip ---------- */
+  let tipEl = null;
+  function tipNode() {
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.className = "vj-tip";
+      tipEl.hidden = true;
+      tipEl.setAttribute("role", "tooltip");
+      document.body.appendChild(tipEl);
+      addEventListener("scroll", hide, { passive: true });
+    }
+    return tipEl;
+  }
+  function move(e) {
+    const t = tipNode(), pad = 14, r = t.getBoundingClientRect();
+    let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad;
+    t.style.left = Math.max(8, x) + "px";
+    t.style.top = Math.max(8, y) + "px";
+  }
+  function show(e, html) { const t = tipNode(); t.innerHTML = html; t.hidden = false; move(e); }
+  function hide() { if (tipEl) tipEl.hidden = true; }
+  function bind(node, html) {
+    node.addEventListener("pointerenter", e => show(e, typeof html === "function" ? html() : html));
+    node.addEventListener("pointermove", move);
+    node.addEventListener("pointerleave", hide);
+  }
+
+  /* ---------- save as image ----------
+   * render.py --images screenshots the whole page at phone and desktop width and sets window.__VJ_IMG__ =
+   * {phone, wide, name}. Screenshots rather than capturing in the page: html2canvas-style capture loses vertical
+   * text, gradient-clipped text and masks, and inside an artifact it can't fetch the web fonts to embed.
+   * The button saves the image matching the view through the artifact viewer's downloads capability; a saved
+   * file, or a page the viewer doesn't serve, shows the image instead, to long-press or right-click. */
+  const IMG = window.__VJ_IMG__;
+  if (IMG) {
+    const L = lang === "zh"
+      ? { btn: "存图", busy: "准备中…", done: "已保存", phone: "手机", wide: "电脑", close: "关闭", touch: "长按图片保存。", mouse: "右键图片，选「图片另存为」。" }
+      : { btn: "Save image", busy: "Preparing…", done: "Saved", phone: "phone", wide: "desktop", close: "Close", touch: "Long-press the image to save it.", mouse: "Right-click the image and choose Save image as." };
+    const C = window.claude;
+    const viewer = C && typeof C.use === "function" ? C.use("downloads").catch(() => null) : Promise.resolve(null);
+    let shot = null;
+    const closeShot = () => { if (shot && !shot.hidden) { shot.hidden = true; document.documentElement.style.overflow = ""; } };
+    const showShot = url => {
+      if (!shot) {
+        shot = document.createElement("div");
+        shot.className = "vj-shot";
+        shot.id = "vj-shot";
+        shot.setAttribute("role", "dialog");
+        shot.innerHTML = `<div class="vj-shot-bar"><p>${matchMedia("(pointer: coarse)").matches ? L.touch : L.mouse}</p><button type="button">${L.close}</button></div><div class="vj-shot-sc"><img alt=""></div>`;
+        shot.querySelector("button").addEventListener("click", closeShot);
+        addEventListener("keydown", e => { if (e.key === "Escape") closeShot(); });
+        document.body.appendChild(shot);
+      }
+      shot.querySelector("img").src = url;
+      shot.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      shot.querySelector("button").focus();
+    };
+    async function save(btn, label) {
+      const which = innerWidth < 700 ? "phone" : "wide", url = IMG[which];
+      btn.disabled = true;
+      label.textContent = L.busy;
+      try {
+        const dl = await Promise.race([viewer, new Promise(r => setTimeout(r, 3000, null))]);
+        if (dl) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(res.status);
+            await dl.save({ filename: `${IMG.name} · ${L[which]}.png`, data: await res.blob() });
+            label.textContent = L.done;
+            setTimeout(() => { label.textContent = L.btn; }, 2000);
+            return;
+          } catch (e) {
+            if (e && (e.code === "declined" || e.code === "rate_limited")) return;   // the viewer said no: leave it
+          }
+        }
+        showShot(url);
+      } finally {
+        btn.disabled = false;
+        if (label.textContent === L.busy) label.textContent = L.btn;
+      }
+    }
+    const mount = () => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vj-save";
+      btn.id = "vj-save";
+      btn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/></svg><span>${L.btn}</span>`;
+      btn.addEventListener("click", () => save(btn, btn.querySelector("span")));
+      document.body.appendChild(btn);
+    };
+    if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
+  }
+
+  // short layout for text-heavy styles: on by default unless the data is already small;
+  // meta.short = true / false (render.py --short / --full) forces it
+  const short = D.meta && D.meta.short != null ? !!D.meta.short : agg.tier !== "small";
+
+  window.VJ = {
+    data: D, lang, items, agg, gates, short, shot: !!window.__VJ_SHOT__, DAY, WD: WD[lang],
+    P, ymd, fmtDate, fmtMonth, num, esc, i18n, text,
+    el, tx, svg,
+    tip: { bind, show, hide, move },
+  };
+})();
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const { agg, items, data, lang, P, DAY, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      title: v => `第 ${v.no} 届 VIBE 颁奖典礼`, presents: "今夜星光 · 只为你的点子", pageTitle: v => `第 ${v.no} 届 VIBE 颁奖典礼`,
+      sub: v => `${v.subject}的作品，${v.from} 至 ${v.to}`,
+      opening: v => `欢迎来到颁奖现场。今晚有 ${v.n} 位提名者（全部来自${v.roots}），共 ${v.k} 个奖项，每个奖项公布提名名单、得主和获奖感言。`,
+      tNom: "提名者", tAwards: "奖项", tCommits: "次提交",
+      replay: "重播揭晓", revealAll: "全部揭晓", open: "点击揭晓得主",
+      bannerA: "预览：还在评审。今晚先颁发用数字就能算出的奖，分类奖项稍后补发。",
+      act1: "第一幕 · 数据说话", act2: "第二幕 · 门类大奖", act3: "第三幕 · 特别荣誉",
+      lockedP: "评委还在看作品。门类、完成度和家族判定完成之后，下面这些奖项会补发：",
+      lockBest: "各门类最佳", lockSeq: "最佳续作", lockLife: "终身成就奖", lockShip: "最佳上线奖",
+      and: "获奖者是", nominees: "提名名单", uncontested: "无人竞争", uncDesc: "唯一提名者，轻松拿奖",
+      pending: "鉴定中",
+      u_commits: "次提交", u_prompts: "条输入", u_days: "天", u_members: "个成员", u_items: "个项目", u_times: v => `${v.n} 次${v.src === "commits" ? "提交" : "输入"}`,
+      // awards
+      a_worker: "最勤奋奖", c_worker: "提交次数最多的项目",
+      a_chatter: "话痨奖", c_chatter: "敲给 AI 的输入最多的项目",
+      a_veteran: "元老奖", c_veteran: "出生最早的项目",
+      a_newcomer: "最佳新人奖", c_newcomer: "出生最晚的项目",
+      a_marathon: "马拉松奖", c_marathon: "从开工到最后一次动静，跨度最长",
+      a_busiest: "最热闹的一天", c_busiest: "一天之内开了最多新坑",
+      a_owl: "夜猫子奖", c_owl: "凌晨 0–5 点最活跃的钟点",
+      a_cat: v => `最佳${v.cat}`, c_cat: v => `「${v.cat}」门类里，先看完成度，再看提交次数`,
+      a_sequel: "最佳续作奖", c_sequel: "后来才出生的家族成员，先看完成度，再看提交次数",
+      a_lifetime: "终身成就奖", c_lifetime: "最大的家族，奖杯颁给始祖",
+      a_shipped: "最佳上线奖", c_shipped: "已上线的项目，按提交次数排",
+      sequelOf: v => `续「${v.first}」`, famOf: v => `${v.fam}家族`, founder: v => `始祖：${v.name}`,
+      nItems: v => `当天 ${v.n} 个：${v.names}`, more: v => `等 ${v.k} 个`, sep: "、",
+      born: v => `${v.d}出生`, lastSeen: v => `最后一次动静 ${v.d}`,
+      spanVal: v => `${v.n} 天`, hour: h => h === 0 ? "午夜 0 点" : `凌晨 ${h} 点`,
+      speechBy: v => `${v.name} 的获奖感言`,
+      // default speeches
+      s_worker: v => `感谢 Claude，感谢每一次「再改一点点」。${v.n} 次提交，次次都算数。`,
+      s_chatter: v => `一共敲了 ${v.n} 条输入。我话多，但每一句都是为了让它跑起来。`,
+      s_veteran: v => `${v.d}，一切从这里开始。后来的项目，都算我的晚辈。`,
+      s_newcomer: v => `我是 ${v.d} 才来的，请前辈们多关照，别把我卷没了。`,
+      s_marathon: v => `从 ${v.a} 到 ${v.b}，一共 ${v.n} 天。感谢 Claude 没有嫌我烦。`,
+      s_busiest: v => `${v.d}那天一口气开了 ${v.n} 个坑。感谢当天的自己，也感谢第二天来收拾的自己。`,
+      s_owl: v => `感谢${v.hour}。白天想不出来的东西，到那个点总会冒出来。`,
+      s_cat: v => `「${v.cat}」这一行，我接下了。感谢每一个陪我熬过半成品阶段的夜晚。`,
+      s_sequel: v => `我是「${v.first}」的续作。续作好不好，全看有没有吃够前作的亏。`,
+      s_lifetime: v => `「${v.fam}」从 ${v.d} 开始，已经长出 ${v.n} 个成员。感谢每一个愿意被接着做的点子。`,
+      s_shipped: () => "我走到了上线这一步。感谢 Claude，也感谢每次发布前多看的那一眼。",
+      s_unc: "无人竞争，也是一种实力。",
+      closing: v => `感谢 ${v.n} 个点子${v.commits ? `、${v.commits} 次提交` : ""}，感谢 Claude，感谢熬过的每一个夜。明年颁奖礼，我们再见。`,
+      footer: v => `数据截至 ${v.to}。奖项全由统计与评委主观判定得出，不接受申诉。`,
+      none: "数据不足，今晚没有可颁发的奖项。",
+    },
+    en: {
+      title: v => `The ${v.ord} VIBE Awards`, presents: "Tonight, in the spotlight: your ideas", pageTitle: v => `The ${v.ord} VIBE Awards`,
+      sub: v => `${v.subject}: the work of ${v.from} to ${v.to}`,
+      opening: v => `Welcome to the ceremony. ${v.n} nominees tonight, all from ${v.roots}, across ${v.k} awards. Each one gets a shortlist, a winner and a speech.`,
+      tNom: "Nominees", tAwards: "Awards", tCommits: "Commits",
+      replay: "Replay the reveals", revealAll: "Reveal all", open: "Tap to reveal the winner",
+      bannerA: "Preview: the judges are still reading. Awards that can be counted are given tonight; category awards follow.",
+      act1: "Act I · The numbers speak", act2: "Act II · The category awards", act3: "Act III · Special honours",
+      lockedP: "The judges are still reading. Once projects are sorted by category, status and family, these will be handed out:",
+      lockBest: "Best of each category", lockSeq: "Best Sequel", lockLife: "Lifetime Achievement", lockShip: "Best Shipped",
+      and: "AND THE WINNER IS", nominees: "NOMINEES", uncontested: "Uncontested", uncDesc: "the only nominee, an easy win",
+      pending: "judging",
+      u_commits: "commits", u_prompts: "prompts", u_days: "days", u_members: "members", u_items: "projects", u_times: v => `${v.n} ${v.src === "commits" ? "commits" : "prompts"}`,
+      a_worker: "Hardest Worker", c_worker: "Most commits",
+      a_chatter: "Chatterbox", c_chatter: "Most prompts typed to the AI",
+      a_veteran: "Veteran", c_veteran: "Earliest project",
+      a_newcomer: "Best Newcomer", c_newcomer: "Latest project",
+      a_marathon: "Marathon", c_marathon: "Longest stretch from start to last activity",
+      a_busiest: "Busiest Day", c_busiest: "Most new projects begun in a single day",
+      a_owl: "Night Owl Award", c_owl: "The busiest hour between midnight and 5 a.m.",
+      a_cat: v => `Best ${v.cat}`, c_cat: v => `Within "${v.cat}": status first, then commits`,
+      a_sequel: "Best Sequel", c_sequel: "Family members born later; status first, then commits",
+      a_lifetime: "Lifetime Achievement", c_lifetime: "The largest family; the trophy goes to its founder",
+      a_shipped: "Best Shipped", c_shipped: "Shipped projects, ranked by commits",
+      sequelOf: v => `Sequel to ${v.first}`, famOf: v => `The ${v.fam} family`, founder: v => `Founder: ${v.name}`,
+      nItems: v => `${v.n} that day: ${v.names}`, more: v => `and ${v.k} more`, sep: ", ",
+      born: v => `Born ${v.d}`, lastSeen: v => `Last seen ${v.d}`,
+      spanVal: v => `${v.n} days`, hour: h => h === 0 ? "midnight" : `${h} a.m.`,
+      speechBy: v => `Acceptance speech, ${v.name}`,
+      s_worker: v => `Thank you Claude, and thank you to every "just one more tweak". ${v.n} commits, and each one counted.`,
+      s_chatter: v => `${v.n} prompts typed. I talk a lot, but every sentence was to make it run.`,
+      s_veteran: v => `It all started on ${v.d}. Everything that came after is my junior.`,
+      s_newcomer: v => `I only arrived on ${v.d}. Seniors, please be gentle with me.`,
+      s_marathon: v => `From ${v.a} to ${v.b}, ${v.n} days. Thank you Claude for never finding me annoying.`,
+      s_busiest: v => `On ${v.d} we opened ${v.n} projects at once. Thanks to that day's me, and to the next day's me who cleaned up.`,
+      s_owl: v => `Thank you, ${v.hour}. What I can't think of by day always shows up then.`,
+      s_cat: v => `I'll take the "${v.cat}" crown. Thanks to every night that carried me through the half-finished stage.`,
+      s_sequel: v => `I'm the sequel to ${v.first}. A sequel is only as good as the mistakes it learned from.`,
+      s_lifetime: v => `The ${v.fam} family began on ${v.d} and now has ${v.n} members. Thank you to every idea that agreed to be continued.`,
+      s_shipped: () => "I made it all the way to shipped. Thank you Claude, and thank you to the last look before every release.",
+      s_unc: "No competition is also a kind of strength.",
+      closing: v => `Thank you to ${v.n} ideas${v.commits ? `, ${v.commits} commits` : ""}, to Claude, and to every late night. See you at next year's ceremony.`,
+      footer: v => `Data through ${v.to}. Winners come from counting and the judges' taste. No appeals.`,
+      none: "Not enough data: no awards tonight.",
+    },
+  });
+
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const no = (meta.issue && meta.issue.no) || 1;
+  const ord = n => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+  const subject = meta.subject || (lang === "en" ? "you" : "你");
+  document.title = t("pageTitle", { no, ord: ord(no) });
+
+  const stNames = data.status_names || [];
+  const stName = i => (i != null && stNames[i]) ? stNames[i] : null;
+  const LIM = agg.n < 10 ? 3 : 5;
+  const dayDiff = (a, b) => Math.round((P(b) - P(a)) / DAY);
+  const dateS = d => VJ.fmtDate(d);
+  const nameOf = i => i.name || i.id;
+  const sg = (n, a, b) => (n === 1 ? a : b);
+
+  /* ---------- awards ---------- */
+  // nominee: {name, sub, val, score, bar}  (bar: number to scale, or null)
+  function itemNom(i, score, val, sub) {
+    return { name: nameOf(i), sub: sub != null ? sub : (i.line || ""), val, score, bar: score };
+  }
+  const withSt = i => (i.st == null ? -1 : i.st);
+  const byStThenCommits = (a, b) => withSt(b) - withSt(a) || (b.commits || 0) - (a.commits || 0) || (b.prompts || 0) - (a.prompts || 0);
+  const commitsVal = i => {
+    const parts = [];
+    if (i.commits) parts.push(`${num(i.commits)} ${t("u_commits")}`);
+    const s = stName(i.st);
+    if (s) parts.push(s);
+    return parts.join(" · ") || t("pending");
+  };
+  const awards = [];
+  function add(a) {
+    a.noms = a.noms.slice(0, LIM);
+    if (!a.noms.length) return;
+    a.unc = a.noms.length === 1;
+    awards.push(a);
+  }
+
+  // ---- act 1: script data
+  const gitItems = items.filter(i => (i.commits || 0) > 0);
+  add({ key: "worker", act: 1, name: t("a_worker"), crit: t("c_worker"), vars: null,
+    noms: gitItems.slice().sort((a, b) => b.commits - a.commits).map(i => itemNom(i, i.commits, `${num(i.commits)} ${t("u_commits")}`)),
+    speechVars: w => ({ n: num(w.raw.commits) }), raw: gitItems.slice().sort((a, b) => b.commits - a.commits) });
+
+  const talkItems = items.filter(i => (i.prompts || 0) > 0).sort((a, b) => b.prompts - a.prompts);
+  add({ key: "chatter", act: 1, name: t("a_chatter"), crit: t("c_chatter"), raw: talkItems,
+    noms: talkItems.map(i => itemNom(i, i.prompts, `${num(i.prompts)} ${t("u_prompts")}`)),
+    speechVars: w => ({ n: num(w.raw.prompts) }) });
+
+  if (agg.n >= 2) {
+    const early = items.slice();   // already sorted by date, id
+    add({ key: "veteran", act: 1, name: t("a_veteran"), crit: t("c_veteran"), raw: early,
+      noms: early.map(i => itemNom(i, null, dateS(i.date))), speechVars: w => ({ d: dateS(w.raw.date) }) });
+    const late = items.slice().reverse().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    add({ key: "newcomer", act: 1, name: t("a_newcomer"), crit: t("c_newcomer"), raw: late,
+      noms: late.map(i => itemNom(i, null, dateS(i.date))), speechVars: w => ({ d: dateS(w.raw.date) }) });
+  }
+
+  const span = i => (i.last && i.date ? Math.max(0, dayDiff(i.date, i.last)) : 0);
+  const longItems = items.filter(i => span(i) > 0).sort((a, b) => span(b) - span(a));
+  add({ key: "marathon", act: 1, name: t("a_marathon"), crit: t("c_marathon"), raw: longItems,
+    noms: longItems.map(i => itemNom(i, span(i), t("spanVal", { n: num(span(i)) }), `${VJ.fmtDate(i.date, "short")} → ${VJ.fmtDate(i.last, "short")}`)),
+    speechVars: w => ({ a: dateS(w.raw.date), b: dateS(w.raw.last), n: num(span(w.raw)) }) });
+
+  const days = Object.entries(agg.byDay).filter(e => e[1].length >= 2)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  add({ key: "busiest", act: 1, name: t("a_busiest"), crit: t("c_busiest"), raw: days,
+    noms: days.map(([d, its]) => {
+      const shown = its.slice(0, 3).map(nameOf).join(t("sep")), rest = its.length - 3;
+      return { name: dateS(d), sub: shown + (rest > 0 ? t("sep") + t("more", { k: rest }) : ""), val: `${its.length} ${t("u_items")}`, score: its.length, bar: its.length };
+    }),
+    speechVars: w => ({ d: dateS(w.raw[0]), n: w.raw[1].length }) });
+
+  if (agg.heat && agg.heat.lateNight > 0) {
+    const hrs = agg.heat.byHour.slice(0, 5).map((c, h) => ({ h, c })).filter(x => x.c > 0).sort((a, b) => b.c - a.c || a.h - b.h);
+    add({ key: "owl", act: 1, name: t("a_owl"), crit: t("c_owl"), raw: hrs,
+      noms: hrs.map(x => ({ name: t("hour", x.h), sub: "", val: t("u_times", { n: num(x.c), src: agg.heat.source }), score: x.c, bar: x.c })),
+      speechVars: w => ({ hour: t("hour", w.raw.h) }) });
+  }
+
+  // ---- act 2 / 3: needs stage C
+  if (agg.classified) {
+    agg.cats.slice(0, 5).forEach(c => {
+      if (!c.items.length) return;
+      const r = c.items.slice().sort(byStThenCommits);
+      add({ key: "cat_" + c.id, act: 2, name: t("a_cat", { cat: c.name }), crit: t("c_cat", { cat: c.name }), raw: r,
+        noms: r.map(i => itemNom(i, i.commits || 0, commitsVal(i))), speechVars: () => ({ cat: c.name }) });
+    });
+  }
+  if (agg.fams.length) {
+    const seq = [];
+    agg.fams.forEach(f => f.items.slice(1).forEach(i => seq.push({ i, first: f.items[0] })));
+    seq.sort((a, b) => byStThenCommits(a.i, b.i));
+    add({ key: "sequel", act: 3, name: t("a_sequel"), crit: t("c_sequel"), raw: seq,
+      noms: seq.map(s => itemNom(s.i, s.i.commits || 0, commitsVal(s.i), t("sequelOf", { first: nameOf(s.first) }))),
+      speechVars: w => ({ first: nameOf(w.raw.first) }) });
+    const fl = agg.fams.slice().sort((a, b) => b.items.length - a.items.length || a.items[0].date.localeCompare(b.items[0].date));
+    add({ key: "lifetime", act: 3, name: t("a_lifetime"), crit: t("c_lifetime"), raw: fl,
+      noms: fl.map(f => ({ name: f.name, sub: t("founder", { name: nameOf(f.items[0]) }), val: `${f.items.length} ${t("u_members")}`, score: f.items.length, bar: f.items.length })),
+      winName: w => nameOf(w.raw.items[0]), winSub: w => t("famOf", { fam: w.raw.name }),
+      speechVars: w => ({ fam: w.raw.name, d: dateS(w.raw.items[0].date), n: w.raw.items.length }) });
+  }
+  if (agg.hasStatus) {
+    const sh = items.filter(i => i.st === 3).sort((a, b) => (b.commits || 0) - (a.commits || 0) || (b.prompts || 0) - (a.prompts || 0));
+    add({ key: "shipped", act: 3, name: t("a_shipped"), crit: t("c_shipped"), raw: sh,
+      noms: sh.map(i => itemNom(i, i.commits || 0, commitsVal(i))), speechVars: () => ({}) });
+  }
+
+  /* ---------- rendering ---------- */
+  const barMax = a => Math.max(...a.noms.map(n => n.bar || 0), 0);
+  function speechOf(a, w) {
+    const slot = VJ.text("speeches", null);
+    const custom = slot && typeof slot === "object" ? slot[a.key] : null;
+    let v = a.speechVars ? a.speechVars({ raw: a.raw[0] }) : {};
+    const sk = a.key.startsWith("cat_") ? "s_cat" : "s_" + a.key;
+    let s = custom != null && String(custom).trim() ? String(custom) : t(sk, v);
+    if (!custom && a.unc) s = t("s_unc") + (lang === "en" ? " " : "") + s;
+    return s;
+  }
+  function card(a, idx) {
+    const first = a.noms[0];
+    const winName = a.winName ? a.winName({ raw: a.raw[0] }) : first.name;
+    const winSub = a.winSub ? a.winSub({ raw: a.raw[0] }) : first.sub;
+    const bm = barMax(a);
+    const lis = a.noms.map((n, k) => `<li class="${k === 0 ? "w" : ""}"><span class="rk">${k + 1}</span><span class="nm">${esc(n.name)}${n.sub ? `<span class="ns" title="${esc(n.sub)}">${esc(n.sub)}</span>` : ""}</span><span class="nv">${esc(n.val)}</span>${bm > 0 && n.bar > 0 ? `<span class="bar"><i style="width:${Math.max(4, Math.round(n.bar / bm * 100))}%"></i></span>` : ""}</li>`).join("");
+    return `<article class="card" id="aw-${esc(a.key)}">
+      <header><h3>${esc(a.name)}${a.unc ? `<span class="tag" title="${esc(t("uncDesc"))}">${esc(t("uncontested"))}</span>` : ""}</h3><p class="crit">${esc(a.crit)}</p></header>
+      <div class="body">
+        <div class="winner">
+          <svg class="cup" aria-hidden="true"><use href="#cup"/></svg>
+          <div><p class="and">${esc(t("and"))}</p><p class="wn">${esc(winName)}</p>${winSub ? `<p class="wl">${esc(winSub)}</p>` : ""}<p class="wv">${esc(first.val)}</p></div>
+          <button class="env" type="button">${esc(t("open"))}</button>
+          <p class="speech">${esc(speechOf(a))}<small>${esc(t("speechBy", { name: winName }))}</small></p>
+        </div>
+        <ol class="noms"><li class="hd">${esc(t("nominees"))}</li>${lis}</ol>
+      </div></article>`;
+  }
+
+  function render() {
+    const root = (meta.roots && meta.roots.length ? meta.roots : []).join(lang === "en" ? ", " : "、");
+    const rootsTxt = root || (lang === "en" ? "your folders" : "你的文件夹");
+    const k = awards.length;
+    let h = `<div class="stagehead"><div class="valance"></div><div class="curtain l"></div><div class="curtain r"></div><div class="beam a"></div><div class="beam b"></div>
+      <div class="bulbs" aria-hidden="true">${"<i></i>".repeat(9)}</div>
+      <p class="presents">${esc(t("presents"))}</p>
+      <h1>${esc(t("title", { no, ord: ord(no) }))}</h1>
+      <p class="sub">${esc(t("sub", { subject, from: VJ.fmtDate(agg.first), to: VJ.fmtDate(agg.to) }))}</p>`;
+    if (k) {
+      const opening = VJ.text("opening", t("opening", { n: agg.n, roots: rootsTxt, k }));
+      h += `<p class="opening">${esc(opening)}</p>
+      <div class="tonight"><div><b>${num(agg.n)}</b><span>${esc(t("tNom"))}</span></div><div><b>${num(k)}</b><span>${esc(t("tAwards"))}</span></div>${agg.commits ? `<div><b>${num(agg.commits)}</b><span>${esc(t("tCommits"))}</span></div>` : ""}</div>
+      <button class="replay" type="button" id="replay">${esc(t("replay"))}</button>`;
+    }
+    h += `</div>`;
+    if (!agg.classified) h += `<div class="banner">${esc(t("bannerA"))}</div>`;
+    if (!k) h += `<p class="empty">${esc(t("none"))}</p>`;
+
+    const acts = [[1, "act1"], [2, "act2"], [3, "act3"]];
+    let n = 0;
+    acts.forEach(([a, key]) => {
+      const list = awards.filter(x => x.act === a);
+      if (!list.length) return;
+      h += `<section class="act"><h2><span>${esc(t(key))}</span></h2><div class="cards">${list.map(x => card(x, n++)).join("")}</div></section>`;
+    });
+    if (!agg.classified && k) {
+      h += `<section class="act"><h2><span>${esc(t("act2"))}</span></h2><div class="card lock"><p>${esc(t("lockedP"))}</p><ul><li>${esc(t("lockBest"))}</li><li>${esc(t("lockSeq"))}</li><li>${esc(t("lockLife"))}</li><li>${esc(t("lockShip"))}</li></ul></div></section>`;
+    }
+    if (k) {
+      const closing = VJ.text("closing", t("closing", { n: num(agg.n), commits: agg.commits ? num(agg.commits) : "" }));
+      h += `<div class="thanks"><svg class="cup" aria-hidden="true"><use href="#cup"/></svg><p>${esc(closing)}</p></div>`;
+    }
+    h += `<footer>${esc(t("footer", { to: VJ.fmtDate(agg.to) }))}</footer>`;
+    app.innerHTML = h;
+
+    const cards = [...app.querySelectorAll(".card:not(.lock)")];
+    const btn = document.getElementById("replay");
+    let veiled = false;
+    const setVeil = on => {
+      veiled = on;
+      cards.forEach(c => { c.classList.toggle("veiled", on); c.classList.remove("opened"); });
+      if (btn) btn.textContent = t(on ? "revealAll" : "replay");
+    };
+    if (btn) btn.addEventListener("click", () => setVeil(!veiled));
+    cards.forEach(c => {
+      const b = c.querySelector(".env");
+      if (b) b.addEventListener("click", () => { c.classList.remove("veiled"); c.classList.add("opened"); });
+    });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

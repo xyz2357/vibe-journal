@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE 日报</title>
+<!--
+  Style: newspaper (VIBE 日报 / The Vibe Times): front page + inside page of a daily paper.
+  Text slots (all optional, each has a data-driven default):
+    headline   string               banner headline (default: peak month / top day / first project)
+    deck       string               subhead under the headline
+    lead       string | string[]    lead story paragraphs (a plain string is split on newlines)
+    editorial  string | string[]    editorial paragraphs
+    feature    string | string[]    feature on the largest family (list of members is always shown)
+    obits      string[]             obituary texts, matched to meta ruins by index (missing ones use the default)
+  Stage A (no cat/st/fam): renders an "EXTRA" early edition; feature / sports / classifieds become "developing" notes.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Noto+Serif+SC:wght@400;600;900&family=UnifrakturCook:wght@700&display=swap">
+<!--VJ:HEAD-->
+<style>
+/* 版式：灰绿新闻纸 + 油墨黑 + 一种信号红。三栏、栏间细线、双线报头。 */
+:root {
+  --bg: #b9beb8; --sheet: #dde1db; --ink: #14171a; --ink-2: #3f4549; --muted: #6a7075;
+  --soft: #9ca29c; --red: #c4122f; --tint: #cfd4cd; --bar: #14171a;
+  --f-head: "Playfair Display", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --f-body: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, "Times New Roman", serif;
+  --f-black: "UnifrakturCook", "Old English Text MT", "Playfair Display", "Noto Serif SC", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #08090a; --sheet: #191b1c; --ink: #e7e8e3; --ink-2: #b4b8b3; --muted: #82878a;
+    --soft: #45494b; --red: #ff5468; --tint: #232627; --bar: #e7e8e3; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #08090a; --sheet: #191b1c; --ink: #e7e8e3; --ink-2: #b4b8b3; --muted: #82878a;
+  --soft: #45494b; --red: #ff5468; --tint: #232627; --bar: #e7e8e3; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14.5px; line-height: 1.75; overflow-wrap: anywhere; }
+.sheet { max-width: 1120px; margin: 18px auto 40px; background: var(--sheet); padding: 18px 26px 26px; box-shadow: 0 2px 0 rgba(0,0,0,.18), 0 12px 40px rgba(0,0,0,.18); }
+@media (max-width: 700px) { .sheet { margin: 0; padding: 12px 14px 22px; box-shadow: none; } }
+.sc { font-variant: small-caps; letter-spacing: .08em; text-transform: lowercase; }
+html[lang="en"] .caps, .caps { letter-spacing: .12em; text-transform: uppercase; font-size: 11px; font-weight: 600; }
+/* 报头 */
+.ear { display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; font-size: 11.5px; letter-spacing: .06em; color: var(--ink-2); border-bottom: 1px solid var(--ink); padding-bottom: 4px; }
+.mast { text-align: center; padding: 8px 0 4px; border-bottom: 4px double var(--ink); }
+.mast .name { font-family: var(--f-black); font-size: clamp(44px, 9.5vw, 104px); line-height: 1.05; margin: 0;  letter-spacing: .02em; font-weight: 700; }
+html[lang="zh-CN"] .mast .name { font-family: var(--f-head); font-weight: 900; letter-spacing: .12em; }
+.mast .motto { font-size: 12px; letter-spacing: .2em; color: var(--ink-2); margin: 2px 0 6px; }
+.dateline { display: flex; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--ink); padding: 5px 0; font-size: 12.5px; font-weight: 600; }
+.extra { margin: 12px 0 0; background: var(--red); color: #fff; padding: 6px 12px; font-family: var(--f-head); font-weight: 900; letter-spacing: .06em; font-size: 14px; line-height: 1.5; }
+html[data-theme="dark"] .extra { color: #1a0509; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .extra { color: #1a0509; } }
+.extra b { letter-spacing: .2em; margin-right: 8px; }
+/* 头条 */
+.kicker { margin: 16px 0 0; color: var(--red); }
+h1.banner { white-space: pre-line; font-family: var(--f-head); font-weight: 900; font-size: clamp(30px, 6vw, 68px); line-height: 1.12; margin: 4px 0 8px; text-wrap: balance; letter-spacing: -.01em; }
+html[lang="zh-CN"] h1.banner { letter-spacing: .01em; line-height: 1.22; }
+.deck { font-family: var(--f-head); font-weight: 700; font-size: clamp(16px, 2.3vw, 21px); line-height: 1.5; color: var(--ink-2); margin: 0 0 12px; padding: 8px 0; border-top: 1px solid var(--ink); border-bottom: 3px solid var(--ink); text-wrap: balance; }
+.by { font-size: 12px; color: var(--muted); margin: 0 0 12px; }
+/* 栏 */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr); margin-top: 6px; }
+.cols > div { padding: 0 16px; min-width: 0; }
+.cols > div:first-child { padding-left: 0; }
+.cols > div:last-child { padding-right: 0; }
+.cols > div + div { border-left: 1px solid var(--ink); }
+.cols.two-up { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; padding-top: 14px; border-top: 4px double var(--ink); }
+@media (max-width: 1000px) {
+  .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cols > div:nth-child(2) { grid-column: 1 / -1; order: -1; padding: 0; border-left: 0; border-bottom: 1px solid var(--ink); margin-bottom: 12px; }
+  .cols > div:first-child { padding-right: 16px; }
+  .cols > div:nth-child(3) { padding-right: 0; }
+  .cols > div:nth-child(3) { border-left: 1px solid var(--ink); }
+  .cols.two-up { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cols.two-up > div:nth-child(3) { grid-column: 1 / -1; border-left: 0; padding: 14px 0 0; border-top: 1px solid var(--ink); margin-top: 14px; }
+}
+@media (max-width: 700px) {
+  .cols, .cols.two-up { grid-template-columns: minmax(0, 1fr); }
+  .cols > div, .cols > div:first-child, .cols > div:nth-child(3), .cols.two-up > div:nth-child(3) { padding: 0; border-left: 0; }
+  .cols > div + div { border-top: 3px double var(--ink); margin-top: 16px; padding-top: 12px; }
+  .cols > div:nth-child(2) { border-bottom: 0; margin-bottom: 0; }
+  .cols.two-up > div:nth-child(3) { margin-top: 16px; }
+}
+.blk { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
+.blk:last-child { border-bottom: 0; margin-bottom: 0; }
+.blk h2 { font-family: var(--f-head); font-weight: 900; font-size: 19px; line-height: 1.3; margin: 0 0 6px; }
+.blk h2.sm { font-size: 16px; }
+.tag { display: inline-block; background: var(--ink); color: var(--sheet); padding: 0 7px; margin-bottom: 6px; line-height: 1.7; }
+.tag.red { background: var(--red); color: #fff; }
+.blk p { margin: 0 0 9px; text-align: justify; hyphens: auto; }
+.lead p:first-child::first-letter { font-family: var(--f-head); font-weight: 900; float: left; font-size: 3.3em; line-height: .85; padding: 4px 6px 0 0; }
+html[lang="zh-CN"] .lead p:first-child::first-letter { font: inherit; float: none; padding: 0; }
+.lead .txt { column-count: 2; column-gap: 22px; column-rule: 1px solid var(--soft); }
+@media (max-width: 700px) { .lead .txt { column-count: 1; } }
+.lead .txt p { orphans: 2; widows: 2; }
+.note { font-style: italic; color: var(--muted); font-size: 13px; }
+.dev { border: 1px dashed var(--soft); padding: 8px 10px; background: var(--tint); font-style: italic; color: var(--ink-2); font-size: 13px; margin: 0; }
+.dev b { color: var(--red); font-style: normal; letter-spacing: .08em; }
+.pull { font-family: var(--f-head); font-weight: 900; font-size: 22px; line-height: 1.3; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 8px 0; margin: 0 0 10px; text-wrap: balance; }
+/* 数据框 */
+.databox { border: 2px solid var(--ink); padding: 8px 10px; background: var(--tint); }
+.databox h2 { margin-bottom: 4px; }
+.databox dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
+.databox dt, .databox dd { margin: 0; padding: 3px 0; border-top: 1px dotted var(--soft); font-size: 13px; }
+.databox dt { color: var(--ink-2); }
+.databox dd { font-family: var(--f-head); font-weight: 900; font-size: 17px; text-align: right; font-variant-numeric: tabular-nums; }
+/* 体育版 */
+.score { list-style: none; margin: 0; padding: 0; }
+.score li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 0 6px; padding: 4px 0; border-top: 1px dotted var(--soft); align-items: baseline; font-size: 13.5px; }
+.score .rk { font-family: var(--f-head); font-weight: 900; color: var(--red); }
+.score .nm { font-weight: 600; }
+.score .sc2 { font-family: var(--f-head); font-weight: 900; font-variant-numeric: tabular-nums; }
+.score .barw { grid-column: 2 / -1; height: 5px; background: var(--tint); }
+.score .barw i { display: block; height: 100%; background: var(--bar); }
+.score .sub { grid-column: 2 / -1; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.rec { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 8px 0 6px; border: 1px solid var(--ink); }
+.rec div { padding: 4px 2px; text-align: center; font-size: 11px; line-height: 1.35; color: var(--ink-2); }
+.rec div + div { border-left: 1px solid var(--ink); }
+.rec b { display: block; font-family: var(--f-head); font-size: 17px; color: var(--ink); }
+/* 天气 */
+.wx { display: flex; align-items: flex-end; gap: 2px; height: 56px; margin: 8px 0 2px; border-bottom: 1px solid var(--ink); }
+.wx i { flex: 1 1 0; min-width: 0; background: var(--bar); opacity: .85; }
+.wx i.pk { background: var(--red); opacity: 1; }
+.wxl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-bottom: 8px; }
+/* 讣告、广告 */
+.obit { border: 1px solid var(--ink); border-top: 4px solid var(--ink); padding: 8px 10px; margin: 0 0 10px; background: var(--tint); }
+.obit p { margin: 0; font-size: 13.5px; }
+.obit .cross { font-family: var(--f-head); font-weight: 900; margin-right: 4px; }
+.ad { border: 2px dashed var(--ink); padding: 8px 10px; margin: 0 0 10px; font-size: 13px; line-height: 1.6; }
+.ad b { font-family: var(--f-head); font-weight: 900; text-transform: uppercase; letter-spacing: .04em; }
+.ad .meta { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+/* 行情、大事记 */
+.mk { display: flex; align-items: flex-end; gap: 4px; height: 90px; border-bottom: 1px solid var(--ink); margin-top: 10px; }
+.mk div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 10.5px; }
+.mk i { display: block; width: 100%; background: var(--bar); min-height: 2px; }
+.mk div.pk i { background: var(--red); }
+.mk span { color: var(--ink-2); font-weight: 600; line-height: 1.3; }
+.mkl { display: flex; gap: 4px; }
+.mkl div { flex: 1 1 0; min-width: 0; text-align: center; font-size: 10.5px; color: var(--muted); padding-top: 2px; }
+.tl { list-style: none; margin: 0; padding: 0; }
+.tl li { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 8px; padding: 4px 0; border-top: 1px dotted var(--soft); font-size: 13px; line-height: 1.55; }
+.tl time { font-family: var(--f-head); font-weight: 700; color: var(--red); font-size: 12px; }
+.tl .s { color: var(--ink-2); }
+.feat ol { margin: 0 0 9px; padding-left: 1.5em; font-size: 13.5px; }
+.feat ol li { padding: 1px 0; }
+.feat ol small { color: var(--muted); }
+.idx { column-count: 4; column-gap: 20px; column-rule: 1px solid var(--soft); font-size: 12px; line-height: 1.6; color: var(--ink-2); text-align: left; margin: 0; }
+@media (max-width: 1000px) { .idx { column-count: 3; } }
+@media (max-width: 700px) { .idx { column-count: 2; column-gap: 14px; } }
+.idxw { margin-top: 18px; padding-top: 10px; border-top: 4px double var(--ink); }
+.idxw h2 { font-family: var(--f-head); font-weight: 900; font-size: 15px; margin: 0 0 6px; }
+footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid var(--ink); font-size: 11.5px; color: var(--muted); text-align: center; }
+@media print { body { background: #fff; } .sheet { box-shadow: none; margin: 0; } }
+</style>
+</head>
+<body>
+<div class="sheet" id="app"></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, P, DAY, esc, num } = VJ;
+  const zh = lang === "zh";
+  const t = VJ.i18n({
+    zh: {
+      paper: "VIBE 日报", motto: "凡是开过的坑，一律登报", edLocal: "本地版", edExtra: "号外版",
+      dateline: v => `${v.date} · 星期${v.wd}`, issue: v => `第 ${v.no} 期`, price: "定价：免费（时间自理）",
+      extraA: "事态仍在发展：本报记者还在逐个采访项目，门类、家族与完成度等版面暂缺，下期补发。",
+      extraB: v => `已采访 ${v.k} / ${v.n} 个项目，其余仍在跟进，部分版面暂缺。`,
+      extraTag: "号外 · 事态发展中",
+      kMonth: "头条 · 月度纪录", kDay: "头条 · 单日纪录", kFirst: "头条 · 创刊报道", kNone: "头条",
+      hMonth: v => `${v.m}爆单：
+一个月开出 ${v.n} 个新项目`,
+      hDay: v => `${v.d}爆单：
+一天开了 ${v.n} 个坑`,
+      hFirst: v => `${v.n} 个项目，一份小报：一切始于${v.name}`,
+      hNone: "今日无新闻：本报尚未采访到任何项目",
+      dpN: v => `自 ${v.from} 起共 ${v.n} 个项目`, dpDays: v => `历时 ${v.d} 天`, dpFam: v => `${v.n} 个家族`, dpCommits: v => `${v.n} 次提交`, dpPrompts: v => `${v.n} 条输入`,
+      dSep: "，", dEnd: "。",
+      by: v => `本报记者 Claude 报道 · 采访对象：${v.s}`,
+      sLead: "头条", sEd: "社论", edTitle: "社论：开坑是美德，填坑是修行", sFeat: "专题", sSports: "体育版", sWeather: "天气预报", sData: "数据框", sObits: "讣告", sClass: "分类广告", sMarket: "行情", sTl: "大事记", sIndex: "本期人名索引", page2: "第二版",
+      l1: v => `本报讯（${v.d}）　据本报记者统计，${v.s}自 ${v.from} 以来共开出 ${v.n} 个项目，平均每 ${v.per} 天一个${v.peak ? `；其中 ${v.peak} 最为密集，一个月就有 ${v.pn} 个` : ""}。`,
+      l2: v => `一切始于${v.first}（${v.fd}）。${v.nw ? `最新出生的是${v.nw}（${v.nd}），` : ""}${v.ac ? `最近仍有动静的是${v.ac}（${v.ad}）。` : ""}`,
+      l3: v => `提交次数最多的是${v.top}，共 ${v.c} 次${v.ng ? `；有 ${v.ng} 个项目没有 git 记录，本报只能凭文件夹日期报道` : ""}。`,
+      l3b: "这些项目没有可统计的 git 提交，本报只能凭文件夹日期和会话记录报道。",
+      l4: v => `据完成度统计：${v.sts}。`,
+      l4a: "至于它们属于什么门类、做到哪一步，本报仍在采访，详见后续报道。",
+      e1: v => `本报认为，一个人能在 ${v.d} 天里开出 ${v.n} 个项目，说明脑子里的点子比时间多。这是好事，也是问题。`,
+      e2: v => `${v.s0} 个项目还停在「${v.nm}」阶段，${v.u} 个已经能玩能用或上线。本报呼吁：先把手头最像样的那个做完，再去开下一个。当然，本报知道你不会听。`,
+      e2z: v => `没有项目停在想法阶段，${v.u} 个已经能玩能用或上线。本报很少表扬人，这次破例。`,
+      e2a: "至于哪些做完了、哪些烂尾了，本报仍在调查，暂不妄评。",
+      featTag: "专题报道", featH: v => `「${v.f}」家族：${v.n} 部连载，仍在更新`, featHd: v => `「${v.f}」家族：${v.n} 个成员`,
+      featB: v => `「${v.f}」是本期最大的家族，共 ${v.n} 个成员，从 ${v.a} 延续到 ${v.b}，跨度 ${v.d} 天${v.u ? `，其中 ${v.u} 个已经能玩能用` : ""}。`,
+      featSeq: v => `全报续作率从早期的 ${v.a}% 变为近期的 ${v.b}%。`, featMore: v => `另有 ${v.n} 位成员，限于篇幅从略`,
+      featNone: "本期尚无成规模的家族：每个项目都是独生子。若有续作，本报将第一时间跟进。",
+      devTag: "事态发展中", devFeat: "专题版面待定：项目的家族关系还在整理，下期登出。", devSports: "积分榜待定：家族还没分好，裁判还在路上。", devClass: "分类广告审核中：项目完成度还在鉴定，暂不接受刊登。",
+      sportsH: "家族积分榜", catH: "门类积分榜", sportsUnit: "个", spDays: v => `跨度 ${v.d} 天`, rank: v => `第 ${v.n} 名`,
+      seqH: "续作率赛季战绩（四个时期）", seqTail: "每格是该时期新项目里属于已有家族的比例。",
+      wxH: v => `预报：${v.h}前后最为繁忙`, wxHd: "近期天气",
+      wxB: v => `全天最高活跃 ${v.pn} 次出现在${v.h}，最安静是${v.q}。凌晨 0–5 点共 ${v.night} 次${v.night ? "，夜间多云有雾，建议早睡" : "，夜间晴朗，适合睡觉"}。周${v.wk}最忙。`,
+      wxSrc: v => `依据 ${num(v.n)} 次${v.c ? " git 提交" : "输入"}的时间。`, wxNone: "天气数据暂缺：时间戳不够多，气象台拒绝发布预报。",
+      hour: h => h === 0 ? "午夜 0 点" : h < 6 ? `凌晨 ${h} 点` : h < 12 ? `早上 ${h} 点` : h === 12 ? "中午 12 点" : h < 18 ? `下午 ${h - 12} 点` : `晚上 ${h - 12} 点`,
+      dataN: "项目", dataD: "天数", dataC: "git 提交", dataP: "输入", dataS: "会话", dataF: "文件", dataFam: "家族", dataTop: v => `单日最多（${v.d}）`, dataNg: "无 git 项目", dataU: "能玩能用以上", dataSens: "",
+      obitH: "讣告", obitNone: "本期无人离世。本报对此表示欣慰。", obitMore: v => `另有 ${v.n} 位，名单从略。`,
+      o0: v => `${v.nm}，因故不再公开露面。据悉，它只在 AI 的会话记录里留下了名字，文件夹已无处可寻。生前爱好：被点开。谨此哀悼。`,
+      o1: v => `讣告：${v.nm} 于不详日期离我们而去，享年不详，遗体（文件夹）下落不明。本报全体同仁默哀三秒。`,
+      o2: v => `${v.nm}，一路走好。没有 README，没有提交记录，只有会话里的一句「帮我做个……」。愿它在回收站安息。`,
+      adH: "求联合创始人", adNone: "本栏暂无招聘：每个点子都至少迈出了第一步。", adMore: v => `另有 ${v.n} 则广告，因版面所限从略。`,
+      ad: v => `<b>${v.h}</b> 项目${v.nm}（${v.d} 出生）${v.line ? `，${esc(v.line)}` : ""}。创始团队目前只有一人加一个 AI，急需第三位成员。有意者请联系${esc(v.s)}。<span class="meta">最后一次有人惦记：${v.l}</span>`,
+      mkH: "行情：每月新增项目", mkLast: v => `最近 ${v.n} 个月`, mkTail: v => `收盘：${v.m}涨停，共 ${v.n} 个。`,
+      tlH: "大事记",
+      idxIntro: v => `本期涉及项目共 ${v.n} 个，按出生先后排列。`, idxMore: v => `……另有 ${v.n} 个`,
+      footer: v => `本报由 Claude 编辑部出版，数据截至 ${v.to}。所有数字均来自项目记录，语气纯属编造。`,
+    },
+    en: {
+      paper: "The Vibe Times", motto: "All the news that's fit to ship", edLocal: "Local edition", edExtra: "Extra edition",
+      dateline: v => `${v.wd}, ${v.date}`, issue: v => `No. ${v.no}`, price: "Price: free (your time not included)",
+      extraA: "Our reporters are still interviewing the projects. Categories, families and status pages are missing and will follow.",
+      extraB: v => `${v.k} of ${v.n} projects interviewed so far; the rest are being chased. Some pages are missing.`,
+      extraTag: "EXTRA · DEVELOPING STORY",
+      kMonth: "Top story · Monthly record", kDay: "Top story · Single-day record", kFirst: "Top story · Inaugural report", kNone: "Top story",
+      hMonth: v => `${v.m} Boom: ${v.n} New Projects in a Single Month`,
+      hDay: v => `${v.n} Projects Started in One Day, ${v.d}`,
+      hFirst: v => `${v.n} Projects, One Small Paper: It All Began with ${v.name}`,
+      hNone: "No News Today: This Paper Has Not Found a Single Project",
+      dpN: v => `${v.n} projects since ${v.from}`, dpDays: v => `over ${v.d} days`, dpFam: v => `${v.n} families`, dpCommits: v => `${v.n} commits`, dpPrompts: v => `${v.n} prompts`,
+      dSep: "; ", dEnd: ".",
+      by: v => `By Claude, staff reporter · Subject: ${v.s}`,
+      sLead: "Top story", sEd: "Editorial", edTitle: "Editorial: Starting Is a Virtue, Finishing Is a Discipline", sFeat: "Feature", sSports: "Sports", sWeather: "Weather", sData: "By the numbers", sObits: "Obituaries", sClass: "Classifieds", sMarket: "Markets", sTl: "Timeline", sIndex: "Index of names", page2: "Page two",
+      l1: v => `${v.d} - According to this paper's count, ${v.s} has started ${v.n} projects since ${v.from}, one every ${v.per} days on average${v.peak ? `; ${v.peak} was the busiest stretch with ${v.pn} in a single month` : ""}.`,
+      l2: v => `It all began with ${v.first} (${v.fd}). ${v.nw ? `The newest arrival is ${v.nw} (${v.nd}), ` : ""}${v.ac ? `and the one still moving most recently is ${v.ac} (${v.ad}).` : ""}`,
+      l3: v => `The most committed project is ${v.top} with ${v.c} commits${v.ng ? `; ${v.ng} projects have no git history, so this paper had to rely on folder dates` : ""}.`,
+      l3b: "None of these projects has countable git commits, so this paper relies on folder dates and session records.",
+      l4: v => `By status: ${v.sts}.`,
+      l4a: "What category they belong to and how far they got is still being reported; see later editions.",
+      e1: v => `This paper believes that starting ${v.n} projects in ${v.d} days means there are more ideas in your head than hours in the day. That is a gift and a problem.`,
+      e2: v => `${v.s0} projects are still at the "${v.nm}" stage, while ${v.u} already work or have shipped. This paper urges: finish the most promising one before starting the next. We know you won't listen.`,
+      e2z: v => `No project is stuck at the idea stage, and ${v.u} already work or have shipped. This paper rarely praises anyone; consider this an exception.`,
+      e2a: "Which ones are finished and which are abandoned is still under investigation. We decline to speculate.",
+      featTag: "Feature", featH: v => `The "${v.f}" Saga: ${v.n} Installments and Counting`, featHd: v => `The "${v.f}" family: ${v.n} members`,
+      featB: v => `"${v.f}" is the largest family in this edition: ${v.n} members running from ${v.a} to ${v.b}, a span of ${v.d} days${v.u ? `, of which ${v.u} already work` : ""}.`,
+      featSeq: v => `The paper-wide sequel rate moved from ${v.a}% early on to ${v.b}% recently.`, featMore: v => `${v.n} more members omitted for space`,
+      featNone: "No family of any size yet: every project is an only child. Sequels will be covered as they happen.",
+      devTag: "Story developing", devFeat: "Feature page pending: family ties are still being worked out. Next edition.", devSports: "Scoreboard pending: the families are not sorted yet and the referee is on his way.", devClass: "Classifieds under review: project status is still being appraised, no ads accepted yet.",
+      sportsH: "Family standings", catH: "Category standings", sportsUnit: "", spDays: v => `spans ${v.d} days`, rank: v => `#${v.n}`,
+      seqH: "Sequel-rate season record (four periods)", seqTail: "Each cell is the share of new projects that belong to an existing family.",
+      wxH: v => `Forecast: busiest around ${v.h}`, wxHd: "Recent weather",
+      wxB: v => `Peak activity of ${v.pn} came at ${v.h}; the quietest hour was ${v.q}. Between midnight and 5 am: ${v.night}${v.night ? ". Night-time will be cloudy with fog; sleep is advised" : ". Clear skies at night, ideal for sleeping"}. ${v.wk} is the busiest day.`,
+      wxSrc: v => `Based on the timestamps of ${num(v.n)} ${v.c ? "git commits" : "prompts"}.`, wxNone: "Weather data unavailable: too few timestamps, the bureau declines to forecast.",
+      hour: h => h === 0 ? "midnight" : h < 12 ? `${h} am` : h === 12 ? "noon" : `${h - 12} pm`,
+      dataN: "Projects", dataD: "Days", dataC: "Git commits", dataP: "Prompts", dataS: "Sessions", dataF: "Files", dataFam: "Families", dataTop: v => `Most in a day (${v.d})`, dataNg: "Without git", dataU: "Working or shipped", dataSens: "",
+      obitH: "Obituaries", obitNone: "No one passed away this edition. This paper is relieved.", obitMore: v => `${v.n} more; names withheld.`,
+      o0: v => `We mourn the passing of ${v.nm}. It survives only in AI session records; its folder could not be found. Hobbies: being opened. Flowers may be sent as commits.`,
+      o1: v => `OBITUARY: ${v.nm} departed on an unknown date, aged unknown. The remains (the folder) are missing. This paper observes three seconds of silence.`,
+      o2: v => `Farewell, ${v.nm}. No README, no commit history, only a single "can you make me a..." in a session log. May it rest in the recycle bin.`,
+      adH: "Seeking co-founder", adNone: "No vacancies this edition: every idea has taken at least one step.", adMore: v => `${v.n} more ads omitted for space.`,
+      ad: v => `<b>${v.h}.</b> Project ${v.nm}, born ${v.d}${v.line ? `: ${esc(v.line)}` : ""}. Founding team currently one human and one AI; urgently seeking a third. Inquire with ${esc(v.s)}.<span class="meta">Last time anyone thought of it: ${v.l}</span>`,
+      mkH: "Markets: new projects per month", mkLast: v => `Last ${v.n} months`, mkTail: v => `Close: ${v.m} hit the upper limit with ${v.n}.`,
+      tlH: "Timeline",
+      idxIntro: v => `${v.n} projects appear in this edition, in birth order.`, idxMore: v => `...and ${v.n} more`,
+      footer: v => `Published by the Claude editorial desk; data as of ${v.to}. Every number comes from project records; the tone is entirely made up.`,
+    },
+  });
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const subj = meta.subject || (zh ? "你" : "you");
+  const to = P(agg.to);
+  const issueNo = (meta.issue && meta.issue.no) || 1;
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  document.title = `${t("paper")} · ${VJ.fmtDate(agg.to)}`;
+  const nm = s => (zh ? `《${esc(s)}》` : `“${esc(s)}”`);
+  const toArr = v => (Array.isArray(v) ? v : String(v).split(/\n+/)).filter(x => x != null && String(x).trim() !== "");
+  const stName = i => ((data.status_names || [])[i]) || "";
+  const stage = agg.stage;
+  const lc = zh ? "" : " ";
+  function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  const paras = arr => arr.map(p => `<p>${esc(p)}</p>`).join("");
+  function blk(parent, tagText, title, bodyHtml, cls, red) {
+    const b = h("div", "blk " + (cls || ""));
+    b.innerHTML = (tagText ? `<span class="tag caps${red ? " red" : ""}">${esc(tagText)}</span>` : "") + (title ? `<h2${cls && cls.includes("sm") ? ' class="sm"' : ""}>${esc(title)}</h2>` : "") + bodyHtml;
+    parent.appendChild(b); return b;
+  }
+  const dev = msg => `<p class="dev"><b>${esc(t("devTag"))}</b>　${esc(msg)}</p>`;
+
+  /* ---------- masthead ---------- */
+  const wdi = (to.getDay() + 6) % 7;
+  const edition = agg.tier === "small" ? t("edLocal") : stage !== "C" ? t("edExtra") : "";
+  app.appendChild(h("div", "ear", `<span>${esc(t("motto"))}</span><span>${esc(t("price"))}</span>`));
+  app.appendChild(h("div", "mast", `<p class="name">${esc(t("paper"))}</p><p class="motto caps">${esc(zh ? "THE VIBE TIMES" : "VIBE 日报")}</p>`));
+  app.appendChild(h("div", "dateline", `<span>${esc(t("dateline", { date: VJ.fmtDate(agg.to), wd: VJ.WD[wdi] }))}</span><span>${esc(t("issue", { no: issueNo }))}${meta.issue ? "" : ""}</span><span>${esc(edition)}</span>`));
+  if (stage !== "C") app.appendChild(h("div", "extra", `<b>${esc(t("extraTag"))}</b>${esc(stage === "A" ? t("extraA") : t("extraB", { k: agg.scanned, n: agg.n }))}`));
+
+  /* ---------- headline ---------- */
+  const pm = agg.peakMonth, td = agg.topDay;
+  let kick = t("kNone"), headDef = t("hNone");
+  if (agg.n) {
+    if (pm && pm.n >= 3) { kick = t("kMonth"); headDef = t("hMonth", { m: VJ.fmtMonth(pm.ym), n: pm.n }); }
+    else if (td && td.n >= 2) { kick = t("kDay"); headDef = t("hDay", { d: VJ.fmtDate(td.date, "short"), n: td.n }); }
+    else { kick = t("kFirst"); headDef = t("hFirst", { n: agg.n, name: zh ? `《${items[0].name}》` : `“${items[0].name}”` }); }
+  }
+  const deckParts = [];
+  if (agg.n) {
+    deckParts.push(t("dpN", { n: agg.n, from: VJ.fmtDate(agg.first) }), t("dpDays", { d: agg.spanDays }));
+    if (agg.fams.length) deckParts.push(t("dpFam", { n: agg.fams.length }));
+    if (agg.commits) deckParts.push(t("dpCommits", { n: num(agg.commits) }));
+    else if (agg.prompts) deckParts.push(t("dpPrompts", { n: num(agg.prompts) }));
+  }
+  const deckDef = deckParts.length ? deckParts.join(t("dSep")) + t("dEnd") : "";
+  app.appendChild(h("div", "kicker caps", esc(kick)));
+  app.appendChild(h("h1", "banner", esc(VJ.text("headline", headDef))));
+  const deck = VJ.text("deck", deckDef);
+  if (deck) app.appendChild(h("p", "deck", esc(deck)));
+  app.appendChild(h("p", "by", esc(t("by", { s: subj }))));
+
+  /* ---------- derived ---------- */
+  const per = agg.n ? (agg.spanDays / agg.n).toFixed(1).replace(/\.0$/, "") : "—";
+  const newest = items[items.length - 1];
+  const active = items.reduce((b, i) => (!b || i.last > b.last ? i : b), null);
+  const usable = agg.status[2] + agg.status[3];
+  const bigFam = agg.fams.slice().sort((a, b) => b.items.length - a.items.length || a.items[0].date.localeCompare(b.items[0].date))[0];
+  const spanOf = f => Math.round((P(f.items[f.items.length - 1].date) - P(f.items[0].date)) / DAY);
+
+  const cols = h("div", "cols");
+  const L = h("div"), M = h("div"), R = h("div");
+  cols.append(L, M, R);
+  app.appendChild(cols);
+
+  /* ---------- middle: lead + feature ---------- */
+  if (agg.n) {
+    const l = [t("l1", { d: VJ.fmtDate(agg.to, "short"), s: esc(subj), from: VJ.fmtDate(agg.first), n: agg.n, per, peak: pm && pm.n >= 3 ? VJ.fmtMonth(pm.ym) : "", pn: pm ? pm.n : 0 })];
+    l.push(t("l2", { first: nm(items[0].name), fd: VJ.fmtDate(items[0].date, "short"), nw: agg.n > 1 ? nm(newest.name) : "", nd: VJ.fmtDate(newest.date, "short"), ac: agg.n > 1 && active ? nm(active.name) : "", ad: active ? VJ.fmtDate(active.last, "short") : "" }));
+    if (agg.commits && agg.topCommit && agg.topCommit.commits) l.push(t("l3", { top: nm(agg.topCommit.name), c: num(agg.topCommit.commits), ng: agg.noGit }));
+    else l.push(t("l3b"));
+    if (agg.hasStatus) l.push(t("l4", { sts: (data.status_names || []).map((n, i) => `${n} ${agg.status[i]}`).join(zh ? "，" : ", ") }));
+    else l.push(t("l4a"));
+    // l1/l2 already contain escaped nm() html: escape only what is not pre-escaped
+    const defaultLead = l;
+    const slotLead = VJ.text("lead", null);
+    const leadHtml = slotLead ? paras(toArr(slotLead)) : defaultLead.map(p => `<p>${p}</p>`).join("");
+    blk(M, t("sLead"), "", `<div class="txt">${leadHtml}</div>`, "lead");
+  }
+  // feature
+  {
+    let body = "";
+    const slot = VJ.text("feature", null);
+    if (!agg.fams.length && stage !== "C") body = dev(t("devFeat"));
+    else if (!agg.fams.length) body = `<p class="note">${esc(t("featNone"))}</p>`;
+    let title = "";
+    if (agg.fams.length) {
+      const f = bigFam, its = f.items;
+      const u = its.filter(i => i.st != null && i.st >= 2).length;
+      const lines = slot ? toArr(slot) : [t("featB", { f: f.name, n: its.length, a: VJ.fmtDate(its[0].date, "short"), b: VJ.fmtDate(its[its.length - 1].date, "short"), d: spanOf(f), u })];
+      if (!slot && gates.sequel) {
+        const sa = Math.round(100 * (agg.sequel[0].rate || 0)), sb = Math.round(100 * (agg.sequel[agg.sequel.length - 1].rate || 0));
+        lines.push(t("featSeq", { a: sa, b: sb }));
+      }
+      const shown = its.slice(0, 8);
+      title = t("featH", { f: f.name, n: its.length });
+      body = paras(lines) + `<ol>${shown.map(i => `<li>${nm(i.name)} <small>${esc(VJ.fmtDate(i.date, "short"))}</small></li>`).join("")}</ol>` +
+        (its.length > shown.length ? `<p class="note">${esc(t("featMore", { n: its.length - shown.length }))}</p>` : "");
+    }
+    if (agg.fams.length || stage !== "C" || agg.tier !== "small") blk(M, t("featTag"), title, body, "feat");
+  }
+
+  /* ---------- left: editorial + weather ---------- */
+  {
+    const slot = VJ.text("editorial", null);
+    let eds;
+    if (slot) eds = toArr(slot);
+    else {
+      eds = [t("e1", { d: agg.spanDays, n: agg.n })];
+      eds.push(agg.hasStatus ? t(agg.status[0] ? "e2" : "e2z", { s0: agg.status[0], nm: stName(0), u: usable }) : t("e2a"));
+    }
+    if (agg.n) blk(L, t("sEd"), t("edTitle"), paras(eds), "ed");
+    else blk(L, t("sEd"), t("edTitle"), paras([t("hNone")]), "ed");
+  }
+  {
+    const H = agg.heat;
+    if (gates.heat) {
+      const mx = Math.max(1, ...H.byHour);
+      const bars = H.byHour.map((v, i) => `<i class="${i === H.peakHour ? "pk" : ""}" style="height:${Math.max(3, Math.round(100 * v / mx))}%" title="${i}:00 · ${v}"></i>`).join("");
+      const b = `<p>${esc(t("wxB", { pn: H.byHour[H.peakHour], h: t("hour", H.peakHour), q: t("hour", H.quietHour), night: H.lateNight, wk: VJ.WD[H.peakWeekday] }))}</p>` +
+        `<div class="wx">${bars}</div><div class="wxl"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>` +
+        `<p class="note">${esc(t("wxSrc", { n: H.total, c: H.source === "commits" }))}</p>`;
+      blk(L, t("sWeather"), t("wxH", { h: t("hour", H.peakHour) }), b, "sm");
+    } else blk(L, t("sWeather"), "", `<p class="note">${esc(t("wxNone"))}</p>`, "sm");
+  }
+
+  /* ---------- right: data box + sports ---------- */
+  {
+    const rows = [[t("dataN"), agg.n], [t("dataD"), agg.spanDays]];
+    if (agg.commits) rows.push([t("dataC"), num(agg.commits)]);
+    if (agg.prompts) rows.push([t("dataP"), num(agg.prompts)]);
+    const sess = items.reduce((s, i) => s + (i.sessions || 0), 0), files = items.reduce((s, i) => s + (i.files || 0), 0);
+    if (sess) rows.push([t("dataS"), num(sess)]);
+    if (files) rows.push([t("dataF"), num(files)]);
+    if (agg.fams.length) rows.push([t("dataFam"), agg.fams.length]);
+    if (agg.hasStatus) rows.push([t("dataU"), usable]);
+    if (td && td.n > 1) rows.push([t("dataTop", { d: VJ.fmtDate(td.date, "short") }), td.n]);
+    if (agg.commits && agg.noGit) rows.push([t("dataNg"), agg.noGit]);
+    const box = h("div", "blk databox");
+    box.innerHTML = `<span class="tag caps">${esc(t("sData"))}</span><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>`;
+    R.appendChild(box);
+  }
+  {
+    let body = "", title = "";
+    if (agg.fams.length) {
+      const top = agg.fams.slice().sort((a, b) => b.items.length - a.items.length || a.items[0].date.localeCompare(b.items[0].date)).slice(0, 6);
+      const mx = top[0].items.length;
+      title = t("sportsH");
+      body = `<ul class="score">${top.map((f, i) => `<li><span class="rk">${i + 1}</span><span class="nm">${esc(f.name)}</span><span class="sc2">${f.items.length}${esc(t("sportsUnit"))}</span><span class="barw"><i style="width:${Math.round(100 * f.items.length / mx)}%"></i></span><span class="sub">${esc(t("spDays", { d: spanOf(f) }))}</span></li>`).join("")}</ul>`;
+      if (gates.sequel) {
+        body += `<p class="caps" style="margin:10px 0 0">${esc(t("seqH"))}</p><div class="rec">${agg.sequel.map(s => `<div><b>${s.rate == null ? "—" : Math.round(100 * s.rate) + "%"}</b>${esc(VJ.fmtDate(s.from, "short"))}</div>`).join("")}</div><p class="note">${esc(t("seqTail"))}</p>`;
+      }
+    } else if (agg.classified) {
+      const cs = agg.cats.filter(c => c.n).sort((a, b) => b.n - a.n), mx = cs.length ? cs[0].n : 1;
+      title = t("catH");
+      body = `<ul class="score">${cs.map((c, i) => `<li><span class="rk">${i + 1}</span><span class="nm">${esc(c.name)}</span><span class="sc2">${c.n}${esc(t("sportsUnit"))}</span><span class="barw"><i style="width:${Math.round(100 * c.n / mx)}%"></i></span></li>`).join("")}</ul>`;
+    } else body = dev(t("devSports"));
+    blk(R, t("sSports"), title, body, "sm");
+  }
+
+  /* ---------- page two ---------- */
+  const c2 = h("div", "cols two-up");
+  const A = h("div"), B = h("div"), C = h("div");
+  c2.append(A, B, C);
+  const secBar = h("div", "caps", esc(t("page2")));
+  secBar.style.cssText = "margin-top:20px;text-align:center;color:var(--red)";
+  app.appendChild(secBar);
+  app.appendChild(c2);
+  c2.style.marginTop = "6px";
+
+  // obituaries
+  {
+    const ru = agg.ruins, show = ru.slice(0, 6), custom = VJ.text("obits", []);
+        let body;
+    if (!ru.length) body = `<p class="note">${esc(t("obitNone"))}</p>`;
+    else {
+      body = show.map((r, i) => {
+        const txt = Array.isArray(custom) && custom[i] ? esc(custom[i]) : t("o" + (i % 3), { nm: `<b>${nm(r)}</b>` });
+        return `<div class="obit"><p><span class="cross">✝</span>${txt}</p></div>`;
+      }).join("") + (ru.length > show.length ? `<p class="note">${esc(t("obitMore", { n: ru.length - show.length }))}</p>` : "");
+    }
+    blk(A, t("sObits"), t("obitH"), body, "");
+  }
+  // classifieds
+  {
+    let body;
+    if (!agg.hasStatus) body = dev(t("devClass"));
+    else {
+      const ideas = items.filter(i => i.st === 0), show = ideas.slice(0, 5);
+      body = !ideas.length ? `<p class="note">${esc(t("adNone"))}</p>` :
+        show.map(i => `<div class="ad">${t("ad", { h: t("adH"), nm: nm(i.name), d: VJ.fmtDate(i.date, "short"), line: i.line || "", s: subj, l: VJ.fmtDate(i.last, "short") })}</div>`).join("") +
+        (ideas.length > show.length ? `<p class="note">${esc(t("adMore", { n: ideas.length - show.length }))}</p>` : "");
+    }
+    blk(B, t("sClass"), t("adH"), body, "");
+  }
+  // markets + timeline
+  {
+    if (gates.monthly) {
+      const ms = agg.monthly.slice(-12), mx = Math.max(1, ...ms.map(m => m.n));
+      const body = `<div class="mk">${ms.map(m => `<div class="${pm && m.ym === pm.ym ? "pk" : ""}"><span>${m.n}</span><i style="height:${Math.max(2, Math.round(70 * m.n / mx))}px"></i></div>`).join("")}</div>` +
+        `<div class="mkl">${ms.map(m => `<div>${esc(VJ.fmtMonth(m.ym, "short"))}</div>`).join("")}</div>` +
+        `<p class="note" style="margin-top:6px">${agg.monthly.length > 12 ? esc(t("mkLast", { n: 12 })) + " · " : ""}${pm ? esc(t("mkTail", { m: VJ.fmtMonth(pm.ym), n: pm.n })) : ""}</p>`;
+      blk(C, t("sMarket"), t("mkH"), body, "sm");
+    }
+    if (gates.milestones) {
+      const ul = `<ul class="tl">${agg.milestones.slice(0, 8).map(([d, a, b]) => `<li><time>${esc(VJ.fmtDate(d, "dot"))}</time><div><b>${esc(a)}</b>${b ? `<div class="s">${esc(b)}</div>` : ""}</div></li>`).join("")}</ul>`;
+      blk(C, t("sTl"), t("tlH"), ul, "sm");
+    }
+    if (!C.children.length) C.remove();
+  }
+  if (!c2.children.length) { c2.remove(); secBar.remove(); }
+  else if (c2.children.length === 2) c2.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
+
+  /* ---------- index of names ---------- */
+  if (agg.n) {
+    const cap = 150, show = items.slice(0, cap);
+    const w = h("div", "idxw");
+    w.innerHTML = `<h2>${esc(t("sIndex"))}</h2><p class="note" style="margin:0 0 6px">${esc(t("idxIntro", { n: agg.n }))}</p><p class="idx">${show.map(i => esc(i.name)).join(" · ")}${items.length > cap ? ` · ${esc(t("idxMore", { n: items.length - cap }))}` : ""}</p>`;
+    app.appendChild(w);
+  }
+  app.appendChild(h("footer", "", esc(t("footer", { to: VJ.fmtDate(agg.to) }))));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Idea Dex</title>
+<!--
+  Style: pokedex (a handheld "idea dex"; single deliberate dark look, every colour set explicitly).
+  Text slots (all optional, each has a data-driven default):
+    tagline    string   one line under the title in the device header
+    lead       string   one line above the card grid
+    ach_lead   string   one line above the achievements
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=Noto+Sans+SC:wght@400;500;700&family=Press+Start+2P&display=swap">
+<!--VJ:HEAD-->
+<style>
+/* 掌机图鉴：深紫机身 + 薄荷色液晶，单一深色主题；卡片切角像像素游戏 UI。
+   像素字体加载失败时回落到等宽字体，数字仍然对齐。 */
+:root {
+  color-scheme: dark;
+  --bg: #15122b; --bg-dot: #1d1a3b; --panel: #231f48; --panel-2: #2c2757; --line: #3d3778;
+  --ink: #f4f2ff; --ink-2: #bdb7e8; --muted: #8b85ba; --lcd: #0f2a26; --lcd-off: #1f4a42; --lcd-ink: #9fe9cf;
+  --mint: #7cf5c8; --gold: #ffcf4a; --off: #4a4480; --ink-on-mint: #10302a; --dark-ink: #1a1630;
+  --c0: #ff8a5c; --c1: #5cb8ff; --c2: #7cf5c8; --c3: #ffd25c; --c4: #ff94d4;
+  --vj-tip-bg: #2c2757; --vj-tip-fg: #f4f2ff; --vj-tip-border: #3d3778;
+  --f-disp: "ZCOOL QingKe HuangYou", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-pix: "Press Start 2P", Consolas, "SF Mono", "Courier New", monospace;
+  --cut: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+html.en { --f-disp: var(--f-body); }
+html.en h1, html.en h2, html.en h3, html.en h4 { font-weight: 800; letter-spacing: .01em; }
+html.en .brand h1 { font-family: var(--f-pix); font-weight: 400; font-size: clamp(24px, 6.4vw, 44px); line-height: 1.25; }
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; background-color: var(--bg); background-image: radial-gradient(var(--bg-dot) 1.2px, transparent 1.3px); background-size: 14px 14px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: 16px; padding-block: 14px 56px; }
+.banner { margin-top: 6px; padding: 8px 12px; border: 1px dashed var(--mint); color: var(--mint); font-size: 13.5px; }
+.note { margin: 10px 0 14px; padding: 10px 12px; background: var(--panel); color: var(--ink-2); font-size: 13.5px; clip-path: var(--cut); }
+
+.device { margin-top: 12px; background: var(--panel); clip-path: var(--cut); padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; border-top: 4px solid var(--mint); }
+@media (max-width: 760px) { .device { grid-template-columns: minmax(0, 1fr); } }
+.brand { min-width: 0; }
+.brand .tag { font-family: var(--f-pix); font-size: 11px; letter-spacing: .12em; color: var(--mint); overflow-wrap: anywhere; }
+.brand h1 { font-family: var(--f-disp); font-weight: 400; font-size: clamp(40px, 7vw, 64px); line-height: 1.05; margin: 6px 0 8px; letter-spacing: .04em; }
+.brand p { margin: 0; color: var(--ink-2); font-size: 14px; }
+.trainer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.trainer div { background: var(--panel-2); padding: 8px 10px; clip-path: var(--cut); min-width: 0; }
+.trainer b { display: block; font-family: var(--f-pix); font-size: 13px; font-weight: 400; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
+.trainer span { font-size: 12px; color: var(--muted); display: block; margin-top: 4px; }
+.lcd { background: var(--lcd); clip-path: var(--cut); padding: 16px 18px; color: var(--mint); font-family: var(--f-pix); display: flex; flex-direction: column; min-width: 0; }
+.lcd .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.lcd .big { font-size: clamp(26px, 5vw, 40px); line-height: 1; }
+.lcd .lbl { font-family: var(--f-body); font-size: 13px; color: var(--lcd-ink); }
+.lcd .sub { font-size: 16px; }
+.lcd .feed { margin-top: auto; padding-top: 14px; display: grid; gap: 6px; font-family: var(--f-body); font-size: 13px; color: var(--lcd-ink); overflow-wrap: anywhere; }
+.lcd .feed b { color: var(--mint); font-weight: 500; }
+.seg { display: grid; grid-template-columns: repeat(40, minmax(0, 1fr)); gap: 2px; margin: 16px 0 8px; }
+.seg i { height: 16px; background: var(--lcd-off); }
+.seg i.on { background: var(--mint); } .seg i.gold { background: var(--gold); }
+.lcd .cap { font-family: var(--f-body); font-size: 12.5px; color: var(--lcd-ink); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.lcd .cap i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+
+h2 { font-family: var(--f-disp); font-weight: 400; font-size: 28px; margin: 40px 0 4px; display: flex; align-items: center; gap: 10px; }
+h2::before { content: ""; flex: none; width: 0; height: 0; border-left: 10px solid var(--mint); border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+.lead { color: var(--ink-2); font-size: 14px; margin: 0 0 14px; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.chip { font: inherit; font-size: 13.5px; color: var(--ink-2); background: var(--panel); border: 0; padding: 6px 12px; cursor: pointer; clip-path: var(--cut); }
+.chip b { font-family: var(--f-pix); font-weight: 400; font-size: 10px; margin-left: 6px; color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--mint); color: var(--ink-on-mint); }
+.chip[aria-pressed="true"] b { color: var(--ink-on-mint); }
+.chip:focus-visible { outline: 2px solid var(--gold); outline-offset: -4px; }
+.count { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
+.rarity-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--ink-2); margin: 0 0 14px; }
+.rarity-legend .s { color: var(--gold); letter-spacing: 1px; margin-right: 4px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; }
+.card { font: inherit; color: inherit; text-align: left; cursor: pointer; border: 0; padding: 2px; clip-path: var(--cut); background: var(--line); display: block; min-width: 0; }
+.card .in { background: var(--panel); clip-path: var(--cut); padding: 10px 10px 11px; height: 100%; display: grid; gap: 6px; align-content: start; }
+.card:hover .in { background: var(--panel-2); }
+.card:focus-visible { outline: 2px solid var(--gold); outline-offset: -5px; }
+.card .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 14px; }
+.no { font-family: var(--f-pix); font-size: 8.5px; color: var(--muted); letter-spacing: .04em; }
+.stars { font-size: 11px; letter-spacing: 1px; color: var(--gold); white-space: nowrap; }
+.stars .off { color: var(--off); }
+.icon { background: var(--panel-2); display: grid; place-items: center; padding: 8px 0; clip-path: var(--cut); }
+.icon svg { width: 56px; height: 56px; display: block; shape-rendering: crispEdges; }
+.card .name { font-weight: 700; font-size: 14px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.7em; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.badge { font-size: 11px; font-weight: 700; color: var(--dark-ink); background: var(--cc, var(--muted)); padding: 0 6px; line-height: 18px; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.badge.unk { background: var(--off); color: var(--ink-2); }
+.fam { font-size: 11px; color: var(--muted); }
+.card.st0 { background: repeating-linear-gradient(45deg, var(--line) 0 6px, transparent 6px 10px); }
+.card.st0 .icon svg { opacity: .45; filter: grayscale(.6); }
+.card.st3 { background: linear-gradient(115deg, #ffcf4a, #7cf5c8, #5cb8ff, #ff94d4, #ffcf4a); background-size: 300% 300%; animation: foil 6s linear infinite; }
+@keyframes foil { to { background-position: 300% 0; } }
+@media (prefers-reduced-motion: reduce) { .card.st3 { animation: none; } }
+.card.empty { cursor: default; background: repeating-linear-gradient(45deg, var(--line) 0 6px, transparent 6px 10px); opacity: .8; }
+.card.empty .name { color: var(--muted); }
+
+.chains { display: grid; gap: 14px; }
+.chain { background: var(--panel); clip-path: var(--cut); padding: 14px 14px 12px; }
+.chain h3 { font-family: var(--f-disp); font-weight: 400; font-size: 21px; margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; overflow-wrap: anywhere; }
+.chain h3 small { font-family: var(--f-body); font-size: 12.5px; color: var(--muted); font-weight: 400; }
+.track { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 4px; }
+.mini { font: inherit; color: inherit; border: 0; cursor: pointer; background: var(--panel-2); clip-path: var(--cut); padding: 6px 8px; display: grid; grid-template-columns: 30px minmax(0, auto); gap: 2px 8px; align-items: center; text-align: left; max-width: 190px; }
+.mini:focus-visible { outline: 2px solid var(--gold); outline-offset: -4px; }
+.mini svg { width: 30px; height: 30px; grid-row: span 2; shape-rendering: crispEdges; }
+.mini .n { font-size: 13px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.mini .d { font-family: var(--f-pix); font-size: 7.5px; color: var(--muted); }
+.mini.root { box-shadow: inset 0 0 0 2px var(--gold); }
+.arrow { display: grid; justify-items: center; color: var(--mint); line-height: 1.2; padding: 0 2px; min-width: 40px; }
+.arrow b { font-size: 13px; }
+.arrow span { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+.more { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+
+.ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.a { background: var(--panel); clip-path: var(--cut); padding: 12px 14px; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 2px 12px; align-items: start; }
+.a svg { width: 40px; height: 40px; grid-row: span 3; shape-rendering: crispEdges; }
+.a .k { font-size: 11px; color: var(--gold); letter-spacing: .1em; font-weight: 700; }
+.a .t { font-weight: 700; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.a .s { font-size: 13px; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
+.a .dt { grid-column: 2; font-family: var(--f-pix); font-size: 8.5px; color: var(--muted); margin-top: 4px; }
+.a.locked { background: repeating-linear-gradient(135deg, var(--panel) 0 10px, #201c42 10px 20px); }
+.a.locked .k { color: var(--muted); } .a.locked .t { color: var(--ink-2); }
+.pbar { grid-column: 2; height: 6px; background: #3a3470; margin-top: 6px; }
+.pbar i { display: block; height: 100%; background: var(--gold); }
+footer { margin-top: 44px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+
+.overlay { position: fixed; inset: 0; background: rgba(8, 6, 20, .72); display: grid; place-items: center; padding: 16px; z-index: 20; }
+.sheet { width: min(440px, 100%); max-height: calc(100% - 32px); overflow: auto; background: var(--panel); clip-path: var(--cut); padding: 18px; border-top: 4px solid var(--mint); }
+.sheet .hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sheet .x { font: inherit; background: var(--panel-2); color: var(--ink); border: 0; width: 34px; height: 34px; cursor: pointer; clip-path: var(--cut); font-size: 16px; flex: none; }
+.sheet .x:focus-visible, .sheet .nav button:focus-visible { outline: 2px solid var(--gold); outline-offset: -4px; }
+.sheet .bigicon { background: var(--panel-2); clip-path: var(--cut); display: grid; place-items: center; padding: 16px 0; margin: 10px 0 12px; }
+.sheet .bigicon svg { width: 120px; height: 120px; shape-rendering: crispEdges; }
+.sheet h4 { font-family: var(--f-disp); font-weight: 400; font-size: 30px; line-height: 1.15; margin: 0 0 8px; overflow-wrap: anywhere; }
+.sheet .line { font-size: 15px; margin: 10px 0 12px; }
+.sheet .line.pending { color: var(--muted); font-style: italic; }
+.sheet dl { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px 10px; margin: 0; font-size: 13.5px; }
+.sheet dt { color: var(--muted); } .sheet dd { margin: 0; overflow-wrap: anywhere; }
+.sheet .nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; }
+.sheet .nav button { font: inherit; font-size: 13px; background: var(--panel-2); color: var(--ink); border: 0; padding: 7px 12px; cursor: pointer; clip-path: var(--cut); }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="overlay" id="ov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dname" id="sheet"></div>
+</div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items: sorted, data, lang, P, DAY, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      title: "点子图鉴", tag: v => `VIBE DEX · ${v.ym}`,
+      bannerA: "预览：还在扫描项目，属性、稀有度和进化链稍后出现。", bannerB: v => `预览：已读懂 ${v.k} / ${v.n} 个项目，属性和稀有度稍后出现。`,
+      tagDefault: v => `${v.a} 发现第一只，到 ${v.b} 为止。`,
+      tagSmall: v => `冒险刚刚开始：已收录 ${v.n} 只，图鉴的大部分还是空白。`,
+      trainer: "训练师", youDefault: "你", advDays: "冒险时长", dUnit: " 天", commitsL: "git 提交", promptsL: "条输入", sessionsL: "次会话",
+      chainsL: "进化链", chainsU: " 条", namedL: "有名字的项目", nU: " 个",
+      lcdAll: "已收录", lcdUse: "可用", lcdLive: "已上线", unk: "?",
+      capLive: v => `已上线 ${v.n}`, capUse: v => `能玩能用 ${v.n}`, capRest: v => `想法和原型 ${v.n}`, capPct: v => `完成度 ${v.n}%`, capScan: "完成度鉴定中",
+      feedNew: v => `▶ 最新收录：<b>No.${v.no} ${v.name}</b>，${v.d}`,
+      feedTop: v => `▶ 提交最多：<b>${v.name}</b>，${v.n} 次`,
+      feedFirst: v => `▶ 第一只：<b>No.001 ${v.name}</b>，${v.d}`,
+      hDex: "图鉴", leadDex: "按发现顺序编号。点卡片看详情，详情里可以用 ← → 翻页。",
+      smallNote: "图鉴才刚翻开第一页，灰色的空位等着以后的点子来填。",
+      unkType: "???", emptyName: "？？？", emptyNo: "未发现", filterAria: "按属性筛选", all: "全部",
+      shown: v => `显示 ${v.k} / ${v.n}`, rarityAria: v => `稀有度 ${v.n} 星`,
+      hChains: "进化链", leadChains: "同一个家族的点子，按出生顺序连成进化链。金框是初始形态，箭头下面是隔了多少天进化。",
+      noteChainsWait: "进化链和属性筛选在扫描完成后出现。", noteNoChains: "暂时还没有成链的家族，等同一个主题做出第二个点子，进化链就出现了。",
+      famSuffix: v => `${v.f}系`, stages: v => `${v.n} 阶`, chainSpan: v => `从 ${v.a} 到 ${v.b}，历时 ${v.d} 天`, sameDay: "同一天", plusDays: v => `+${v.n} 天`,
+      hAch: "成就", achLeadDefault: v => `已解锁 ${v.k} 个，还有 ${v.l} 个在路上。`,
+      achUnlocked: "成就解锁", achLocked: "未解锁", achAt: v => `${v.d} 解锁`,
+      achFirst: "迈出第一步", achFirstSub: v => `收录了第一个点子：${v.name}`,
+      lockN: v => `第 ${v.n} 个点子`, lockNSub: v => `当前 ${v.k} / ${v.n}。`, lockNFit: v => `按增长曲线推算，${v.m}前后解锁。`,
+      lockLive: "全图鉴上线", lockLiveSub: v => `已上线 ${v.k} / ${v.n}。`,
+      lockScan: "全部鉴定完成", lockScanSub: v => `已鉴定 ${v.k} / ${v.n}，鉴定后才有属性和稀有度。`,
+      footer: v => `数据截至 ${v.to}。${v.legend ? `稀有度按快速扫描粗判：${v.legend}。` : "稀有度在鉴定完成后给出。"}`,
+      pop: v => `No.${v.no} · ${v.d} 发现`, close: "关闭", prev: "← 上一只", next: "下一只 →",
+      dChain: "进化链", dChainV: v => `${v.f}系，第 ${v.p} 阶 / 共 ${v.n} 阶${v.root ? "（初始形态）" : ""}`, dSolo: "独苗，暂无进化", dChainWait: "鉴定后显示",
+      dMotif: "母题", dCommits: "git 提交", dCommitsV: v => `${v.n} 次`, dNoCommit: "没有记录", dSeen: "活跃", dRange: v => `${v.a} 至 ${v.b}`,
+      scanning: "鉴定中……",
+    },
+    en: {
+      title: "IDEA DEX", tag: v => `VIBE DEX · ${v.ym}`,
+      bannerA: "Preview: still scanning. Types, rarity and evolution chains will appear shortly.", bannerB: v => `Preview: ${v.k} of ${v.n} projects read so far. Types and rarity will appear shortly.`,
+      tagDefault: v => `First catch on ${v.a}. Last updated ${v.b}.`,
+      tagSmall: v => `The adventure has just begun: ${v.n} registered, most of the dex is still blank.`,
+      trainer: "TRAINER", youDefault: "you", advDays: "adventure length", dUnit: " days", commitsL: "git commits", promptsL: "prompts typed", sessionsL: "sessions",
+      chainsL: "evolution chains", chainsU: "", namedL: "named projects", nU: "",
+      lcdAll: "registered", lcdUse: "usable", lcdLive: "shipped", unk: "?",
+      capLive: v => `Shipped ${v.n}`, capUse: v => `Usable ${v.n}`, capRest: v => `Ideas and prototypes ${v.n}`, capPct: v => `${v.n}% complete`, capScan: "completion still being appraised",
+      feedNew: v => `▶ Newest: <b>No.${v.no} ${v.name}</b>, ${v.d}`,
+      feedTop: v => `▶ Most commits: <b>${v.name}</b>, ${v.n}`,
+      feedFirst: v => `▶ First catch: <b>No.001 ${v.name}</b>, ${v.d}`,
+      hDex: "The Dex", leadDex: "Numbered in order of discovery. Tap a card for details, then use the arrow keys to flip through.",
+      smallNote: "Only the first page is open. The grey slots are waiting for future ideas.",
+      unkType: "???", emptyName: "???", emptyNo: "unseen", filterAria: "Filter by type", all: "All",
+      shown: v => `Showing ${v.k} / ${v.n}`, rarityAria: v => `Rarity ${v.n} stars`,
+      hChains: "Evolution chains", leadChains: "Ideas from the same family line up by birth date. Gold frame is the first form; under each arrow is the gap in days.",
+      noteChainsWait: "Evolution chains and type filters appear once scanning finishes.", noteNoChains: "No family has grown into a chain yet. Make a second idea on the same theme and one appears.",
+      famSuffix: v => `${v.f} line`, stages: v => `${v.n} ${v.n === 1 ? "stage" : "stages"}`, chainSpan: v => `${v.a} to ${v.b}, ${v.d} days`, sameDay: "same day", plusDays: v => `+${v.n} d`,
+      hAch: "Achievements", achLeadDefault: v => `${v.k} unlocked, ${v.l} on the way.`,
+      achUnlocked: "UNLOCKED", achLocked: "LOCKED", achAt: v => `unlocked ${v.d}`,
+      achFirst: "First step", achFirstSub: v => `Registered the first idea: ${v.name}`,
+      lockN: v => `Idea number ${v.n}`, lockNSub: v => `Now ${v.k} / ${v.n}.`, lockNFit: v => ` By the growth curve, around ${v.m}.`,
+      lockLive: "Everything shipped", lockLiveSub: v => `Shipped ${v.k} / ${v.n}.`,
+      lockScan: "Appraise them all", lockScanSub: v => `${v.k} / ${v.n} appraised. Types and rarity need an appraisal.`,
+      footer: v => `Data as of ${v.to}. ${v.legend ? `Rarity is a quick estimate: ${v.legend}.` : "Rarity is shown once appraisal finishes."}`,
+      pop: v => `No.${v.no} · found ${v.d}`, close: "Close", prev: "← Prev", next: "Next →",
+      dChain: "Chain", dChainV: v => `${v.f} line, stage ${v.p} of ${v.n}${v.root ? " (first form)" : ""}`, dSolo: "Stands alone, no evolution yet", dChainWait: "after scanning",
+      dMotif: "Motifs", dCommits: "git commits", dCommitsV: v => `${v.n}`, dNoCommit: "no record", dSeen: "Active", dRange: v => `${v.a} to ${v.b}`,
+      scanning: "appraising...",
+    },
+  });
+  const $ = s => document.querySelector(s);
+  const meta = data.meta || {};
+  const pad = n => String(n).padStart(3, "0");
+  const dot = d => VJ.fmtDate(d, "dot");
+  const days = (a, b) => Math.round((P(b) - P(a)) / DAY);
+  const PAL = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)"];
+  const stNames = data.status_names || [];
+  const catIdx = {}; agg.cats.forEach((c, i) => (catIdx[c.id] = i));
+  const catOf = it => (it.cat != null && catIdx[it.cat] != null ? agg.cats[catIdx[it.cat]] : null);
+  const catColor = it => (catOf(it) ? PAL[catIdx[it.cat] % 5] : "var(--muted)");
+  const known = it => agg.classified && !!catOf(it);
+  const items = sorted.map((it, i) => Object.assign({}, it, { no: i + 1 }));
+  const byId = {}; items.forEach(it => (byId[it.id] = it));
+  const famMembers = {};
+  agg.fams.forEach(f => (famMembers[f.name] = f.items.map(x => byId[x.id])));
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+  document.documentElement.classList.toggle("en", lang === "en");
+  document.title = `${t("title")} · ${agg.n}`;
+
+  /* 名字哈希 -> 5x5 对称像素图标 */
+  function fnv(s) { let h = 0x811c9dc5; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+  function icon(name, color) {
+    let h = fnv(name); const h2 = fnv(name + "·");
+    let c = 0; for (let i = 0; i < 15; i++) c += (h >> i) & 1;
+    if (c < 5) h = (h | h2) >>> 0;
+    let r = "";
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) {
+      const b = y * 3 + x;
+      if (!((h >> b) & 1)) continue;
+      const op = ((h2 >> b) & 1) ? 1 : 0.55;
+      (x === 2 ? [2] : [x, 4 - x]).forEach(xx => (r += `<rect x="${xx + 1}" y="${y + 1}" width="1" height="1" fill="currentColor" opacity="${op}"/>`));
+    }
+    return `<svg viewBox="0 0 7 7" style="color:${color}" aria-hidden="true">${r}</svg>`;
+  }
+  const blank = `<svg viewBox="0 0 7 7" style="color:var(--off)" aria-hidden="true"><rect x="2" y="1" width="3" height="1" fill="currentColor"/><rect x="4" y="2" width="1" height="1" fill="currentColor"/><rect x="3" y="3" width="1" height="1" fill="currentColor"/><rect x="3" y="5" width="1" height="1" fill="currentColor"/></svg>`;
+  const stars = st => (st == null ? "" : `<span class="stars" role="img" aria-label="${esc(t("rarityAria", { n: st + 1 }))}">${"★".repeat(st + 1)}<span class="off">${"★".repeat(3 - st)}</span></span>`);
+  const famName = f => t("famSuffix", { f });
+  const app = $("#app");
+  const html = [];
+
+  /* ---------- 头部 ---------- */
+  const usable = items.filter(i => i.st != null && i.st >= 2).length;
+  const live = items.filter(i => i.st === 3).length;
+  const scanStatus = !gates.status;
+  const tagDefault = agg.tier === "small" ? t("tagSmall", { n: agg.n }) : t("tagDefault", { a: dot(agg.first), b: dot(agg.to) });
+  const subject = meta.subject || t("youDefault");
+  const trainer = [[esc(subject), t("trainer")], [`${agg.spanDays}${t("dUnit")}`, t("advDays")]];
+  trainer.push(agg.commits ? [num(agg.commits), t("commitsL")] : agg.prompts ? [num(agg.prompts), t("promptsL")] : [num(items.reduce((s, i) => s + (i.sessions || 0), 0)), t("sessionsL")]);
+  trainer.push(agg.fams.length ? [`${agg.fams.length}${t("chainsU")}`, t("chainsL")] : [`${agg.named}${t("nU")}`, t("namedL")]);
+  const N = 40, g = scanStatus || !agg.n ? 0 : Math.round(N * live / agg.n), u = scanStatus || !agg.n ? 0 : Math.round(N * usable / agg.n);
+  let seg = ""; for (let i = 0; i < N; i++) seg += `<i class="${i < g ? "gold" : i < u ? "on" : ""}"></i>`;
+  const cap = scanStatus ? `<span>${esc(t("capScan"))}</span>` :
+    `<span><i style="background:var(--gold)"></i>${esc(t("capLive", { n: live }))}</span><span><i style="background:var(--mint)"></i>${esc(t("capUse", { n: usable - live }))}</span><span><i style="background:var(--lcd-off)"></i>${esc(t("capRest", { n: agg.n - usable }))}</span><span>${esc(t("capPct", { n: agg.n ? Math.round(100 * usable / agg.n) : 0 }))}</span>`;
+  const newest = items[items.length - 1], first = items[0];
+  const feed = [];
+  if (newest) feed.push(t("feedNew", { no: pad(newest.no), name: esc(newest.name), d: dot(newest.date) }));
+  if (agg.topCommit && agg.topCommit.commits > 0) feed.push(t("feedTop", { name: esc(agg.topCommit.name), n: agg.topCommit.commits }));
+  if (first && agg.n > 1) feed.push(t("feedFirst", { name: esc(first.name), d: dot(first.date) }));
+  if (agg.stage !== "C") html.push(`<div class="banner">${esc(agg.stage === "A" ? t("bannerA") : t("bannerB", { k: agg.scanned, n: agg.n }))}</div>`);
+  html.push(`<header class="device"><div class="brand"><div class="tag">${esc(t("tag", { ym: agg.to.slice(0, 7).replace("-", ".") }))}</div><h1>${esc(t("title"))}</h1><p>${esc(VJ.text("tagline", tagDefault))}</p>
+    <div class="trainer">${trainer.map(([v, l]) => `<div><b>${v}</b><span>${esc(l)}</span></div>`).join("")}</div></div>
+    <div class="lcd" role="group" aria-label="${esc(t("lcdAll"))}"><div class="row">
+      <span><span class="big">${agg.n}</span> <span class="lbl">${esc(t("lcdAll"))}</span></span>
+      <span><span class="sub">${scanStatus ? t("unk") : usable}</span> <span class="lbl">${esc(t("lcdUse"))}</span></span>
+      <span><span class="sub">${scanStatus ? t("unk") : live}</span> <span class="lbl">${esc(t("lcdLive"))}</span></span></div>
+      <div class="seg">${seg}</div><div class="cap">${cap}</div><div class="feed">${feed.map(f => `<div>${f}</div>`).join("")}</div></div></header>`);
+
+  /* ---------- 图鉴网格 ---------- */
+  const ratLegend = gates.status ? stNames.map((s, i) => `<span><span class="s">${"★".repeat(i + 1)}</span>${esc(s)} ${agg.status[i]}</span>`).join("") : "";
+  const lockedSlots = agg.tier === "small" ? Math.max(0, 12 - agg.n) : 0;
+  html.push(`<h2>${esc(t("hDex"))}</h2><p class="lead">${esc(VJ.text("lead", t("leadDex")))}</p>`);
+  if (agg.tier === "small") html.push(`<p class="note">${esc(t("smallNote"))}</p>`);
+  if (gates.categories) html.push(`<div class="filters" id="filters" role="group" aria-label="${esc(t("filterAria"))}"></div>`);
+  html.push(`<p class="count" id="count"></p>`);
+  if (ratLegend) html.push(`<div class="rarity-legend">${ratLegend}</div>`);
+  html.push(`<div class="grid" id="grid">${items.map(it => {
+    const k = known(it), col = catColor(it);
+    return `<button class="card${it.st != null && gates.status ? " st" + it.st : ""}" data-no="${it.no}" data-cat="${esc(k ? it.cat : "")}" ${it.line ? `title="${esc(it.line)}"` : ""}><div class="in">
+      <div class="top"><span class="no">No.${pad(it.no)}</span>${gates.status ? stars(it.st) : ""}</div>
+      <div class="icon">${icon(it.name, col)}</div><div class="name">${esc(it.name)}</div>
+      <div class="meta">${k ? `<span class="badge" style="--cc:${col}">${esc(catOf(it).name)}</span>` : `<span class="badge unk">${esc(t("unkType"))}</span>`}${it.fam && famMembers[it.fam] ? `<span class="fam">${esc(famName(it.fam))}</span>` : ""}</div></div></button>`;
+  }).join("")}${Array.from({ length: lockedSlots }, (_, j) => `<div class="card empty" aria-hidden="true"><div class="in"><div class="top"><span class="no">No.${pad(agg.n + j + 1)}</span><span class="no">${esc(t("emptyNo"))}</span></div><div class="icon">${blank}</div><div class="name">${esc(t("emptyName"))}</div><div class="meta"><span class="badge unk">${esc(t("unkType"))}</span></div></div></div>`).join("")}</div>`);
+
+  /* ---------- 进化链 ---------- */
+  html.push(`<h2>${esc(t("hChains"))}</h2>`);
+  if (agg.fams.length) html.push(`<p class="lead">${esc(t("leadChains"))}</p><div class="chains" id="chains"></div><div class="more" id="more"></div>`);
+  else html.push(`<p class="note">${esc(agg.stage === "C" ? t("noteNoChains") : t("noteChainsWait"))}</p>`);
+
+  /* ---------- 成就 ---------- */
+  const TROPHY = `<svg viewBox="0 0 10 10" aria-hidden="true"><g fill="var(--gold)"><rect x="2" y="1" width="6" height="1"/><rect x="1" y="2" width="8" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="2" y="2" width="6" height="3"/><rect x="3" y="5" width="4" height="1"/><rect x="4" y="6" width="2" height="1"/><rect x="3" y="7" width="4" height="1"/><rect x="2" y="8" width="6" height="1"/></g><rect x="3" y="2" width="1" height="2" fill="#fff6c9"/></svg>`;
+  const LOCK = `<svg viewBox="0 0 10 10" aria-hidden="true"><g fill="var(--muted)"><rect x="3" y="1" width="4" height="1"/><rect x="2" y="2" width="1" height="3"/><rect x="7" y="2" width="1" height="3"/><rect x="1" y="5" width="8" height="4"/></g><rect x="4" y="6" width="2" height="2" fill="var(--panel)"/></svg>`;
+  const unlocked = agg.milestones.map(([d, a, b]) => ({ d, a, b: b || "" }));
+  if (!unlocked.length && first) unlocked.push({ d: first.date, a: t("achFirst"), b: t("achFirstSub", { name: first.name }) });
+  const ladder = [10, 25, 50, 100, 250, 500, 1000, 5000, 10000];
+  const target = agg.fit ? agg.fit.target : (ladder.find(x => x > agg.n) || agg.n + 1);
+  const lockA = { t: t("lockN", { n: num(target) }), s: t("lockNSub", { k: agg.n, n: num(target) }) + (agg.fit ? t("lockNFit", { m: VJ.fmtMonth(agg.fit.targetDate.slice(0, 7)) }) : ""), p: Math.min(100, 100 * agg.n / target) };
+  const lockB = gates.status ? { t: t("lockLive"), s: t("lockLiveSub", { k: live, n: agg.n }), p: agg.n ? 100 * live / agg.n : 0 } : { t: t("lockScan"), s: t("lockScanSub", { k: agg.scanned, n: agg.n }), p: agg.n ? 100 * agg.scanned / agg.n : 0 };
+  html.push(`<h2>${esc(t("hAch"))}</h2><p class="lead">${esc(VJ.text("ach_lead", t("achLeadDefault", { k: unlocked.length, l: 2 })))}</p><div class="ach">` +
+    unlocked.map(a => `<div class="a">${TROPHY}<span class="k">${esc(t("achUnlocked"))}</span><span class="t">${esc(a.a)}</span><span class="s">${esc(a.b)}</span><span class="dt">${esc(t("achAt", { d: dot(a.d) }))}</span></div>`).join("") +
+    [lockA, lockB].map(a => `<div class="a locked">${LOCK}<span class="k">${esc(t("achLocked"))}</span><span class="t">${esc(a.t)}</span><span class="s">${esc(a.s)}</span><div class="pbar"><i style="width:${a.p.toFixed(1)}%"></i></div></div>`).join("") + `</div>`);
+  const legendTxt = gates.status ? stNames.map((s, i) => `${"★".repeat(i + 1)} ${s}`).join(lang === "zh" ? "、" : ", ") : "";
+  html.push(`<footer>${esc(t("footer", { to: VJ.fmtDate(agg.to), legend: legendTxt }))}</footer>`);
+  app.innerHTML = html.join("");
+
+  /* ---------- 筛选 ---------- */
+  let filter = "all";
+  const visibleNos = () => items.filter(i => filter === "all" || (known(i) && i.cat === filter)).map(i => i.no);
+  function renderFilters() {
+    const box = $("#filters"); if (!box) return;
+    const opts = [["all", t("all"), agg.n]].concat(agg.cats.filter(c => c.n).map(c => [c.id, c.name, c.n]));
+    box.innerHTML = opts.map(([k, n, c]) => `<button class="chip" data-k="${esc(k)}" aria-pressed="${filter === k}">${esc(n)}<b>${c}</b></button>`).join("");
+  }
+  function applyFilter() {
+    let shown = 0;
+    document.querySelectorAll(".card[data-no]").forEach(c => { const ok = filter === "all" || c.dataset.cat === filter; c.hidden = !ok; if (ok) shown++; });
+    document.querySelectorAll(".card.empty").forEach(c => (c.hidden = filter !== "all"));
+    $("#count").textContent = t("shown", { k: shown, n: agg.n });
+  }
+  if ($("#filters")) $("#filters").addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    filter = b.dataset.k; renderFilters(); applyFilter();
+  });
+  renderFilters(); applyFilter();
+
+  /* ---------- 详情 ---------- */
+  let current = null, opener = null;
+  function openDetail(no) {
+    const it = items[no - 1]; current = no;
+    const k = known(it), col = catColor(it);
+    const fm = gates.families && it.fam ? famMembers[it.fam] : null;
+    const pos = fm ? fm.findIndex(x => x.id === it.id) + 1 : 0;
+    const chainV = fm ? t("dChainV", { f: it.fam, p: pos, n: fm.length, root: pos === 1 }) : (agg.stage === "C" ? t("dSolo") : t("dChainWait"));
+    $("#sheet").innerHTML = `
+      <div class="hd"><span class="no">${esc(t("pop", { no: pad(it.no), d: dot(it.date) }))}</span><button class="x" id="xbtn" aria-label="${esc(t("close"))}">✕</button></div>
+      <div class="bigicon">${icon(it.name, col)}</div>
+      <h4 id="dname">${esc(it.name)}</h4>
+      <div class="meta">${k ? `<span class="badge" style="--cc:${col}">${esc(catOf(it).name)}</span>` : `<span class="badge unk">${esc(t("unkType"))}</span>`}${gates.status && it.st != null ? `${stars(it.st)}<span class="fam">${esc(stNames[it.st] || "")}</span>` : ""}</div>
+      ${it.line ? `<p class="line">${esc(it.line)}</p>` : `<p class="line pending">${esc(t("scanning"))}</p>`}
+      <dl>
+        <dt>${esc(t("dChain"))}</dt><dd>${esc(chainV)}</dd>
+        <dt>${esc(t("dMotif"))}</dt><dd>${it.tags && it.tags.length ? it.tags.map(esc).join(lang === "zh" ? "、" : ", ") : "—"}</dd>
+        <dt>${esc(t("dCommits"))}</dt><dd>${esc(it.commits ? t("dCommitsV", { n: num(it.commits) }) : t("dNoCommit"))}</dd>
+        <dt>${esc(t("dSeen"))}</dt><dd>${esc(t("dRange", { a: dot(it.date), b: dot(it.last || it.date) }))}</dd>
+      </dl>
+      <div class="nav"><button id="prev">${esc(t("prev"))}</button><button id="next">${esc(t("next"))}</button></div>`;
+    $("#ov").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("#xbtn").onclick = closeDetail;
+    $("#prev").onclick = () => step(-1);
+    $("#next").onclick = () => step(1);
+    $("#xbtn").focus();
+  }
+  function step(d) {
+    const v = visibleNos(); if (!v.length) return;
+    const k = v.indexOf(current);
+    openDetail(v[k < 0 ? 0 : (k + d + v.length) % v.length]);
+  }
+  function closeDetail() {
+    $("#ov").hidden = true; document.body.style.overflow = "";
+    const c = document.querySelector(`.card[data-no="${current}"]`);
+    const f = c && !c.hidden ? c : opener; if (f && f.focus) f.focus();
+  }
+  document.addEventListener("click", e => {
+    const c = e.target.closest(".card[data-no], .mini"); if (c) { opener = c; openDetail(+c.dataset.no); }
+  });
+  $("#ov").addEventListener("click", e => { if (e.target === $("#ov")) closeDetail(); });
+  document.addEventListener("keydown", e => {
+    if ($("#ov").hidden) return;
+    if (e.key === "Escape") closeDetail();
+    else if (e.key === "ArrowLeft") step(-1);
+    else if (e.key === "ArrowRight") step(1);
+    else if (e.key === "Tab") {
+      const f = [...$("#sheet").querySelectorAll("button")]; if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+
+  /* ---------- 进化链 ---------- */
+  if (agg.fams.length) {
+    const chainHTML = f => {
+      const m = famMembers[f.name];
+      const span = days(m[0].date, m[m.length - 1].date);
+      let h = `<div class="chain"><h3>${esc(famName(f.name))}<small>${esc(t("stages", { n: m.length }))} · ${esc(t("chainSpan", { a: dot(m[0].date), b: dot(m[m.length - 1].date), d: span }))}</small></h3><div class="track">`;
+      m.forEach((it, k) => {
+        if (k) { const gp = days(m[k - 1].date, it.date); h += `<div class="arrow" aria-hidden="true"><b>▶</b><span>${esc(gp === 0 ? t("sameDay") : t("plusDays", { n: gp }))}</span></div>`; }
+        h += `<button class="mini${k === 0 ? " root" : ""}" data-no="${it.no}" ${it.line ? `title="${esc(it.line)}"` : ""}>${icon(it.name, catColor(it))}<span class="n">${esc(it.name)}</span><span class="d">No.${pad(it.no)}</span></button>`;
+      });
+      return h + `</div></div>`;
+    };
+    const bySize = agg.fams.slice().sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name));
+    const featSet = new Set(bySize.slice(0, 4).map(f => f.name));
+    $("#chains").innerHTML = agg.fams.filter(f => featSet.has(f.name)).map(chainHTML).join("");
+    const rest = agg.fams.filter(f => !featSet.has(f.name));
+    $("#more").innerHTML = rest.map(f => `<button class="chip" data-fam="${esc(f.name)}">${esc(famName(f.name))}<b>${f.items.length}</b></button>`).join("");
+    $("#more").addEventListener("click", e => {
+      const b = e.target.closest(".chip"); if (!b) return;
+      const f = agg.fams.find(x => x.name === b.dataset.fam);
+      if (f) $("#chains").insertAdjacentHTML("beforeend", chainHTML(f));
+      b.remove();
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vibe Records</title>
+<!--
+  Style: album (the user's discography on a fictional label, Vibe Records).
+  Albums = families (stage C); before that, grouped by root folder (item.where) or by year.
+  Projects without a family go to a "singles & B-sides" compilation. Few projects (small tier) = one EP.
+  Track length = active days (date -> last) as m:ss, days as seconds. Lead single = most commits (else prompts).
+  Hidden tracks = VJ.agg.ruins on a final "Rarities" record.
+  Text slots (all optional, each has a data-driven default):
+    bio     string                  artist bio on the artist page
+    liner   {albumName: string}     liner notes per album, keyed by the album name shown on the sleeve
+  Per-track liner notes come from item.line when present.
+-->
+<!--VJ:HEAD-->
+<style>
+:root {
+  --bg: #f3efe8; --card: #fbf9f5; --ink: #1d1a17; --ink-2: #57514a; --muted: #7d756b; --rule: #ddd6ca;
+  --accent: #c2410c; --accent-ink: #9a3412; --shadow: 0 6px 18px rgba(40, 25, 10, .22);
+  --vj-tip-bg: #ffffff; --vj-tip-fg: #1d1a17; --vj-tip-border: #ddd6ca;
+  --f-display: "Playfair Display", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: Consolas, "SF Mono", "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14110f; --card: #1e1a17; --ink: #f1ece4; --ink-2: #bdb4a8; --muted: #8d8478; --rule: #332d28;
+    --accent: #fb923c; --accent-ink: #fdba74; --shadow: 0 6px 18px rgba(0, 0, 0, .6);
+    --vj-tip-bg: #2a2521; --vj-tip-fg: #f1ece4; --vj-tip-border: #3a332d; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14110f; --card: #1e1a17; --ink: #f1ece4; --ink-2: #bdb4a8; --muted: #8d8478; --rule: #332d28;
+  --accent: #fb923c; --accent-ink: #fdba74; --shadow: 0 6px 18px rgba(0, 0, 0, .6);
+  --vj-tip-bg: #2a2521; --vj-tip-fg: #f1ece4; --vj-tip-border: #3a332d; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.65; overflow-x: hidden; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+.label-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-family: var(--f-mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
+.label-bar b { color: var(--ink); }
+.banner { margin-top: 16px; padding: 8px 12px; border: 1px dashed var(--accent); color: var(--accent-ink); font-size: 13.5px; border-radius: 6px; }
+
+/* artist page */
+.artist { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; margin-top: 26px; align-items: center; }
+.avatar { width: 150px; height: 150px; border-radius: 50%; position: relative; box-shadow: var(--shadow); background: repeating-radial-gradient(circle at 50% 50%, #151311 0 2px, #26211d 2px 4px); }
+.avatar::after { content: ""; position: absolute; inset: 35%; border-radius: 50%; background: var(--accent); }
+.avatar::before { content: ""; position: absolute; inset: 47%; border-radius: 50%; background: #151311; z-index: 1; }
+.artist .kicker { font-family: var(--f-mono); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--accent-ink); }
+h1 { font-family: var(--f-display); font-size: clamp(30px, 6vw, 52px); line-height: 1.15; margin: 4px 0 8px; overflow-wrap: anywhere; }
+.bio { margin: 0 0 8px; color: var(--ink-2); max-width: 62ch; }
+.genre { font-size: 13.5px; color: var(--muted); margin: 0; }
+.genre b { color: var(--ink-2); font-weight: 500; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 22px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.fact { padding: 12px 12px 12px 0; min-width: 0; }
+.fact + .fact { padding-left: 14px; border-left: 1px solid var(--rule); }
+.fact .v { font-family: var(--f-display); font-size: clamp(20px, 3.4vw, 30px); line-height: 1.25; overflow-wrap: anywhere; }
+.fact .l { font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+@media (max-width: 640px) {
+  .artist { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 14px; }
+  .avatar { width: 96px; height: 96px; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .fact, .fact + .fact { padding: 10px; border-left: 0; border-top: 1px solid var(--rule); }
+  .fact:nth-child(-n+2) { border-top: 0; }
+  .fact:nth-child(even) { border-left: 1px solid var(--rule); }
+}
+
+h2.sec { font-family: var(--f-display); font-size: 26px; margin: 46px 0 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+h2.sec small { font-family: var(--f-mono); font-size: 12px; color: var(--muted); letter-spacing: .04em; font-weight: 400; }
+
+/* shelf of sleeves */
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 18px; }
+.slot { display: block; color: inherit; text-decoration: none; min-width: 0; }
+.slot .stage { position: relative; aspect-ratio: 1 / 1; }
+.slot .cover { position: absolute; top: 0; left: 0; width: 80%; height: 80%; }
+.slot .disc { position: absolute; top: 0; left: 0; width: 80%; height: 80%; }
+.cover { border-radius: 3px; overflow: hidden; box-shadow: var(--shadow); z-index: 2; background: #222; }
+.cover svg { display: block; width: 100%; height: 100%; }
+.disc { border-radius: 50%; z-index: 1; background: repeating-radial-gradient(circle at 50% 50%, #0e0d0c 0 2px, #25201c 2px 3px); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.disc::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: var(--lab, var(--accent)); }
+.disc::before { content: ""; position: absolute; inset: 48%; border-radius: 50%; background: #0e0d0c; z-index: 1; }
+@media (hover: hover) {
+  .slot:hover .disc, .slot:focus-visible .disc { transform: translateX(24%); }
+}
+.slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 3px; }
+.slot .cap { margin-top: -4px; font-size: 13.5px; line-height: 1.4; }
+.slot .cap b { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.slot .cap span { color: var(--muted); font-size: 12px; font-family: var(--f-mono); }
+
+/* record cards */
+.record { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 26px; padding: 22px; margin-bottom: 18px; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; scroll-margin-top: 14px; }
+.record > .cover { position: relative; width: 200px; height: 200px; }
+.record .fmt { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-ink); }
+.record h3 { font-family: var(--f-display); font-size: clamp(22px, 4vw, 30px); line-height: 1.2; margin: 2px 0 6px; overflow-wrap: anywhere; }
+.rmeta { font-family: var(--f-mono); font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 10px; }
+.rmeta b { color: var(--ink-2); font-weight: 500; }
+.liner { margin: 0 0 14px; font-size: 14px; color: var(--ink-2); border-left: 3px solid var(--accent); padding-left: 12px; font-style: italic; max-width: 70ch; }
+.sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 28px; }
+.side h4 { margin: 0 0 4px; font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
+.tracks { list-style: none; margin: 0; padding: 0; }
+.tracks li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-bottom: 1px dotted var(--rule); align-items: baseline; }
+.tracks .no { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.tracks .nm { min-width: 0; overflow-wrap: anywhere; }
+.tracks .nm b { font-weight: 500; }
+.tracks .nm .ln { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.tracks .tm { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.star { display: inline-block; font-size: 10.5px; font-family: var(--f-mono); letter-spacing: .04em; color: #fff; background: var(--accent-ink); border-radius: 3px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+:root[data-theme="dark"] .star { color: #1a1005; background: var(--accent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .star { color: #1a1005; background: var(--accent); } }
+.star.hid { background: transparent !important; color: var(--muted) !important; border: 1px dashed var(--muted); }
+.tracks li.hid .nm b { font-style: italic; color: var(--ink-2); }
+@media (max-width: 720px) {
+  .record { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 16px; }
+  .record > .cover { width: 160px; height: 160px; }
+  .sides { grid-template-columns: minmax(0, 1fr); }
+}
+footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 12.5px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .disc { transition: none; } .slot:hover .disc, .slot:focus-visible .disc { transform: none; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, items, data, lang, P, DAY, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      label: "Vibe Records", labelSub: "唱片公司", catalog: v => `全集 · 截至 ${v.to}`,
+      bannerA: "预览：还在扫描项目，专辑暂按文件夹或年份分，家族出来后会重新编排。", bannerB: v => `预览：已读懂 ${v.k} / ${v.n} 个项目，其余还在扫描，专辑暂按文件夹或年份分。`,
+      artist: "艺人", subjectDef: "你",
+      bioDef: v => `${v.s}从 ${v.a} 一路录到 ${v.b}，留下 ${v.al} ${v.alKind}、${v.tr} 首作品${v.top ? `，其中「${v.top}」被听得最多` : ""}。`,
+      genre: "曲风", genreSep: " / ",
+      fAlbums: "张唱片", fTracks: "首作品", fSpan: "职业生涯", fPlayed: "最多播放", fPlays: v => `${v.n} 次输入`, fCommits: v => `${v.n} 次提交`,
+      spanMonths: v => `${v.n} 个月`, spanDays: v => `${v.n} 天`,
+      sShelf: "唱片架", sShelfSub: "悬停看唱片抽出来", sRecords: "曲目单",
+      fmtSingle: "单曲", fmtEP: "迷你专辑 EP", fmtLP: "专辑 LP", fmtComp: "合集", fmtRare: "珍藏",
+      kindEP: "张 EP", kindLP: "张专辑", kindMix: "张唱片",
+      singles: "单曲与 B 面", singlesNote: "没有归入任何家族的项目", debut: "出道 EP", rarities: "遗珠", raritiesNote: "只在会话记录里留下痕迹的名字",
+      sideA: "A 面", sideB: "B 面", hiddenSide: "隐藏曲目", hidden: "隐藏", hiddenTime: "?:??",
+      lead: "主打歌", release: "发行", running: "总时长", tracks: v => `${v.n} 首`, labelName: "厂牌", leadLbl: "主打",
+      linerDef: v => `${v.n} 首作品，录于 ${v.a}${v.a === v.b ? "" : ` 至 ${v.b}`}，主打歌是「${v.lead}」。`,
+      linerNone: v => `${v.n} 首作品，录于 ${v.a}${v.a === v.b ? "" : ` 至 ${v.b}`}。`,
+      linerRare: "这些名字的工程文件已经不在了，只剩会话记录里的一点点声音。",
+      timeTip: v => `活跃 ${v.d} 天（${v.a} 至 ${v.b}）`, commits: v => `${v.n} 次提交`, prompts: v => `${v.n} 次输入`,
+      lenNote: "曲长 = 活跃天数，一天记一秒。", footer: v => `数据截至 ${v.to}。发行日 = 专辑首曲的诞生日。`,
+    },
+    en: {
+      label: "Vibe Records", labelSub: "the label", catalog: v => `Discography · as of ${v.to}`,
+      bannerA: "Preview: still scanning. Albums are grouped by folder or year for now and will be re-sequenced once families are known.", bannerB: v => `Preview: ${v.k} of ${v.n} projects read so far. Albums are grouped by folder or year for now.`,
+      artist: "Artist", subjectDef: "you",
+      bioDef: v => `${v.s} recorded from ${v.a} to ${v.b}: ${v.al} ${v.alKind} and ${v.tr} tracks${v.top ? `, with "${v.top}" on heaviest rotation` : ""}.`,
+      genre: "Genre", genreSep: " / ",
+      fAlbums: v => (v.n === 1 ? "album" : "albums"), fTracks: "tracks", fSpan: "career span", fPlayed: "most played", fPlays: v => `${v.n} prompts`, fCommits: v => `${v.n} commits`,
+      spanMonths: v => `${v.n} months`, spanDays: v => `${v.n} days`,
+      sShelf: "The shelf", sShelfSub: "hover to slide a record out", sRecords: "Track listings",
+      fmtSingle: "Single", fmtEP: "EP", fmtLP: "LP", fmtComp: "Compilation", fmtRare: "Rarities",
+      kindEP: v => (v.n === 1 ? "EP" : "EPs"), kindLP: v => (v.n === 1 ? "album" : "albums"), kindMix: v => (v.n === 1 ? "record" : "records"),
+      singles: "Singles & B-sides", singlesNote: "projects that belong to no family", debut: "Debut EP", rarities: "Rarities", raritiesNote: "names that only survive in session records",
+      sideA: "Side A", sideB: "Side B", hiddenSide: "Hidden tracks", hidden: "hidden", hiddenTime: "?:??",
+      lead: "Lead single", release: "Released", running: "Running time", tracks: v => `${v.n} track${v.n === 1 ? "" : "s"}`, labelName: "Label", leadLbl: "lead",
+      linerDef: v => `${v.n} track${v.n === 1 ? "" : "s"}, recorded ${v.a}${v.a === v.b ? "" : ` to ${v.b}`}. The lead single is "${v.lead}".`,
+      linerNone: v => `${v.n} track${v.n === 1 ? "" : "s"}, recorded ${v.a}${v.a === v.b ? "" : ` to ${v.b}`}.`,
+      linerRare: "The project files are gone; all that is left is a faint sound in the session records.",
+      timeTip: v => `${v.d} active days (${v.a} to ${v.b})`, commits: v => `${v.n} commits`, prompts: v => `${v.n} prompts`,
+      lenNote: "Track length = active days, one day per second.", footer: v => `Data as of ${v.to}. Release date = birth date of the first track.`,
+    },
+  });
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const subject = meta.subject || t("subjectDef");
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+  document.title = `${t("label")} · ${subject}`;
+  const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const fmtD = s => VJ.fmtDate(s);
+
+  /* ---------- hash + generative cover ---------- */
+  function hash(s) { let x = 2166136261; for (const c of String(s)) { x ^= c.codePointAt(0); x = Math.imul(x, 16777619) >>> 0; } return x >>> 0; }
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let z = a; z = Math.imul(z ^ (z >>> 15), z | 1); z ^= z + Math.imul(z ^ (z >>> 7), z | 61); return ((z ^ (z >>> 14)) >>> 0) / 4294967296; }; }
+  function palette(name) {
+    const hs = hash(name), h1 = hs % 360, h2 = (h1 + 110 + (hs >> 9) % 140) % 360;
+    return { bg: `hsl(${h1},50%,22%)`, fg: `hsl(${h2},72%,58%)`, hi: `hsl(${(h1 + 40) % 360},85%,82%)`, mid: `hsl(${h2},55%,36%)` };
+  }
+  const f1 = n => Math.round(n * 10) / 10;
+  function coverSVG(name) {
+    const hs = hash(name), r = rng(hs), p = palette(name), kind = (hs >> 3) % 6, cols = [p.fg, p.hi, p.mid];
+    const pick = () => cols[Math.floor(r() * cols.length)];
+    let g = `<rect width="100" height="100" fill="${p.bg}"/>`;
+    if (kind === 0) {
+      g += `<circle cx="${f1(30 + r() * 40)}" cy="${f1(30 + r() * 40)}" r="${f1(26 + r() * 14)}" fill="${p.fg}"/>`;
+      for (let i = 0; i < 3; i++) g += `<circle cx="${f1(r() * 100)}" cy="${f1(r() * 100)}" r="${f1(5 + r() * 12)}" fill="${pick()}" opacity=".85"/>`;
+    } else if (kind === 1) {
+      const n = 5 + Math.floor(r() * 4), ang = Math.floor(r() * 4) * 45;
+      g += `<g transform="rotate(${ang} 50 50)">`;
+      for (let i = -2; i < n + 2; i++) g += `<rect x="-30" y="${f1(i * (100 / n))}" width="160" height="${f1((100 / n) * (0.3 + r() * 0.5))}" fill="${pick()}"/>`;
+      g += `</g>`;
+    } else if (kind === 2) {
+      const cx = f1(25 + r() * 50), cy = f1(25 + r() * 50);
+      for (let i = 7; i >= 1; i--) g += `<circle cx="${cx}" cy="${cy}" r="${i * 9}" fill="${i % 2 ? p.fg : p.bg}"/>`;
+      g += `<circle cx="${cx}" cy="${cy}" r="5" fill="${p.hi}"/>`;
+    } else if (kind === 3) {
+      for (let i = 0; i < 6; i++) {
+        const x = f1(r() * 100), y = f1(r() * 100), s = f1(18 + r() * 30);
+        g += `<polygon points="${x},${f1(y - s)} ${f1(x + s)},${f1(y + s * .7)} ${f1(x - s)},${f1(y + s * .7)}" fill="${pick()}" opacity="${f1(.55 + r() * .4)}"/>`;
+      }
+    } else if (kind === 4) {
+      const n = 5, c = 100 / n;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (r() > .25) g += `<circle cx="${c * (i + .5)}" cy="${c * (j + .5)}" r="${f1(c * (.14 + r() * .32))}" fill="${pick()}"/>`;
+    } else {
+      const y = f1(38 + r() * 24);
+      g += `<path d="M0,${y} A50,50 0 0 1 100,${y} Z" fill="${p.fg}"/><path d="M10,100 A40,40 0 0 1 90,100 Z" fill="${p.hi}"/>`;
+      for (let i = 0; i < 4; i++) g += `<rect x="0" y="${f1(y + 4 + i * 8)}" width="100" height="${f1(2 + r() * 3)}" fill="${p.mid}"/>`;
+    }
+    g += `<rect x="0" y="92" width="100" height="8" fill="rgba(0,0,0,.35)"/><rect x="5" y="95" width="${f1(20 + r() * 25)}" height="2" fill="rgba(255,255,255,.7)"/>`;
+    return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g}</svg>`;
+  }
+
+  /* ---------- albums ---------- */
+  const lastOf = it => (it.last && it.last >= it.date ? it.last : it.date);
+  const secs = it => Math.max(1, Math.round((P(lastOf(it)) - P(it.date)) / DAY));
+  const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const hmmss = s => s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : mmss(s);
+  const byDate = (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+  let albums = [];
+  const roots = [...new Set(items.map(i => i.where).filter(Boolean))];
+  if (agg.tier === "small") {
+    albums = [{ name: roots.length === 1 ? roots[0] : t("debut"), kind: "ep", items: items.slice() }];
+  } else if (agg.fams.length) {
+    const inF = new Set(agg.fams.map(f => f.name));
+    agg.fams.forEach(f => albums.push({ name: f.name, kind: "fam", items: f.items.slice() }));
+    const rest = items.filter(i => !i.fam || !inF.has(i.fam));
+    if (rest.length) albums.push({ name: t("singles"), kind: "comp", note: t("singlesNote"), items: rest });
+  } else {
+    const m = new Map();
+    items.forEach(i => { const k = roots.length > 1 ? (i.where || "—") : i.date.slice(0, 4); if (!m.has(k)) m.set(k, []); m.get(k).push(i); });
+    m.forEach((its, k) => albums.push({ name: String(k), kind: roots.length > 1 ? "root" : "year", items: its }));
+  }
+  albums.forEach(a => {
+    a.items.sort(byDate);
+    a.first = a.items[0].date;
+    a.end = a.items.reduce((m, i) => (lastOf(i) > m ? lastOf(i) : m), a.first);
+    a.total = a.items.reduce((s, i) => s + secs(i), 0);
+    const useP = !a.items.some(i => i.commits > 0);
+    const val = i => (useP ? (i.prompts || 0) : (i.commits || 0));
+    const best = a.items.reduce((b, i) => (!b || val(i) > val(b) ? i : b), null);
+    a.lead = best && val(best) > 0 ? best : null;
+  });
+  albums.sort((a, b) => (a.kind === "comp") - (b.kind === "comp") || a.first.localeCompare(b.first));
+  const real = albums.slice();
+  if (VJ.gates.ruins) albums.push({ name: t("rarities"), kind: "rare", note: t("raritiesNote"), items: [], ruins: agg.ruins.slice(), first: null, total: 0, lead: null });
+
+  const fmtOf = a => a.kind === "rare" ? t("fmtRare") : a.kind === "comp" ? t("fmtComp") : a.items.length <= 3 ? t("fmtSingle") : a.items.length <= 6 ? t("fmtEP") : t("fmtLP");
+  const trCount = a => (a.kind === "rare" ? a.ruins.length : a.items.length);
+
+  /* ---------- masthead + artist page ---------- */
+  app.appendChild(h("div", "label-bar", `<span><b>${esc(t("label"))}</b> · ${esc(t("labelSub"))}</span><span>${esc(t("catalog", { to: fmtD(agg.to) }))}</span>`));
+  if (agg.stage !== "C") app.appendChild(h("div", "banner", esc(agg.stage === "A" ? t("bannerA") : t("bannerB", { k: agg.scanned, n: agg.n }))));
+
+  const prompted = items.reduce((b, i) => (!b || (i.prompts || 0) > (b.prompts || 0) ? i : b), null);
+  const played = prompted && prompted.prompts > 0 ? { it: prompted, sub: t("fPlays", { n: num(prompted.prompts) }) }
+    : agg.topCommit && agg.topCommit.commits > 0 ? { it: agg.topCommit, sub: t("fCommits", { n: num(agg.topCommit.commits) }) } : null;
+  const allKinds = t(real.every(a => a.kind === "ep") ? "kindEP" : real.some(a => a.items.length > 6) ? "kindLP" : "kindMix", { n: real.length });
+  const defBio = t("bioDef", { s: subject, a: VJ.fmtMonth(agg.first.slice(0, 7)), b: VJ.fmtMonth(agg.to.slice(0, 7)), al: real.length, alKind: allKinds, tr: agg.n, top: played ? played.it.name : "" });
+  const genres = agg.motifs.length ? agg.motifs.slice(0, 3).map(m => m.tag) : agg.cats.filter(c => c.n).slice(0, 3).map(c => c.name);
+  const span = agg.spanDays >= 60 ? t("spanMonths", { n: Math.max(2, Math.round(agg.spanDays / 30.44)) }) : t("spanDays", { n: agg.spanDays });
+  const artist = h("section", "artist");
+  artist.innerHTML = `<div class="avatar" aria-hidden="true"></div><div><div class="kicker">${esc(t("artist"))}</div><h1>${esc(subject)}</h1>` +
+    `<p class="bio">${esc(VJ.text("bio", defBio))}</p>` + (genres.length ? `<p class="genre"><b>${esc(t("genre"))}</b>　${genres.map(esc).join(esc(t("genreSep")))}</p>` : "") + `</div>`;
+  app.appendChild(artist);
+  const facts = [[String(real.length), t("fAlbums", { n: real.length }), ""], [String(agg.n), t("fTracks"), ""], [esc(span), t("fSpan"), ""]];
+  if (played) facts.push([esc(played.it.name), t("fPlayed"), played.sub]);
+  const fb = h("div", "facts");
+  fb.innerHTML = facts.map(([v, l, s]) => `<div class="fact"><div class="v">${v}</div><div class="l">${esc(l)}${s ? ` · ${esc(s)}` : ""}</div></div>`).join("");
+  app.appendChild(fb);
+  const mq = window.matchMedia ? window.matchMedia("(max-width:640px)") : null;
+  const setCols = () => { fb.style.gridTemplateColumns = mq && mq.matches ? "" : `repeat(${facts.length}, minmax(0, 1fr))`; };
+  setCols();
+  if (mq && mq.addEventListener) mq.addEventListener("change", setCols);
+
+  /* ---------- shelf ---------- */
+  app.appendChild(h("h2", "sec", `${esc(t("sShelf"))}<small>${esc(t("sShelfSub"))}</small>`));
+  const shelf = h("div", "shelf");
+  albums.forEach((a, k) => {
+    const link = h("a", "slot");
+    link.href = `#alb-${k}`;
+    link.style.setProperty("--lab", palette(a.name).fg);
+    link.innerHTML = `<div class="stage"><div class="disc"></div><div class="cover">${coverSVG(a.name)}</div></div>` +
+      `<div class="cap"><b>${esc(a.name)}</b><span>${esc(fmtOf(a))} · ${esc(t("tracks", { n: trCount(a) }))}${a.first ? ` · ${esc(a.first.slice(0, 4))}` : ""}</span></div>`;
+    VJ.tip.bind(link, () => `<b>${esc(a.name)}</b><br><span class="m">${esc(fmtOf(a))} · ${esc(t("tracks", { n: trCount(a) }))}${a.first ? ` · ${esc(fmtD(a.first))}` : ""}${a.total ? ` · ${esc(hmmss(a.total))}` : ""}</span>${a.lead ? `<br>${esc(t("leadLbl"))}: ${esc(a.lead.name)}` : ""}`);
+    shelf.appendChild(link);
+  });
+  app.appendChild(shelf);
+
+  /* ---------- records ---------- */
+  app.appendChild(h("h2", "sec", `${esc(t("sRecords"))}<small>${esc(t("lenNote"))}</small>`));
+  const lt = VJ.text("liner", null);
+  const linerOf = a => (lt && typeof lt === "object" && lt[a.name]) || null;
+  const trackLi = (it, no, a) => {
+    const s = secs(it), isLead = a.lead && a.lead.id === it.id;
+    const extra = [it.commits ? t("commits", { n: num(it.commits) }) : "", it.prompts ? t("prompts", { n: num(it.prompts) }) : ""].filter(Boolean).join(" · ");
+    const tipHtml = `<b>${esc(it.name)}</b><br><span class="m">${esc(t("timeTip", { d: s, a: it.date, b: lastOf(it) }))}</span>` + (extra ? `<br><span class="m">${esc(extra)}</span>` : "");
+    const li = h("li", "", `<span class="no">${String(no).padStart(2, "0")}</span><span class="nm"><b>${esc(it.name)}</b>${isLead ? `<span class="star">★ ${esc(t("lead"))}</span>` : ""}${it.line ? `<span class="ln">${esc(it.line)}</span>` : ""}</span><span class="tm">${mmss(s)}</span>`);
+    VJ.tip.bind(li, tipHtml);
+    return li;
+  };
+  const sideBox = (title, lis) => { const d = h("div", "side"); d.appendChild(h("h4", "", esc(title))); const ul = h("ul", "tracks"); lis.forEach(l => ul.appendChild(l)); d.appendChild(ul); return d; };
+  albums.forEach((a, k) => {
+    const card = h("article", "record"); card.id = `alb-${k}`;
+    const cv = h("div", "cover", coverSVG(a.name));
+    const body = h("div", "");
+    let metaHtml = `<span><b>${esc(t("labelName"))}</b> ${esc(t("label"))}</span><span>${esc(t("tracks", { n: trCount(a) }))}</span>`;
+    if (a.first) metaHtml = `<span><b>${esc(t("release"))}</b> ${esc(fmtD(a.first))}</span>` + metaHtml + `<span><b>${esc(t("running"))}</b> ${hmmss(a.total)}</span>`;
+    let liner;
+    if (a.kind === "rare") liner = linerOf(a) || t("linerRare");
+    else if (a.lead) liner = linerOf(a) || t("linerDef", { n: a.items.length, a: fmtD(a.first), b: fmtD(a.end), lead: a.lead.name });
+    else liner = linerOf(a) || t("linerNone", { n: a.items.length, a: fmtD(a.first), b: fmtD(a.end) });
+    body.innerHTML = `<div class="fmt">${esc(fmtOf(a))}${a.note ? ` · ${esc(a.note)}` : ""}</div><h3>${esc(a.name)}</h3><div class="rmeta">${metaHtml}</div><p class="liner">${esc(liner)}</p>`;
+    const sides = h("div", "sides");
+    if (a.kind === "rare") {
+      const lis = a.ruins.map((r, i) => h("li", "hid", `<span class="no">${String(i + 1).padStart(2, "0")}</span><span class="nm"><b>${esc(r)}</b><span class="star hid">${esc(t("hidden"))}</span></span><span class="tm">${t("hiddenTime")}</span>`));
+      if (lis.length > 6) { const half = Math.ceil(lis.length / 2); sides.appendChild(sideBox(t("sideA"), lis.slice(0, half))); sides.appendChild(sideBox(t("sideB"), lis.slice(half))); }
+      else sides.appendChild(sideBox(t("hiddenSide"), lis));
+    } else {
+      const all = a.items.map((it, i) => trackLi(it, i + 1, a));
+      if (all.length <= 1) sides.appendChild(sideBox(t("sideA"), all));
+      else { const half = Math.ceil(all.length / 2); sides.appendChild(sideBox(t("sideA"), all.slice(0, half))); sides.appendChild(sideBox(t("sideB"), all.slice(half))); }
+    }
+    body.appendChild(sides);
+    card.appendChild(cv); card.appendChild(body);
+    app.appendChild(card);
+  });
+  app.appendChild(h("footer", "", esc(t("footer", { to: fmtD(agg.to) }))));
+})();
+</script>
+</body>
+</html>

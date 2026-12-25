@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE Wrapped</title>
+<!--
+  Style: wrapped (year-end-recap story: tall phone-width cards, one fact per card, big numbers, one dark colour world).
+  Text slots (optional, each has a data-driven default):
+    persona   {name, why}   the "personality" card: name = short label (<= 10 chars zh / 3 words en), why = one sentence.
+  Everything else (numbers, project names, motifs, families, hours) comes from the data at runtime.
+  Cards drop out when the data cannot support them (no category/status/family/heat/etc.); the small tier gets a depth card.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+<!--VJ:HEAD-->
+<style>
+/* One deliberate dark look; every colour is set explicitly, no light/dark switching. */
+:root {
+  --night: #140f26; --cobalt: #2433d6; --butter: #ffd84a; --tomato: #ff5b37; --rose: #ff9ec0; --mint: #45dea0;
+  --ink: #140f26; --paper: #fffaf0;
+  --vj-tip-bg: #fffaf0; --vj-tip-fg: #140f26; --vj-tip-border: #ffd84a;
+  --f-num: "Anton", "Impact", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-zh: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--night); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-snap-type: y proximity; } }
+body { margin: 0; background: var(--night); color: var(--paper); font-family: var(--f-zh); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+.top { max-width: 440px; margin: 0 auto; padding: 14px 16px 6px; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: rgba(255, 250, 240, .6); }
+.top b { color: var(--butter); font-weight: 700; letter-spacing: .06em; }
+.banner { max-width: 408px; margin: 6px auto 0; padding: 8px 12px; border: 1.5px dashed var(--butter); border-radius: 12px; color: var(--butter); font-size: 13.5px; line-height: 1.55; }
+@media (max-width: 440px) { .banner { margin-inline: 16px; } }
+main { max-width: 440px; margin: 0 auto; padding: 10px 16px 28px; display: grid; gap: 16px; }
+.card { scroll-snap-align: start; min-height: min(88svh, 760px); border-radius: 22px; padding: 30px 26px 26px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden; min-width: 0; }
+.card > * { position: relative; min-width: 0; }
+.k { font-size: 13px; font-weight: 700; letter-spacing: .1em; opacity: .75; overflow-wrap: anywhere; }
+.say { font-size: 21px; font-weight: 700; line-height: 1.45; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.big { font-family: var(--f-num); font-weight: 400; line-height: .95; letter-spacing: -.01em; margin: 0; white-space: nowrap; }
+.big.xl { font-size: clamp(110px, 40vw, 170px); }
+.big.l { font-size: clamp(70px, 23vw, 100px); }
+.big.m { font-size: clamp(46px, 14vw, 62px); }
+.big.s { font-size: clamp(34px, 10.5vw, 46px); }
+.zh-big { font-family: var(--f-zh); font-weight: 900; font-size: 88px; line-height: 1.1; margin: 0; letter-spacing: .01em; overflow-wrap: anywhere; }
+.sm { font-size: 15px; line-height: 1.65; margin: 0; opacity: .92; overflow-wrap: anywhere; }
+.push { margin-top: auto; }
+.foot { font-size: 12px; opacity: .65; margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; font-weight: 500; padding: 3px 10px; border-radius: 99px; border: 1.5px solid currentColor; overflow-wrap: anywhere; }
+.chip.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.c-cobalt { background: var(--cobalt); color: var(--paper); }
+.c-butter { background: var(--butter); color: var(--ink); }
+.c-tomato { background: var(--tomato); color: var(--ink); }
+.c-rose { background: var(--rose); color: var(--ink); }
+.c-mint { background: var(--mint); color: var(--ink); }
+.c-night { background: #221a3e; color: var(--paper); }
+.hl-butter { color: var(--butter); } .hl-rose { color: var(--rose); } .hl-mint { color: var(--mint); }
+
+.bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; }
+.bars .b { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
+.bars .b i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: currentColor; opacity: .32; min-height: 2px; }
+.bars .b.hi i { opacity: 1; }
+.bars .b em { font-style: normal; font-size: 10.5px; opacity: .7; white-space: nowrap; height: 14px; }
+.bars .b.hi em { opacity: 1; font-weight: 700; }
+.bars.h24 { height: 96px; gap: 2px; }
+.bars.h24 .b em { font-size: 9.5px; overflow: visible; }
+.bars .v { font-size: 12px; font-weight: 700; }
+
+.chain { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 3px solid var(--ink); display: grid; gap: 7px; }
+.chain li { font-size: 14.5px; font-weight: 500; position: relative; line-height: 1.4; overflow-wrap: anywhere; }
+.chain li::before { content: ""; position: absolute; left: -21px; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--ink); }
+.chain li small { font-weight: 400; opacity: .7; margin-left: 6px; font-size: 12px; }
+.list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.list li { font-size: 16px; font-weight: 700; display: flex; gap: 10px; align-items: baseline; overflow-wrap: anywhere; }
+.list li span { font-family: var(--f-num); font-weight: 400; font-size: 15px; opacity: .55; width: 1.4em; flex: none; }
+.rank { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.rank li { display: grid; gap: 3px; font-size: 15px; font-weight: 700; }
+.rank .r { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.rank .r span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.rank .r span:last-child { font-family: var(--f-num); font-weight: 400; font-size: 17px; flex: none; }
+.rank u { display: block; height: 8px; border-radius: 4px; background: currentColor; text-decoration: none; opacity: .85; }
+.miles { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.miles li { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; font-size: 15px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.miles time { font-family: var(--f-num); font-weight: 400; font-size: 14px; opacity: .65; padding-top: 2px; }
+.miles small { display: block; font-weight: 400; font-size: 12.5px; opacity: .7; }
+
+.vs { display: flex; align-items: flex-end; gap: 10px; white-space: nowrap; }
+.vs .from { font-family: var(--f-num); font-size: clamp(34px, 10vw, 48px); line-height: .9; opacity: .45; }
+.vs .arrow { font-size: 30px; line-height: 1.4; font-weight: 900; }
+.vs .to { font-family: var(--f-num); font-size: clamp(56px, 17vw, 80px); line-height: .9; }
+.tag { display: inline-block; align-self: flex-start; max-width: 100%; background: var(--ink); color: var(--butter); font-weight: 900; font-size: clamp(28px, 9vw, 38px); line-height: 1.25; padding: 8px 16px 10px; border-radius: 12px; transform: rotate(-2deg); overflow-wrap: anywhere; }
+.was { font-size: 15px; text-decoration: line-through; text-decoration-thickness: 2px; opacity: .6; margin: 0; }
+.ghost { position: absolute !important; right: -8px; bottom: -28px; font-family: var(--f-num); font-size: 220px; line-height: 1; opacity: .08; pointer-events: none; user-select: none; }
+.end { max-width: 440px; margin: 0 auto; padding: 0 16px 40px; font-size: 12px; color: rgba(255, 250, 240, .5); line-height: 1.6; text-align: center; }
+@media (max-width: 380px) { .card { padding: 26px 20px 22px; } .say { font-size: 19px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .card .tag { transition: transform .3s; }
+  .card:hover .tag { transform: rotate(0deg); }
+}
+</style>
+</head>
+<body>
+<div class="top" id="top"></div>
+<main id="main"></main>
+<div class="end" id="end"></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, esc, num } = VJ;
+  const zh = lang === "zh";
+  const t = VJ.i18n({
+    zh: {
+      brand: "VIBE 回顾", issue: v => `第 ${v.no} 期`,
+      bannerA: "预览：还在扫描项目，门类、母题和完成度稍后出现。", bannerB: v => `预览：已读懂 ${v.k} / ${v.n} 个项目，其余还在扫描。`,
+      coverSay: "这一天，你的第一个点子出生了。",
+      coverName: v => `项目叫「${v.name}」${v.line ? "：" + v.line : ""}。`,
+      coverNext: v => v.n >= 40 ? `后来的 ${v.d} 天，事情一发不可收拾。往下滑。` : v.small ? `接下来的 ${v.d} 天，你把它们一个个往深里做。往下滑。` : `后来的 ${v.d} 天，点子一个接一个。往下滑。`,
+      cntK: v => `这 ${v.d} 天里，你一共冒出了`, cntUnit: "个点子。", cntPer: v => `平均 ${v.per} 天一个。`,
+      cntSmall: v => `数量不多，但每一个都认真开了工，平均 ${v.per} 天一个。`,
+      cntFoot: v => `其中 ${v.u} 个打开就能玩、能用，${v.s} 个已经挂到了网上。`,
+      depK: "你和 AI 一共聊了", depUnit: "条", depSay: v => `平均每个项目 ${v.per} 条。`, depSmall: v => `${v.n} 个项目，平均每个聊了 ${v.per} 条。数量不多，深度在这里。`,
+      depLong: v => `最耐玩的是「${v.name}」，从 ${v.a} 一直做到 ${v.b}，跨了 ${v.d} 天。`,
+      depFoot: v => `留下了 ${v.s} 段还能翻到的会话记录。`, depTop: "话最多的项目",
+      monK: "你的爆发月", monSay: v => `一个月出生了 <b>${v.n}</b> 个新点子，占全部的 ${v.p}%。`, monBig: v => `${v.m}月`,
+      monFoot: v => v.empty ? `有 ${v.empty} 个月一个点子都没有出生。` : "每个月都有新点子出生，一个月都没落下。",
+      motK: "你最离不开的母题", motSay: v => `${v.n} 个点子里都有它。你给它换了一身又一身皮。`, motFoot: v => `紧随其后：${v.rest}`,
+      famK: "你的点子会生孩子", famSay: v => `${v.n} 个点子里，有 ${v.k} 个能找到亲戚，组成了 ${v.f} 个家族。`,
+      famBig: v => `最大的是<b>${v.name}</b>家族，${v.n} 个成员。`, famLong: v => `最长寿的是<b>${v.name}</b>家族，从第一个点子一路延续了 ${v.d} 天：`,
+      nightK: "深夜档案", nightSay: v => `凌晨 ${v.h} 点，你和你的 AI 还${v.act} <b class="hl-butter">${v.n}</b> ${v.u}。`,
+      peakSay: v => `你最活跃的时刻是 ${v.h} 点，一共 <b class="hl-butter">${v.n}</b> ${v.u}。`,
+      nightSm: v => `最忙是 ${v.p} 点（${v.pn} ${v.u}），最安静是 ${v.q} 点（${v.qn} ${v.u}）。`,
+      nightFoot: v => v.src === "commits" ? `共 ${v.n} 次 git 提交，含 AI 替你提交的部分。` : `共 ${v.n} 条输入，按你在 Claude Code 里打字的时间统计。`,
+      actCommits: "提交了", actPrompts: "敲了", uC: "次", uP: "条", noNight: "整晚都没动静，作息健康得有点可疑。",
+      wkK: "一周里", wkDay: v => `周${v.d}`, wkSay: v => `是你最勤快的一天，${v.n} ${v.u}。${v.l ? `周${v.l}最懒，只有 ${v.m} ${v.u}。` : ""}`,
+      dayK: "最疯狂的一天", daySay: v => `一天开了 ${v.n} 个新坑${v.k ? `，其中 ${v.k} 个跟「${v.tag}」有关` : ""}。`, dayMore: v => `……还有 ${v.n} 个`,
+      seqK: "你变了", seqSay: "续作率：新点子里，有多少是接着老点子长出来的。",
+      seqUp: v => `${v.a}，每 10 个新点子里有 ${v.ka} 个是续作。到了 ${v.b}，有 ${v.kb} 个。`, seqDown: v => `${v.a}，每 10 个新点子里有 ${v.ka} 个是续作。到了 ${v.b}，是 ${v.kb} 个，新坑的诱惑更大了。`,
+      msK: "你的第一次", msFoot: "每一行都是你第一次做某类东西的日子。",
+      ruinK: "遗址", ruinSay: v => `还有 ${v.n} 个名字，只在会话记录里留下过痕迹。`, ruinFoot: "对应的文件夹已经不在了，内容无从考证。",
+      perK: "你的人格", perWas: "开坑型选手",
+      perBasis: v => `判定依据：${v.b}。判定方法：我们觉得像。`,
+      pn_series: "养系列型造物者", pw_series: "点子多，动手快，还会回头接着做。", pn_night: "深夜型创作者", pw_night: "白天好像只是夜晚的预告片。",
+      pn_deep: "深潜型选手", pw_deep: "不爱数量，爱一个项目聊到底。", pn_burst: "爆发型选手", pw_burst: "一旦开窍，一个月顶别人一年。", pn_steady: "细水长流型", pw_steady: "稳稳地，一个接一个。",
+      b_series: v => `续作率 ${v.a}% → ${v.b}%`, b_night: v => `凌晨活动 ${v.n} ${v.u}`, b_deep: v => `平均每个项目 ${v.n} 条输入`, b_burst: v => `${v.m}一个月就占了 ${v.p}%`, b_steady: v => `${v.n} 个点子，节奏平稳`,
+      endFitK: "明年见", endFitSay: v => `照现在的速度，点子数每 ${v.d} 天翻一番。`, endFitSay2: v => `第 ${v.t} 个点子，会在 <b class="hl-butter">${v.date}</b> 出现。`,
+      endK: "故事还在继续", endSay: v => `下一个，会是第 ${v.n} 个。`, endSmall: "才刚开始。",
+      endArc: v => `第一个是「${v.a}」，最近的是「${v.b}」。下一个是什么，只有你知道。`, endNoArc: "下一个是什么，只有你知道。",
+      endFoot: v => `数据：${v.n} 个项目文件夹${v.x}。分类和完成度为粗判，外推请勿当真。`, xCommits: v => `、${v.n} 次 git 提交`, xPrompts: v => `、${v.n} 条输入`,
+      hourTxt: v => `${v.h}`, wk: "一,二,三,四,五,六,日", sep: "、", nProj: v => `${v.n} 个项目`, hourChip: v => `${v.h} 点`,
+      footer: v => `数据截至 ${v.to}。项目日期以首次提交、首次会话和文件夹创建时间中较早者为准。`,
+    },
+    en: {
+      brand: "VIBE WRAPPED", issue: v => `Issue ${v.no}`,
+      bannerA: "Preview: still scanning. Categories, motifs and status will appear shortly.", bannerB: v => `Preview: ${v.k} of ${v.n} projects read so far.`,
+      coverSay: "This is the day your first idea was born.",
+      coverName: v => `It was called "${v.name}"${v.line ? ": " + v.line : ""}.`,
+      coverNext: v => v.n >= 40 ? `Over the next ${v.d} days, things got out of hand. Keep scrolling.` : v.small ? `Over the next ${v.d} days you dug deeper into each one. Keep scrolling.` : `Over the next ${v.d} days the ideas kept coming. Keep scrolling.`,
+      cntK: v => `In ${v.d} days you came up with`, cntUnit: v => (v.n === 1 ? "project." : "projects."), cntPer: v => `That's one every ${v.per} days.`,
+      cntSmall: v => `Not a huge number, but every one got real work. One every ${v.per} days.`,
+      cntFoot: v => `${v.u} of them open and work, and ${v.s} made it online.`,
+      depK: "You and your AI exchanged", depUnit: "prompts", depSay: v => `That's about ${v.per} per project.`, depSmall: v => `Across ${v.n} projects that's ${v.per} each. Not a big number, but this is what depth looks like.`,
+      depLong: v => `The one with staying power: "${v.name}", worked on from ${v.a} to ${v.b}, ${v.d} days in all.`,
+      depFoot: v => `${v.s} sessions are still on disk.`, depTop: "Most talked-about projects",
+      monK: "Your breakout month", monSay: v => `<b>${v.n}</b> new ideas were born in one month, ${v.p}% of the total.`, monBig: v => v.m,
+      monFoot: v => (v.empty ? `${v.empty} ${v.empty === 1 ? "month" : "months"} had no new idea at all.` : "Not a single month went by without a new idea."),
+      motK: "The motif you can't quit", motSay: v => `It shows up in ${v.n} projects. You keep giving it new skins.`, motFoot: v => `Runners-up: ${v.rest}`,
+      famK: "Your ideas have children", famSay: v => `${v.k} of your ${v.n} ideas have relatives, forming ${v.f} families.`,
+      famBig: v => `The biggest is <b>${v.name}</b>, with ${v.n} members.`, famLong: v => `The longest-lived is <b>${v.name}</b>, running ${v.d} days from its first idea:`,
+      nightK: "Late-night file", nightSay: v => `At ${v.h}, you and your AI still ${v.act} <b class="hl-butter">${v.n}</b> ${v.u}.`,
+      peakSay: v => `Your peak hour is ${v.h}, with <b class="hl-butter">${v.n}</b> ${v.u}.`,
+      nightSm: v => `Busiest at ${v.p} (${v.pn} ${v.u}), quietest at ${v.q} (${v.qn} ${v.u}).`,
+      nightFoot: v => (v.src === "commits" ? `${v.n} git commits in total, including ones the AI made for you.` : `${v.n} prompts in total, by when you typed into Claude Code.`),
+      actCommits: "committed", actPrompts: "typed", uC: v => (v.n === 1 ? "commit" : "commits"), uP: v => (v.n === 1 ? "prompt" : "prompts"), noNight: "Nothing at all overnight. Suspiciously healthy.",
+      wkK: "Over the week", wkDay: v => v.d, wkSay: v => `is your busiest day, with ${v.n} ${v.u}.${v.l ? ` ${v.l} is the laziest, just ${v.m}.` : ""}`,
+      dayK: "Your wildest day", daySay: v => `${v.n} new projects in a single day${v.k ? `, ${v.k} of them tagged "${v.tag}"` : ""}.`, dayMore: v => `... and ${v.n} more`,
+      seqK: "You changed", seqSay: "Sequel rate: how many new ideas grew out of an older one.",
+      seqUp: v => `${v.a}: ${v.ka} of every 10 new ideas were sequels. By ${v.b}: ${v.kb}.`, seqDown: v => `${v.a}: ${v.ka} of every 10 new ideas were sequels. By ${v.b}: ${v.kb}. New starts got more tempting.`,
+      msK: "Your firsts", msFoot: "Each line is the day you first made that kind of thing.",
+      ruinK: "Ruins", ruinSay: v => `${v.n} more ${v.n === 1 ? "name survives" : "names survive"} only in session records.`, ruinFoot: "The folders are gone, so nobody can say what was inside.",
+      perK: "Your personality", perWas: "The starter",
+      perBasis: v => `Based on: ${v.b}. Method: it felt right.`,
+      pn_series: "The Series Builder", pw_series: "Lots of ideas, fast hands, and you come back to finish.", pn_night: "The Night Owl", pw_night: "Daytime is just the trailer for the night.",
+      pn_deep: "The Deep Diver", pw_deep: "Less about count, more about one project all the way down.", pn_burst: "The Burst Maker", pw_burst: "Once it clicks, one month beats someone else's year.", pn_steady: "The Steady Hand", pw_steady: "Calm, regular, one after another.",
+      b_series: v => `sequel rate ${v.a}% to ${v.b}%`, b_night: v => `${v.n} late-night ${v.u}`, b_deep: v => `${v.n} prompts per project`, b_burst: v => `${v.p}% of everything in ${v.m}`, b_steady: v => `${v.n} ideas at an even pace`,
+      endFitK: "See you next year", endFitSay: v => `At this pace, your idea count doubles every ${v.d} days.`, endFitSay2: v => `Idea number ${v.t} will arrive around <b class="hl-butter">${v.date}</b>.`,
+      endK: "The story continues", endSay: v => `Next up: number ${v.n}.`, endSmall: "Just getting started.",
+      endArc: v => `The first was "${v.a}", the latest "${v.b}". What comes next is up to you.`, endNoArc: "What comes next is up to you.",
+      endFoot: v => `Data: ${v.n} project folders${v.x}. Categories and status are rough calls; don't take extrapolations seriously.`, xCommits: v => `, ${v.n} git commits`, xPrompts: v => `, ${v.n} prompts`,
+      hourTxt: v => (v.h === 0 ? "12 am" : v.h < 12 ? `${v.h} am` : v.h === 12 ? "12 pm" : `${v.h - 12} pm`), wk: "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday", sep: ", ", nProj: v => `${v.n} projects`, hourChip: v => t("hourTxt", { h: v.h }),
+      footer: v => `Data as of ${v.to}. Project dates use the earliest of first commit, first session and folder creation.`,
+    },
+  });
+  const meta = data.meta || {};
+  document.title = `${t("brand")} · ${agg.n}`;
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const dot = d => VJ.fmtDate(d, "dot");
+  const dayDiff = (a, b) => Math.round((VJ.P(b) - VJ.P(a)) / VJ.DAY);
+  const sizeCls = s => (String(s).length <= 3 ? "xl" : String(s).length <= 5 ? "l" : String(s).length <= 7 ? "m" : "s");
+  const wkNames = t("wk").split(",");
+  const zhBig = (s, extra) => { // shrink long words so they fit the card
+    let em = 0; for (const c of String(s)) em += /[⺀-￿]/.test(c) ? 1 : 0.62;
+    const px = Math.max(30, Math.min(88, Math.floor(300 / Math.max(1, em))));
+    return `<p class="zh-big ${extra || ""}" style="font-size:${px}px">${esc(s)}</p>`;
+  };
+  const heatUnit = k => (agg.heat && agg.heat.source === "commits" ? t("uC", { n: k }) : t("uP", { n: k }));
+
+  function bars(rows, hi, cls, labelFn) {
+    const max = Math.max(1, ...rows.map(r => r[1]));
+    return `<div class="bars ${cls || ""}" role="img" aria-label="${esc(rows.map(r => r[0] + " " + r[1]).join(", "))}">` +
+      rows.map((r, i) => `<div class="b${hi.includes(i) ? " hi" : ""}">${hi.includes(i) && cls !== "h24" ? `<span class="v">${r[1]}</span>` : ""}<i style="height:${Math.max(2, 100 * r[1] / max)}%"></i><em>${esc(labelFn ? labelFn(r, i) : r[0])}</em></div>`).join("") + `</div>`;
+  }
+  const cards = [];
+  let idx = 0;
+  const card = (color, html) => cards.push(`<section class="card c-${color}">${html}<div class="ghost" aria-hidden="true">${String(++idx).padStart(2, "0")}</div></section>`);
+  const n = agg.n, small = agg.tier === "small";
+  const per = n ? (agg.spanDays / n).toFixed(1).replace(/\.0$/, "") : "0";
+  const first = items[0], last = items[n - 1];
+  const ppp = n && agg.prompts ? Math.round(agg.prompts / n) : 0;
+  const kLine = s => `<div class="k">${esc(s)}</div>`;
+
+  /* ---- cover ---- */
+  if (first) {
+    card("cobalt", `${kLine(`${t("brand")} · ${dot(agg.first)} — ${dot(agg.to)}${meta.issue && meta.issue.no ? " · " + t("issue", { no: meta.issue.no }) : ""}`)}
+      <p class="big m hl-butter" style="opacity:.8">${first.date.slice(0, 4)}</p>
+      <p class="big l hl-butter" style="margin-top:-8px">${first.date.slice(5).replace("-", ".")}</p>
+      <p class="say">${esc(t("coverSay"))}</p>
+      <p class="sm">${esc(t("coverName", { name: first.name, line: first.line }))}</p>
+      <p class="sm push">${esc(t("coverNext", { d: agg.spanDays, n, small }))}</p>`);
+  }
+
+  /* ---- how many ---- */
+  if (n) {
+    const cats = agg.classified ? agg.cats.filter(c => c.n).sort((a, b) => b.n - a.n) : [];
+    const usable = agg.status[2] + agg.status[3];
+    card("butter", `${kLine(t("cntK", { d: agg.spanDays }))}
+      <p class="big ${sizeCls(n)}">${n}</p>
+      <p class="say">${esc(t("cntUnit", { n }))} ${esc(small ? t("cntSmall", { per }) : t("cntPer", { per }))}</p>
+      ${cats.length ? `<div class="chips push">${cats.map((c, i) => `<span class="chip${i === 0 ? " solid" : ""}">${esc(c.name)} ${c.n}</span>`).join("")}</div>` : ""}
+      ${gates.status ? `<p class="foot${cats.length ? "" : " push"}">${esc(t("cntFoot", { u: usable, s: agg.status[3] }))}</p>` : ""}`);
+  }
+
+  /* ---- depth: prompts per project (the star of the small tier) ---- */
+  if (agg.prompts > 0 && n) {
+    const topP = items.filter(i => i.prompts > 0).sort((a, b) => b.prompts - a.prompts).slice(0, 3);
+    const longest = items.slice().sort((a, b) => dayDiff(b.date, b.last) - dayDiff(a.date, a.last))[0];
+    const longD = longest ? dayDiff(longest.date, longest.last) : 0;
+    const sessions = items.reduce((s, i) => s + (i.sessions || 0), 0);
+    card("mint", `${kLine(t("depK"))}
+      <p class="big ${sizeCls(num(agg.prompts))}">${num(agg.prompts)}</p>
+      <p class="say">${esc(t("depUnit"))}${zh ? "。" : ". "}${esc(small ? t("depSmall", { n, per: ppp }) : t("depSay", { per: ppp }))}</p>
+      ${longD >= 2 ? `<p class="sm">${esc(t("depLong", { name: longest.name, a: VJ.fmtDate(longest.date, "short"), b: VJ.fmtDate(longest.last, "short"), d: longD }))}</p>` : ""}
+      <ul class="rank push" aria-label="${esc(t("depTop"))}">${topP.map(i => `<li><div class="r"><span>${esc(i.name)}</span><span>${i.prompts}</span></div><u style="width:${Math.max(4, Math.round(100 * i.prompts / topP[0].prompts))}%"></u></li>`).join("")}</ul>
+      ${sessions ? `<p class="foot">${esc(t("depFoot", { s: sessions }))}</p>` : ""}`);
+  }
+
+  /* ---- breakout month ---- */
+  if (gates.monthly && agg.peakMonth && agg.peakMonth.n >= 2 && !small) {
+    const pm = agg.peakMonth, ms = agg.monthly;
+    let i0 = 0;
+    if (ms.length > 12) { const pi = ms.indexOf(pm); i0 = Math.max(0, Math.min(ms.length - 12, pi - 6)); }
+    const win = ms.slice(i0, i0 + 12), hi = [win.indexOf(pm)];
+    const mnum = +pm.ym.slice(5), yr = pm.ym.slice(0, 4);
+    const big = zh ? t("monBig", { m: mnum }) : MONTHS_EN[mnum - 1];
+    card("tomato", `${kLine(`${t("monK")} · ${yr}`)}
+      ${zhBig(big)}
+      <p class="say">${t("monSay", { n: pm.n, p: pct(pm.n, n) })}</p>
+      <div class="push">${bars(win.map(m => [m.ym, m.n]), hi, "", r => VJ.fmtMonth(r[0], "short"))}</div>
+      <p class="foot">${esc(t("monFoot", { empty: ms.filter(m => m.n === 0).length }))}</p>`);
+  }
+
+  /* ---- favourite motif ---- */
+  if (gates.motifs) {
+    const top = agg.motifs[0], rest = agg.motifs.slice(1, 5).map(m => `${m.tag} ${m.n}`);
+    card("rose", `${kLine(t("motK"))}
+      ${zhBig(top.tag)}
+      <p class="say">${esc(t("motSay", { n: top.n }))}</p>
+      <div class="chips push">${top.items.slice(0, 14).map(i => `<span class="chip">${esc(i.name)}</span>`).join("")}</div>
+      ${rest.length ? `<p class="foot">${esc(t("motFoot", { rest: rest.join(" · ") }))}</p>` : ""}`);
+  }
+
+  /* ---- families ---- */
+  if (gates.families) {
+    const f = agg.fams, big = f.slice().sort((a, b) => b.items.length - a.items.length)[0];
+    const span = x => dayDiff(x.items[0].date, x.items[x.items.length - 1].date);
+    const lg = f.slice().sort((a, b) => span(b) - span(a))[0];
+    card("mint", `${kLine(t("famK"))}
+      <p class="say">${esc(t("famSay", { n, k: agg.inFam, f: f.length }))}</p>
+      <p class="sm">${t("famBig", { name: esc(big.name), n: big.items.length })}${span(lg) > 0 ? `<br>${t("famLong", { name: esc(lg.name), d: span(lg) })}` : ""}</p>
+      <ul class="chain push">${lg.items.slice(0, 7).map(i => `<li>${esc(i.name)}<small>${dot(i.date)}</small></li>`).join("")}</ul>`);
+  }
+
+  /* ---- late night / peak hour, weekday ---- */
+  if (gates.heat) {
+    const H = agg.heat;
+    const late = H.lateNight > 0, hh = late ? H.lateNightPeakHour : H.peakHour, hn = H.byHour[hh];
+    const hs = h => t("hourTxt", { h });
+    const hi = late ? [hh, H.peakHour] : [H.peakHour];
+    card("night", `${kLine(t("nightK"))}
+      <p class="big l hl-rose">${String(hh).padStart(2, "0")}:00</p>
+      <p class="say">${late ? t("nightSay", { h: hs(hh), act: H.source === "commits" ? t("actCommits") : t("actPrompts"), n: hn, u: heatUnit(hn) }) : t("peakSay", { h: hs(hh), n: hn, u: heatUnit(hn) })}</p>
+      <div class="push hl-rose">${bars(H.byHour.map((v, h) => [h + ":00", v]), hi, "h24", (r, i) => (i % 6 === 0 ? i : ""))}</div>
+      <p class="sm">${esc(t("nightSm", { p: hs(H.peakHour), pn: H.byHour[H.peakHour], q: hs(H.quietHour), qn: H.byHour[H.quietHour], u: heatUnit(2) }))}${late ? "" : " " + esc(t("noNight"))}</p>
+      <p class="foot">${esc(t("nightFoot", { src: H.source, n: num(H.total) }))}</p>`);
+    const pk = H.byWeekday[H.peakWeekday], qk = H.byWeekday[H.quietWeekday];
+    card("cobalt", `${kLine(t("wkK"))}
+      <p class="zh-big hl-butter" style="font-size:${zh ? 88 : 56}px">${esc(zh ? t("wkDay", { d: wkNames[H.peakWeekday] }) : wkNames[H.peakWeekday])}</p>
+      <p class="say">${esc(t("wkSay", { n: pk, u: heatUnit(pk), l: wkNames[H.quietWeekday], m: qk }))}</p>
+      <div class="push hl-butter">${bars(H.byWeekday.map((v, i) => [wkNames[i], v]), [H.peakWeekday], "", (r, i) => (zh ? wkNames[i] : VJ.WD[i]))}</div>`);
+  }
+
+  /* ---- wildest day ---- */
+  if (agg.topDay && agg.topDay.n > 1) {
+    const td = agg.topDay, tagCount = {};
+    td.items.forEach(i => (i.tags || []).forEach(g => (tagCount[g] = (tagCount[g] || 0) + 1)));
+    const bt = Object.entries(tagCount).sort((a, b) => b[1] - a[1])[0];
+    const shown = td.items.slice(0, 8), more = td.items.length - shown.length;
+    card("butter", `${kLine(t("dayK"))}
+      <p class="big m" style="opacity:.7">${td.date.slice(0, 4)}</p>
+      <p class="big l" style="margin-top:-8px">${td.date.slice(5).replace("-", ".")}</p>
+      <p class="say">${esc(t("daySay", { n: td.n, k: bt && bt[1] >= 2 ? bt[1] : 0, tag: bt ? bt[0] : "" }))}</p>
+      <ol class="list push">${shown.map((i, k) => `<li><span>${k + 1}</span>${esc(i.name)}</li>`).join("")}${more > 0 ? `<li><span></span>${esc(t("dayMore", { n: more }))}</li>` : ""}</ol>`);
+  }
+
+  /* ---- sequel rate ---- */
+  const sq = agg.sequel;
+  const seqOk = gates.sequel && sq.length === 4 && sq[0].rate != null && sq[3].rate != null;
+  const sA = seqOk ? Math.round(100 * sq[0].rate) : null, sB = seqOk ? Math.round(100 * sq[3].rate) : null;
+  if (seqOk) {
+    const lab = s => VJ.fmtMonth(s.from.slice(0, 7), "short");
+    card("tomato", `${kLine(t("seqK"))}
+      <p class="say">${esc(t("seqSay"))}</p>
+      <div class="vs"><span class="from">${sA}%</span><span class="arrow">→</span><span class="to">${sB}%</span></div>
+      <p class="sm">${esc(t(sB >= sA ? "seqUp" : "seqDown", { a: lab(sq[0]), b: lab(sq[3]), ka: Math.round(10 * sq[0].rate), kb: Math.round(10 * sq[3].rate) }))}</p>
+      <div class="push">${bars(sq.map(s => [lab(s), Math.round(100 * (s.rate || 0))]), [3], "", r => r[0])}</div>`);
+  }
+
+  /* ---- firsts, ruins ---- */
+  if (gates.milestones) {
+    card("rose", `${kLine(t("msK"))}
+      <ul class="miles">${agg.milestones.slice(0, 6).map(([d, a, b]) => `<li><time>${esc(dot(d))}</time><div>${esc(a)}${b ? `<small>${esc(b)}</small>` : ""}</div></li>`).join("")}</ul>
+      <p class="foot push">${esc(t("msFoot"))}</p>`);
+  }
+  if (gates.ruins) {
+    card("night", `${kLine(t("ruinK"))}
+      <p class="say">${esc(t("ruinSay", { n: agg.ruins.length }))}</p>
+      <div class="chips push hl-rose">${agg.ruins.slice(0, 16).map(r => `<span class="chip">${esc(r)}</span>`).join("")}</div>
+      <p class="foot">${esc(t("ruinFoot"))}</p>`);
+  }
+
+  /* ---- persona ---- */
+  if (n) {
+    const H = agg.heat, bm = agg.peakMonth;
+    let key = "steady", basis = { n };
+    if (seqOk && sB >= 50 && sB > sA) { key = "series"; basis = { a: sA, b: sB }; }
+    else if (H && H.total >= 30 && H.lateNight / H.total >= 0.12) { key = "night"; basis = { n: H.lateNight, u: heatUnit(H.lateNight) }; }
+    else if (small || ppp >= 40) { key = "deep"; basis = { n: ppp }; }
+    else if (bm && n >= 10 && bm.n >= 0.4 * n) { key = "burst"; basis = { m: VJ.fmtMonth(bm.ym), p: pct(bm.n, n) }; }
+    const ps = VJ.text("persona", null);
+    const custom = ps && typeof ps === "object" && ps.name;
+    const name = custom ? ps.name : t("pn_" + key), why = custom ? ps.why || "" : t("pw_" + key);
+    const chips = [];
+    if (agg.motifs.length) chips.push(agg.motifs[0].tag);
+    if (agg.fams.length) chips.push(agg.fams.slice().sort((a, b) => b.items.length - a.items.length)[0].name);
+    if (agg.classified) { const c = agg.cats.slice().sort((a, b) => b.n - a.n)[0]; if (c && c.n) chips.push(c.name); }
+    if (H) chips.push(t("hourChip", { h: H.peakHour }));
+    if (!chips.length) chips.push(t("nProj", { n }));
+    card("rose", `${kLine(t("perK"))}
+      ${key === "series" && !custom ? `<p class="was">${esc(t("perWas"))}</p>` : ""}
+      <span class="tag">${esc(name)}</span>
+      ${why ? `<p class="say">${esc(why)}</p>` : ""}
+      <div class="chips push">${chips.slice(0, 4).map(c => `<span class="chip solid">${esc(c)}</span>`).join("")}</div>
+      <p class="foot">${esc(t("perBasis", { b: t("b_" + key, basis) }))}</p>`);
+  }
+
+  /* ---- closing ---- */
+  if (n) {
+    const x = agg.commits ? t("xCommits", { n: num(agg.commits) }) : agg.prompts ? t("xPrompts", { n: num(agg.prompts) }) : "";
+    const arc = n >= 2 && first.name !== last.name ? t("endArc", { a: first.name, b: last.name }) : t("endNoArc");
+    if (gates.fit) {
+      const f = agg.fit;
+      card("night", `${kLine(t("endFitK"))}
+        <p class="say">${esc(t("endFitSay", { d: Math.round(f.doubling) }))}</p>
+        <p class="big ${sizeCls(num(f.target))} hl-mint">${num(f.target)}</p>
+        <p class="say">${t("endFitSay2", { t: num(f.target), date: esc(VJ.fmtMonth(f.targetDate.slice(0, 7))) })}</p>
+        <p class="sm push">${esc(arc)}</p>
+        <p class="foot">${esc(t("endFoot", { n, x }))}</p>`);
+    } else {
+      card("night", `${kLine(t("endK"))}
+        <p class="big l hl-mint">#${n + 1}</p>
+        <p class="say">${esc(small ? t("endSmall") + " " + t("endSay", { n: n + 1 }) : t("endSay", { n: n + 1 }))}</p>
+        <p class="sm push">${esc(arc)}</p>
+        <p class="foot">${esc(t("endFoot", { n, x }))}</p>`);
+    }
+  }
+
+  /* ---- assemble ---- */
+  document.getElementById("top").innerHTML = `<b>${esc(t("brand"))}</b><span>${esc(meta.subject || (zh ? "你" : "you"))}</span>`;
+  const main = document.getElementById("main");
+  if (agg.stage !== "C") {
+    const b = document.createElement("div"); b.className = "banner";
+    b.textContent = agg.stage === "A" ? t("bannerA") : t("bannerB", { k: agg.scanned, n });
+    main.parentNode.insertBefore(b, main);
+  }
+  main.innerHTML = cards.join("\n");
+  document.getElementById("end").textContent = t("footer", { to: VJ.fmtDate(agg.to) });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE Departures</title>
+<!--
+  Style: departures (airport departures board with split-flap cells).
+  Text slots: none. Everything comes from VJ data.
+  Mapping: flight no. = birth order (VJ001...), departure = birth date, destination = project name,
+  gate = letter by root folder (item.where, in the order of meta.roots), status = completion
+  (null -> CHECKING with a flicker; 0 scheduled, 1 boarding, 2 departed, 3 landed).
+  The page never simulates scanning: the skill re-renders it as data arrives.
+-->
+<!--VJ:HEAD-->
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #07090d; --panel: #0f141b; --tile: #161c25; --line: #222b37; --tile-line: #2a3442; --head: #0b0f15;
+  --amber: #ffc83d; --white: #eef1f5; --dim: #8a95a2; --green: #5cff9a; --blue: #6fb7ff;
+  --vj-tip-bg: #161c25; --vj-tip-fg: #eef1f5; --vj-tip-border: #2a3442;
+  --f: "DotGothic16", "Share Tech Mono", "Cascadia Mono", Consolas, "SF Mono", "PingFang SC", "Microsoft YaHei", "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--white); }
+body { font-family: var(--f); padding: 12px 16px 40px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); overflow-x: hidden; line-height: 1.4; }
+.wrap { max-width: 1100px; margin: 0 auto; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin: 10px 0 14px; border-bottom: 2px solid var(--amber); padding-bottom: 8px; }
+h1 { margin: 0; font-size: clamp(20px, 4vw, 30px); color: var(--amber); letter-spacing: .12em; font-weight: 400; }
+.clock { color: var(--dim); font-size: 13px; }
+.banner { margin: 0 0 12px; padding: 8px 12px; border: 1px dashed var(--amber); color: var(--amber); font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); padding: 10px 12px; min-width: 0; }
+.card .k { color: var(--dim); font-size: 12px; }
+.card .v { color: var(--amber); font-size: clamp(22px, 4vw, 34px); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .s { color: var(--white); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.4em; }
+.note { color: var(--dim); font-size: 12px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.tally { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 12px; color: var(--dim); margin: 0 0 10px; }
+.tally b { font-weight: 400; }
+.board { background: var(--panel); border: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 72px 104px minmax(0, 1fr) 40px var(--stw); align-items: center; gap: 8px; padding: 0 12px; min-height: 46px; border-bottom: 1px solid var(--line); cursor: default; }
+.row:last-child { border-bottom: 0; }
+.row.h { min-height: 30px; color: var(--dim); font-size: 12px; background: var(--head); }
+.row .no { color: var(--amber); }
+.row .tm { color: var(--white); font-size: 14px; }
+.row .ds { color: var(--white); font-size: 16px; overflow-wrap: anywhere; line-height: 1.25; padding: 5px 0; min-width: 0; }
+.row .ds small { display: block; color: var(--dim); font-size: 11px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .gt { color: var(--amber); text-align: center; }
+html[lang="en"] { --stw: 310px; }
+html[lang="zh-CN"] { --stw: 118px; }
+html[lang="en"] .row .ds { text-transform: uppercase; }
+.tiles { display: flex; gap: 3px; perspective: 300px; min-width: 0; }
+.t { display: inline-block; width: 30px; height: 34px; line-height: 34px; text-align: center; background: var(--tile); border: 1px solid var(--tile-line); font-size: 18px; position: relative; flex: none; }
+.t::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #000; opacity: .7; }
+.t.wait { color: var(--dim); animation: flick 2.6s steps(1, end) infinite; animation-delay: var(--fd, 0s); }
+.s0 { color: var(--blue); } .s1 { color: var(--amber); } .s2 { color: var(--green); } .s3 { color: var(--white); }
+.t.flip { animation: flip .55s ease-in-out both; animation-delay: var(--d, 0s); }
+@keyframes flip { 0% { transform: rotateX(0); } 45% { transform: rotateX(90deg); } 55% { transform: rotateX(-90deg); } 100% { transform: rotateX(0); } }
+@keyframes flick { 0% { opacity: 1; } 8% { opacity: .35; } 12% { opacity: 1; } 55% { opacity: 1; } 58% { opacity: .5; } 62% { opacity: 1; } 100% { opacity: 1; } }
+.empty { padding: 28px 12px; color: var(--dim); text-align: center; }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.nav .pg { color: var(--dim); font-size: 13px; }
+.nav label { color: var(--dim); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; }
+button { font: inherit; font-size: 13px; background: var(--tile); color: var(--amber); border: 1px solid var(--amber); padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--amber); color: #07090d; }
+button:disabled { color: var(--dim); border-color: var(--line); cursor: default; }
+footer { margin-top: 24px; color: var(--dim); font-size: 12px; }
+@media (max-width: 600px) {
+  body { padding-top: 8px; }
+  .cards { gap: 6px; }
+  .card { padding: 8px 8px; }
+  .card .v { font-size: 14px; margin-top: 8px; }
+  .card .s { font-size: 10px; }
+  .row { grid-template-columns: 58px minmax(0, 1fr) 24px; grid-template-areas: "no tm gt" "ds ds ds" "st st st"; gap: 2px 8px; padding: 6px 10px 8px; font-size: 12px; }
+  .row.h { display: none; }
+  .row .no { grid-area: no; } .row .tm { grid-area: tm; font-size: 12px; } .row .gt { grid-area: gt; }
+  .row .ds { grid-area: ds; font-size: 14px; padding: 2px 0; }
+  .row .tiles { grid-area: st; }
+  .t { width: 17px; height: 24px; line-height: 24px; font-size: 13px; }
+  .tiles { gap: 2px; }
+  .nav { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .t.flip, .t.wait { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, items, data, lang, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      title: "出发 DEPARTURES", range: v => `${v.a} → ${v.b} 全部航班`,
+      bannerA: "预览：还在扫描项目，状态一栏先显示「鉴定中」，查清一个翻一个。",
+      bannerB: v => `预览：已读懂 ${v.k} / ${v.n} 个项目，完成度稍后出现。`,
+      bannerC: v => `完成度还有 ${v.k} 个项目在鉴定中。`,
+      cTotal: "航班总数", cFirst: "最早一班", cBusy: "最忙的一天",
+      unit: () => " 班", busySub: v => `${v.d} 当天起飞`,
+      gates: "登机口", gateSep: "　",
+      hNo: "航班", hTm: "起飞", hDs: "目的地", hGt: "口", hSt: "状态",
+      checking: "鉴定中", st0: "计划中", st1: "登机中", st2: "已起飞", st3: "已抵达",
+      page: v => `第 ${v.p} / ${v.n} 页 · ${v.a}–${v.b}`,
+      prev: "← 上一页", next: "下一页 →", auto: "自动轮播", replay: "重播翻牌（只是好玩）",
+      empty: "还没有航班。等项目被扫描出来，这里就会有起飞记录。",
+      footer: v => `数据截至 ${v.to}。航班号按出生顺序，起飞日为项目诞生日，状态为完成度。`,
+      tip: v => `${v.c} 次提交`,
+    },
+    en: {
+      title: "DEPARTURES", range: v => `${v.a} → ${v.b} ALL FLIGHTS`,
+      bannerA: "Preview: still scanning. Status shows CHECKING and flips as each project is read.",
+      bannerB: v => `Preview: ${v.k} of ${v.n} projects read so far. Status will follow.`,
+      bannerC: v => `${v.k} projects are still being checked.`,
+      cTotal: "TOTAL FLIGHTS", cFirst: "FIRST FLIGHT", cBusy: "BUSIEST DAY",
+      unit: v => v.n === 1 ? " FLIGHT" : " FLIGHTS", busySub: v => `${v.d} DEPARTURES`,
+      gates: "GATES", gateSep: "  ",
+      hNo: "FLIGHT", hTm: "DEPARTS", hDs: "DESTINATION", hGt: "GATE", hSt: "STATUS",
+      checking: "CHECKING", st0: "SCHEDULED", st1: "BOARDING", st2: "DEPARTED", st3: "LANDED",
+      page: v => `PAGE ${v.p} / ${v.n} · ${v.a}–${v.b}`,
+      prev: "← PREV", next: "NEXT →", auto: "AUTO-ROTATE", replay: "REPLAY FLIPS (JUST FOR FUN)",
+      empty: "NO FLIGHTS YET. They will appear once projects have been found.",
+      footer: v => `Data as of ${v.to}. Flight numbers follow birth order, departure is the birth date, status is completion.`,
+      tip: v => `${v.c} commits`,
+    },
+  });
+  const meta = data.meta || {};
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+  document.title = `VIBE ${t("title")}`;
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PAGE = VJ.shot ? 1e6 : 10;   // a long image or PDF gets the whole board (not Infinity: page 0 * Infinity is NaN)
+  const app = document.getElementById("app");
+
+  // gates: letters by root folder, in meta.roots order, then order of first appearance
+  const roots = (meta.roots || []).slice();
+  items.forEach(i => { if (i.where && !roots.includes(i.where)) roots.push(i.where); });
+  const gateOf = w => { const k = roots.indexOf(w); return k < 0 ? "?" : k < 26 ? String.fromCharCode(65 + k) : String(k + 1); };
+  const rows = items.map((it, k) => ({ it, no: "VJ" + String(k + 1).padStart(3, "0"), gate: gateOf(it.where) }));
+  const usedGates = [...new Set(rows.map(r => r.gate))].filter(g => g !== "?").sort();
+  const gateName = g => roots.find(r => gateOf(r) === g) || g;
+
+  const pending = items.filter(i => i.st == null).length;
+  const first = items[0];
+  const topDay = agg.topDay;
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  let page = 0, pause = 0, flipFor = null;
+
+  /* ---------- static shell ---------- */
+  const banner = agg.stage === "A" ? t("bannerA") : agg.stage === "B" ? t("bannerB", { k: agg.scanned, n: agg.n })
+    : pending ? t("bannerC", { k: pending }) : "";
+  const cards = [
+    [t("cTotal"), num(agg.n) + t("unit", { n: agg.n }), usedGates.length > 1 ? usedGates.map(g => `${g} ${gateName(g)}`).join(" · ") : ""],
+    [t("cFirst"), first ? first.date : "—", first ? `${rows[0].no} ${first.name}` : ""],
+    [t("cBusy"), topDay ? num(topDay.n) + t("unit", { n: topDay.n }) : "—", topDay ? t("busySub", { d: topDay.date }) : ""],
+  ];
+  app.innerHTML =
+    `<header><h1>${esc(t("title"))}</h1><div class="clock">${agg.n ? esc(t("range", { a: agg.first, b: agg.to })) : ""}</div></header>` +
+    (banner ? `<div class="banner">${esc(banner)}</div>` : "") +
+    `<div class="cards">${cards.map(([k, v, s]) => `<div class="card"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("")}</div>` +
+    (usedGates.length ? `<p class="note">${esc(t("gates"))}${t("gateSep")}${usedGates.map(g => `${esc(g)} = ${esc(gateName(g))}`).join(t("gateSep"))}</p>` : "") +
+    `<div class="tally" id="tally"></div><div class="board" id="board"></div>` +
+    `<div class="nav" id="nav"><div class="btns" id="btns"><button id="prev">${esc(t("prev"))}</button><button id="next">${esc(t("next"))}</button>` +
+    (agg.hasStatus && !RM ? `<button id="replay">${esc(t("replay"))}</button>` : "") +
+    `</div><span class="pg" id="pg"></span>${RM || pages < 2 ? "" : `<label><input type="checkbox" id="auto" checked> ${esc(t("auto"))}</label>`}</div>` +
+    `<footer>${esc(t("footer", { to: VJ.fmtDate(agg.to) }))}</footer>`;
+  const $ = id => document.getElementById(id);
+  if (pages < 2) { $("prev").style.display = "none"; $("next").style.display = "none"; }
+  if (!$("btns").querySelector("button:not([style*='none'])")) $("nav").style.display = "none";
+
+  /* ---------- tally ---------- */
+  {
+    const parts = [];
+    if (agg.hasStatus) [0, 1, 2, 3].forEach(k => parts.push(`<span><b class="s${k}">■</b> ${esc(t("st" + k))} ${agg.status[k]}</span>`));
+    if (pending) parts.push(`<span><b style="color:var(--dim)">■</b> ${esc(t("checking"))} ${pending}</span>`);
+    $("tally").innerHTML = parts.join("");
+    if (!parts.length) $("tally").style.display = "none";
+  }
+
+  /* ---------- board ---------- */
+  function tiles(txt, cls, flip, delay) {
+    return '<span class="tiles">' + [...txt].map((ch, k) =>
+      `<span class="t ${cls}${flip ? " flip" : ""}" style="--d:${(delay + k * 0.08).toFixed(2)}s;--fd:${(((k * 7) % 5) * 0.4).toFixed(1)}s">${esc(ch === " " ? " " : ch)}</span>`).join("") + "</span>";
+  }
+  function render() {
+    let h = `<div class="row h"><span>${t("hNo")}</span><span>${t("hTm")}</span><span>${t("hDs")}</span><span>${t("hGt")}</span><span>${t("hSt")}</span></div>`;
+    const s = page * PAGE, part = rows.slice(s, s + PAGE);
+    if (!part.length) h += `<div class="empty">${esc(t("empty"))}</div>`;
+    part.forEach((r, j) => {
+      const i = r.it, ok = i.st != null && i.st >= 0 && i.st <= 3;
+      const flip = !RM && flipFor != null && ok;
+      const cell = ok ? tiles(t("st" + i.st), "s" + i.st, flip, j * 0.1) : tiles(t("checking"), "wait", false, 0);
+      h += `<div class="row" data-k="${s + j}"><span class="no">${r.no}</span><span class="tm">${esc(i.date)}</span>` +
+        `<span class="ds">${esc(i.name)}${i.line ? `<small>${esc(i.line)}</small>` : ""}</span><span class="gt">${esc(r.gate)}</span>${cell}</div>`;
+    });
+    $("board").innerHTML = h;
+    flipFor = null;
+    $("board").querySelectorAll(".row[data-k]").forEach(el => {
+      const r = rows[+el.dataset.k], i = r.it;
+      VJ.tip.bind(el, () => `<b>${esc(i.name)}</b>　<span class="m">${esc(i.date)}</span>` + (i.line ? `<br>${esc(i.line)}` : "") +
+        `<br><span class="m">${esc(r.no)}${i.where ? " · " + esc(i.where) : ""}${i.commits ? " · " + esc(t("tip", { c: i.commits })) : ""}</span>`);
+    });
+    $("pg").textContent = part.length ? t("page", { p: page + 1, n: pages, a: rows[s].no, b: rows[s + part.length - 1].no }) : "";
+  }
+  function go(p, manual) { page = (p + pages) % pages; if (manual) pause = Date.now() + 15000; flipFor = "page"; render(); }
+  $("prev").onclick = () => go(page - 1, true);
+  $("next").onclick = () => go(page + 1, true);
+  const rp = $("replay");
+  if (rp) rp.onclick = () => { page = 0; pause = Date.now() + 15000; flipFor = "all"; render(); };
+  const auto = $("auto");
+  if (auto) setInterval(() => { if (!auto.checked || Date.now() < pause || document.hidden) return; go(page + 1); }, 6000);
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE Verdict</title>
+<!--
+  Style: verdict (a mock criminal court judgment, deadpan and affectionate). One deliberate light "paper" look.
+  Text slots (all optional, each has a data-driven default):
+    opinion   string | string[]   本院认为 / the court's opinion paragraph(s)
+    sentence  string[]            判决如下 / sentence items (one per line, numbering is added)
+    appeal    string              上诉告知 / right-to-appeal line
+  Every number comes from VJ.agg. Stage A: no status/category, so the unfinished-ideas charge and the
+  mitigation are marked "pending". Small tier: summary procedure, minor offence.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&display=swap">
+<style>
+/* vibe-journal shared styles, inlined by render.py before each template's own <style>.
+   Templates override the --vj-tip-* variables to match their look. */
+.vj-tip {
+  position: fixed; z-index: 50; pointer-events: none; max-width: 280px;
+  background: var(--vj-tip-bg, #fff); color: var(--vj-tip-fg, #15191e);
+  border: 1px solid var(--vj-tip-border, rgba(0, 0, 0, .12)); border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18); padding: 8px 10px;
+  font: 13px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.vj-tip b { font-weight: 700; }
+.vj-tip .m { opacity: .7; font-size: 12px; }
+[hidden] { display: none !important; }
+/* hints that differ between screen and print (render.py --pdf) */
+.vj-print-hint { display: none; }
+@media print { .vj-hover-hint { display: none !important; } .vj-print-hint { display: inline !important; } }
+/* save-as-image button and the image it opens (render.py --images). Id selectors so the templates' own
+   button / svg / img rules don't reach them; one dark look that reads on every template. */
+#vj-save {
+  position: fixed; z-index: 60; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; width: auto; height: auto; padding: 8px 13px 8px 11px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0; text-transform: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); cursor: pointer; opacity: .9;
+}
+#vj-save:hover { opacity: 1; background: rgba(22, 24, 28, .94); color: #fff; }
+#vj-save:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-save:disabled { cursor: progress; opacity: .75; }
+#vj-save svg { display: block; width: 15px; height: 15px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#vj-shot {
+  position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; background: #0e1012; color: #eef0f2;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#vj-shot .vj-shot-bar { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; }
+#vj-shot .vj-shot-bar p { flex: 1; min-width: 0; margin: 0; }
+#vj-shot button {
+  flex: none; margin: 0; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+#vj-shot button:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-shot .vj-shot-sc { flex: 1; min-height: 0; overflow: auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#vj-shot img { display: block; width: 100%; max-width: 1200px; height: auto; margin: 0 auto; outline: 1px solid rgba(255, 255, 255, .22); }
+#vj-back {
+  position: fixed; z-index: 60; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 9px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0;
+  text-decoration: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); opacity: .9;
+}
+#vj-back:hover { opacity: 1; }
+#vj-back:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+@media print { #vj-save, #vj-back, #vj-shot { display: none !important; } }
+
+</style>
+<style>
+:root {
+  color-scheme: light;
+  --desk: #d9d4c8; --paper: #fdfbf5; --ink: #1c1a17; --ink-2: #57524a; --muted: #7a746a;
+  --rule: #cfc8b8; --seal: #b8281f; --seal-tint: #fbefed;
+  --vj-tip-bg: #fffdf8; --vj-tip-fg: #1c1a17; --vj-tip-border: #cfc8b8;
+  --f-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Times New Roman", Georgia, serif;
+  --f-fang: "FangSong", "STFangsong", "FangSong_GB2312", "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  --f-mono: Consolas, "SF Mono", "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--desk); }
+body { margin: 0; background: var(--desk); color: var(--ink); font-family: var(--f-fang); font-size: 16px; line-height: 1.95; padding-inline: 14px; padding-block: 20px 48px; overflow-wrap: anywhere; }
+body.en { font-family: Georgia, "Times New Roman", "Noto Serif SC", serif; line-height: 1.7; }
+.sheet { position: relative; max-width: 820px; margin: 0 auto; background: var(--paper); padding: 40px 48px 36px; border: 1px solid var(--rule); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 14px 34px rgba(60,50,30,.18); }
+.sheet::before { content: ""; position: absolute; inset: 10px; border: 3px double var(--ink); pointer-events: none; opacity: .75; }
+.sheet > * { position: relative; }
+.banner { margin: 0 0 18px; padding: 7px 12px; border: 1px dashed var(--seal); color: var(--seal); background: var(--seal-tint); font-family: var(--f-serif); font-size: 13px; line-height: 1.6; border-radius: 3px; }
+.court { text-align: center; font-family: var(--f-serif); font-weight: 900; font-size: clamp(22px, 5vw, 32px); letter-spacing: .14em; margin: 4px 0 0; }
+body.en .court { letter-spacing: .06em; font-size: clamp(20px, 4.6vw, 28px); }
+.doc { text-align: center; font-family: var(--f-serif); font-weight: 700; font-size: clamp(20px, 4.4vw, 26px); letter-spacing: .5em; margin: 6px 0 4px; }
+body.en .doc { letter-spacing: .1em; font-size: clamp(17px, 4vw, 22px); }
+.case { text-align: right; font-size: 15px; margin: 6px 0 22px; }
+.case small { display: block; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.parties { margin: 0 0 14px; }
+.parties p { margin: 0 0 4px; text-indent: 0; }
+.parties b { font-family: var(--f-serif); font-weight: 700; }
+p { margin: 0 0 10px; text-indent: 2em; }
+body.en p { text-indent: 0; }
+p.ni { text-indent: 0; }
+h2 { font-family: var(--f-serif); font-weight: 900; font-size: 17px; letter-spacing: .3em; text-align: center; margin: 28px 0 10px; }
+body.en h2 { letter-spacing: .12em; font-size: 15px; text-transform: uppercase; }
+ol.facts, ol.sent { margin: 0 0 10px; padding: 0; list-style: none; }
+ol.facts li, ol.sent li { margin-bottom: 8px; padding-left: 2em; text-indent: -2em; }
+ol.facts li { padding-left: 0; text-indent: 2em; }
+body.en ol.facts li { text-indent: 0; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--ink); margin: 6px 0 12px; background: var(--paper); max-width: 100%; }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 13.5px; line-height: 1.6; text-indent: 0; }
+th, td { text-align: left; padding: 5px 9px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--f-serif); font-weight: 700; font-size: 12.5px; background: #f1ecdf; border-bottom: 1px solid var(--ink); white-space: nowrap; }
+td.no, td.d { font-family: var(--f-mono); font-size: 12px; white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+td.z { font-weight: 700; font-family: var(--f-serif); }
+td.pending { color: var(--muted); font-style: italic; }
+td.s { white-space: nowrap; color: var(--ink-2); }
+.tip { font-size: 13px; color: var(--ink-2); text-indent: 0; margin: 0 0 8px; }
+.ruins { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 4px 0 10px; }
+.ruins code { font-family: var(--f-mono); font-size: 13px; padding: 0 7px; border: 1px dashed var(--muted); border-radius: 2px; color: var(--ink-2); line-height: 1.7; }
+.pend { color: var(--muted); font-style: italic; }
+.sign { margin-top: 34px; display: flex; justify-content: flex-end; }
+.sign .who { text-align: left; min-width: 240px; }
+.sign .who > div { display: flex; gap: 1.2em; align-items: baseline; }
+.sign .role { font-family: var(--f-serif); font-weight: 700; letter-spacing: .5em; }
+body.en .sign .role { letter-spacing: .04em; min-width: 8em; }
+.sign .name { font-family: var(--f-serif); font-weight: 900; font-size: 20px; border-bottom: 1px solid var(--ink); padding-inline: 8px; min-width: 6em; }
+.sign .who > .date { display: block; margin-top: 8px; text-align: right; font-size: 15px; }
+.stampbox { display: flex; margin-top: 22px; }
+.stamp { display: inline-block; transform: rotate(-5deg); border: 3px solid var(--seal); color: var(--seal); border-radius: 6px; padding: 4px 14px; font-family: var(--f-serif); font-weight: 900; font-size: 15px; letter-spacing: .12em; line-height: 1.5; opacity: .88; text-align: center; box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--seal); }
+body.en .stamp { letter-spacing: .06em; font-size: 13px; text-transform: uppercase; }
+.foot { margin-top: 18px; font-size: 12px; color: var(--muted); text-indent: 0; font-family: var(--f-serif); }
+.bigcase { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin: 14px 0 6px; }
+.bignum { flex: none; transform: rotate(-4deg); border: 3px solid var(--seal); color: var(--seal); border-radius: 8px; padding: 4px 18px 2px; text-align: center; box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--seal); opacity: .9; }
+.bignum b { display: block; font-family: var(--f-serif); font-weight: 900; font-size: 56px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.bignum span { display: block; font-family: var(--f-serif); font-size: 13px; letter-spacing: .15em; line-height: 1.5; }
+body.en .bignum span { letter-spacing: .04em; text-transform: uppercase; font-size: 12px; }
+.evchart { flex: 1 1 240px; min-width: 0; }
+.evchart .bars { display: flex; align-items: flex-end; gap: 3px; height: 64px; border-bottom: 1px solid var(--ink); }
+.evchart .bars i { flex: 1; min-width: 3px; background: var(--ink-2); opacity: .75; }
+.evchart .bars i.pk { background: var(--seal); opacity: 1; }
+.evchart .cap { font-size: 12px; color: var(--muted); text-indent: 0; margin: 4px 0 0; line-height: 1.5; font-family: var(--f-serif); }
+ul.ex { list-style: none; margin: 4px 0 6px; padding: 0; border: 1px solid var(--ink); }
+ul.ex li { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; padding: 4px 10px; border-bottom: 1px solid var(--rule); font-size: 14px; line-height: 1.6; }
+ul.ex li:last-child { border-bottom: 0; }
+ul.ex .no, ul.ex .d { font-family: var(--f-mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+ul.ex .z { font-family: var(--f-serif); font-weight: 700; }
+ul.ex .w { margin-left: auto; font-size: 12px; color: var(--seal); border: 1px dashed var(--seal); border-radius: 2px; padding: 0 6px; line-height: 1.5; }
+.short .sign { margin-top: 22px; }
+.short h2 { margin-top: 20px; }
+@media (max-width: 560px) {
+  body { padding-inline: 8px; padding-block: 10px 30px; }
+  .sheet { padding: 28px 20px 26px; }
+  .sheet::before { inset: 6px; }
+  .doc { letter-spacing: .3em; }
+  .sign { justify-content: flex-start; }
+  ul.ex .w { margin-left: 0; }
+  .sign .who { min-width: 0; width: 100%; }
+}
+@media print { body { background: #fff; padding: 0; } .sheet { box-shadow: none; border: 0; } .tablewrap { overflow: visible; } table { min-width: 0; } }
+</style>
+</head>
+<body>
+<div class="sheet" id="app"></div>
+<script>window.__VJ__={"version":1,"lang":"zh","meta":{"subject":"你","from":"2026-01-19","to":"2026-09-30","roots":["side-projects","Desktop","code"],"issue":null,"sample":true},"categories":[{"id":"game","name":"游戏"},{"id":"tool","name":"工具"},{"id":"lab","name":"AI 实验"},{"id":"visual","name":"3D 与视觉"},{"id":"words","name":"文字"}],"status_names":["想法","原型","能玩能用","已上线"],"items":[{"id":"p001","name":"日程机器人","has_title":true,"date":"2026-01-19","last":"2026-01-31","commits":0,"files":58,"prompts":11,"sessions":2,"where":"code","line":"群里说一句就进日历","cat":"tool","st":2,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p002","name":"骰子地牢","has_title":true,"date":"2026-01-26","last":"2026-01-27","commits":0,"files":16,"prompts":18,"sessions":1,"where":"side-projects","line":"每一格地牢都是一颗骰子","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p003","name":"咒语生成器","has_title":false,"date":"2026-02-02","last":"2026-02-10","commits":0,"files":308,"prompts":36,"sessions":3,"where":"side-projects","line":"给 AI 画图写咒语","cat":"lab","st":0,"fam":null,"tags":["AI 协作","生成"],"carried":null},{"id":"p004","name":"小行星矿工","has_title":true,"date":"2026-02-03","last":"2026-03-23","commits":0,"files":64,"prompts":16,"sessions":3,"where":"side-projects","line":"挖矿、躲陨石，一局五分钟","cat":"game","st":2,"fam":"太空","tags":["太空","肉鸽"],"carried":null},{"id":"p005","name":"轨道快递","has_title":true,"date":"2026-02-05","last":"2026-02-07","commits":0,"files":13,"prompts":16,"sessions":5,"where":"side-projects","line":"用引力弹弓送包裹","cat":"game","st":2,"fam":"太空","tags":["太空","物理"],"carried":null},{"id":"p006","name":"天气日记","has_title":true,"date":"2026-02-09","last":"2026-02-12","commits":0,"files":19,"prompts":19,"sessions":0,"where":"side-projects","line":"每天记一句话，配当天的天气","cat":"tool","st":2,"fam":"天气","tags":["天气","习惯"],"carried":null},{"id":"p007","name":"二维码艺术","has_title":true,"date":"2026-02-10","last":"2026-03-23","commits":0,"files":141,"prompts":6,"sessions":0,"where":"side-projects","line":"能扫的像素画","cat":"visual","st":2,"fam":null,"tags":["生成"],"carried":null},{"id":"p008","name":"打字赛车","has_title":true,"date":"2026-02-19","last":"2026-03-20","commits":27,"files":16,"prompts":25,"sessions":1,"where":"side-projects","line":"打字越准车越快","cat":"game","st":2,"fam":null,"tags":["竞速"],"carried":null},{"id":"p009","name":"猫咖经营","has_title":true,"date":"2026-03-04","last":"2026-04-16","commits":151,"files":48,"prompts":20,"sessions":0,"where":"side-projects","line":"开一家猫咖，猫会挑客人","cat":"game","st":2,"fam":"猫咖","tags":["经营","猫"],"carried":null},{"id":"p010","name":"云朵收集册","has_title":true,"date":"2026-03-04","last":"2026-03-08","commits":0,"files":8,"prompts":15,"sessions":1,"where":"side-projects","line":"拍云，自动认出是哪种云","cat":"visual","st":2,"fam":"天气","tags":["天气","生成"],"carried":null},{"id":"p011","name":"星图生成器","has_title":true,"date":"2026-03-07","last":"2026-03-30","commits":0,"files":26,"prompts":33,"sessions":3,"where":"code","line":"输入生日，画一张专属星图","cat":"visual","st":3,"fam":"太空","tags":["太空","生成"],"carried":null},{"id":"p012","name":"体素灯塔","has_title":true,"date":"2026-03-15","last":"2026-03-16","commits":9,"files":59,"prompts":15,"sessions":5,"where":"side-projects","line":"会转的灯塔，夜里有雾","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p013","name":"周报生成器","has_title":true,"date":"2026-03-18","last":"2026-03-18","commits":0,"files":52,"prompts":29,"sessions":3,"where":"side-projects","line":"把一周的提交写成周报","cat":"words","st":2,"fam":"写作助手","tags":["写作","AI 协作"],"carried":null},{"id":"p014","name":"体素面馆","has_title":true,"date":"2026-03-29","last":"2026-05-24","commits":0,"files":48,"prompts":65,"sessions":5,"where":"Desktop","line":"热气会从锅里冒出来","cat":"visual","st":2,"fam":"体素小景","tags":["3D","料理"],"carried":null},{"id":"p015","name":"字体试衣间","has_title":true,"date":"2026-04-07","last":"2026-04-12","commits":0,"files":11,"prompts":10,"sessions":0,"where":"Desktop","line":"一句话换二十种字体看","cat":"tool","st":2,"fam":null,"tags":["设计"],"carried":null},{"id":"p016","name":"读书时间统计","has_title":true,"date":"2026-04-12","last":"2026-05-31","commits":11,"files":7,"prompts":20,"sessions":3,"where":"side-projects","line":"电子书阅读时长画成图","cat":"tool","st":2,"fam":null,"tags":["阅读","数据"],"carried":null},{"id":"p017","name":"猫咪拼图","has_title":true,"date":"2026-04-19","last":"2026-04-21","commits":0,"files":11,"prompts":43,"sessions":1,"where":"side-projects","line":"拼图拼完猫会伸懒腰","cat":"game","st":2,"fam":"猫咖","tags":["解谜","猫"],"carried":null},{"id":"p018","name":"咖啡因爬塔","has_title":true,"date":"2026-05-02","last":"2026-05-02","commits":19,"files":33,"prompts":4,"sessions":3,"where":"side-projects","line":"咖啡当法力，喝多了会手抖","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p019","name":"邮差卡牌","has_title":true,"date":"2026-05-03","last":"2026-05-14","commits":39,"files":42,"prompts":21,"sessions":2,"where":"side-projects","line":"送信路线就是出牌顺序","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p020","name":"网页摘要插件","has_title":true,"date":"2026-05-06","last":"2026-06-04","commits":53,"files":12,"prompts":10,"sessions":2,"where":"side-projects","line":"浏览器里一键摘要","cat":"tool","st":3,"fam":"AI 管家","tags":["AI 协作","阅读"],"carried":null},{"id":"p021","name":"菜市场肉鸽","has_title":true,"date":"2026-05-08","last":"2026-05-08","commits":0,"files":106,"prompts":41,"sessions":4,"where":"side-projects","line":"砍价就是战斗","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","料理"],"carried":null},{"id":"p022","name":"旅行打包清单","has_title":true,"date":"2026-05-10","last":"2026-06-25","commits":0,"files":100,"prompts":2,"sessions":4,"where":"side-projects","line":"按目的地天气生成清单","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p023","name":"读书笔记卡","has_title":true,"date":"2026-05-12","last":"2026-05-27","commits":0,"files":21,"prompts":7,"sessions":0,"where":"side-projects","line":"划线一键变卡片","cat":"words","st":2,"fam":"写作助手","tags":["写作","阅读"],"carried":null},{"id":"p024","name":"冰箱库存","has_title":true,"date":"2026-05-24","last":"2026-05-24","commits":0,"files":14,"prompts":20,"sessions":5,"where":"code","line":"快过期的先吃","cat":"tool","st":1,"fam":null,"tags":["料理"],"carried":null},{"id":"p025","name":"公司周报自动化","has_title":true,"date":"2026-05-25","last":"2026-05-29","commits":0,"files":19,"prompts":5,"sessions":4,"where":"side-projects","line":"给公司内部系统填周报","cat":"tool","st":2,"fam":null,"tags":["AI 协作"],"carried":null},{"id":"p026","name":"拼豆图案","has_title":true,"date":"2026-06-01","last":"2026-07-21","commits":0,"files":42,"prompts":33,"sessions":0,"where":"code","line":"照片转拼豆图纸","cat":"visual","st":3,"fam":null,"tags":["生成"],"carried":null},{"id":"p027","name":"猫咖物语 2","has_title":true,"date":"2026-06-08","last":"2026-07-21","commits":6,"files":26,"prompts":61,"sessions":1,"where":"side-projects","line":"每只猫有自己的日记","cat":"game","st":1,"fam":"猫咖","tags":["经营","猫","叙事"],"carried":null},{"id":"p028","name":"会议纪要助手","has_title":true,"date":"2026-06-08","last":"2026-06-08","commits":7,"files":14,"prompts":5,"sessions":1,"where":"side-projects","line":"录音转纪要，自动分人","cat":"tool","st":1,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p029","name":"表情包搜索","has_title":true,"date":"2026-06-10","last":"2026-06-17","commits":0,"files":32,"prompts":11,"sessions":0,"where":"Desktop","line":"用一句话搜表情包","cat":"lab","st":2,"fam":null,"tags":["AI 协作","图像"],"carried":null},{"id":"p030","name":"跳绳计数器","has_title":true,"date":"2026-06-15","last":"2026-06-24","commits":23,"files":30,"prompts":62,"sessions":4,"where":"side-projects","line":"用摄像头数跳绳","cat":"tool","st":2,"fam":null,"tags":["运动"],"carried":null},{"id":"p031","name":"古诗配图","has_title":true,"date":"2026-06-27","last":"2026-07-04","commits":8,"files":18,"prompts":114,"sessions":1,"where":"side-projects","line":"给古诗生成插画","cat":"lab","st":1,"fam":null,"tags":["中文","生成"],"carried":null},{"id":"p032","name":"汉字俄罗斯方块","has_title":true,"date":"2026-07-01","last":"2026-07-13","commits":0,"files":11,"prompts":12,"sessions":0,"where":"side-projects","line":"部首拼成字才会消除","cat":"game","st":2,"fam":null,"tags":["中文","解谜"],"carried":null},{"id":"p033","name":"雨声白噪音","has_title":true,"date":"2026-07-03","last":"2026-07-05","commits":10,"files":29,"prompts":13,"sessions":2,"where":"side-projects","line":"按城市实时天气放雨声","cat":"tool","st":3,"fam":"天气","tags":["天气","音乐"],"carried":null},{"id":"p034","name":"太空电台","has_title":true,"date":"2026-07-06","last":"2026-07-11","commits":0,"files":10,"prompts":24,"sessions":3,"where":"side-projects","line":"把 NASA 音频剪成白噪音","cat":"tool","st":1,"fam":"太空","tags":["太空","音乐"],"carried":null},{"id":"p035","name":"雪夜车站","has_title":true,"date":"2026-07-12","last":"2026-07-18","commits":8,"files":81,"prompts":101,"sessions":4,"where":"Desktop","line":"火车进站，雪落在月台上","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p036","name":"键盘音效试听","has_title":false,"date":"2026-07-12","last":"2026-08-22","commits":10,"files":106,"prompts":50,"sessions":1,"where":"side-projects","line":"比较二十种机械轴的声音","cat":"lab","st":1,"fam":null,"tags":["音乐"],"carried":null},{"id":"p037","name":"路线随机器","has_title":false,"date":"2026-07-13","last":"2026-07-20","commits":0,"files":37,"prompts":36,"sessions":2,"where":"side-projects","line":"周末随机一条散步路线","cat":"tool","st":0,"fam":null,"tags":["地图"],"carried":null},{"id":"p038","name":"家庭账本 AI","has_title":true,"date":"2026-07-14","last":"2026-07-29","commits":17,"files":34,"prompts":13,"sessions":1,"where":"side-projects","line":"拍小票记账","cat":"tool","st":0,"fam":"AI 管家","tags":["AI 协作","数据"],"carried":null},{"id":"p039","name":"生日倒数","has_title":true,"date":"2026-07-23","last":"2026-08-24","commits":0,"files":138,"prompts":14,"sessions":4,"where":"code","line":"朋友生日前一周提醒","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p040","name":"诗词接龙","has_title":true,"date":"2026-07-25","last":"2026-07-26","commits":6,"files":7,"prompts":9,"sessions":0,"where":"side-projects","line":"和 AI 用古诗接龙","cat":"words","st":3,"fam":"写作助手","tags":["写作","中文"],"carried":null},{"id":"p041","name":"城市噪音地图","has_title":false,"date":"2026-07-28","last":"2026-08-24","commits":0,"files":76,"prompts":10,"sessions":2,"where":"side-projects","line":"众包测分贝","cat":"lab","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p042","name":"浇水提醒","has_title":true,"date":"2026-08-03","last":"2026-09-19","commits":0,"files":20,"prompts":74,"sessions":1,"where":"side-projects","line":"按植物种类算浇水日","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p043","name":"失重料理","has_title":true,"date":"2026-08-06","last":"2026-08-26","commits":7,"files":9,"prompts":54,"sessions":5,"where":"side-projects","line":"在空间站里做饭，汤会飘走","cat":"game","st":0,"fam":"太空","tags":["太空","料理"],"carried":null},{"id":"p044","name":"迷你钢琴","has_title":true,"date":"2026-08-12","last":"2026-09-29","commits":0,"files":28,"prompts":18,"sessions":0,"where":"side-projects","line":"键盘弹钢琴，自动配和弦","cat":"game","st":2,"fam":null,"tags":["音乐"],"carried":null},{"id":"p045","name":"猫咖桌宠","has_title":true,"date":"2026-08-24","last":"2026-09-30","commits":0,"files":54,"prompts":48,"sessions":2,"where":"side-projects","line":"趴在任务栏上的猫，久坐会提醒","cat":"tool","st":3,"fam":"猫咖","tags":["猫","桌宠"],"carried":null},{"id":"p046","name":"收据整理","has_title":false,"date":"2026-08-28","last":"2026-09-04","commits":11,"files":24,"prompts":41,"sessions":5,"where":"side-projects","line":"拍照归档报销单","cat":"tool","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p047","name":"番茄钟花园","has_title":true,"date":"2026-08-30","last":"2026-09-14","commits":0,"files":13,"prompts":74,"sessions":5,"where":"code","line":"专注一次长一朵花","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p048","name":"骰子地牢 2","has_title":true,"date":"2026-09-05","last":"2026-09-30","commits":6,"files":21,"prompts":27,"sessions":0,"where":"Desktop","line":"骰子会进化","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p049","name":"旧信重写","has_title":true,"date":"2026-09-08","last":"2026-09-13","commits":8,"files":10,"prompts":10,"sessions":2,"where":"side-projects","line":"把旧信改写成小说片段","cat":"words","st":1,"fam":"写作助手","tags":["写作","叙事"],"carried":null},{"id":"p050","name":"家谱查看器","has_title":true,"date":"2026-09-21","last":"2026-09-23","commits":0,"files":110,"prompts":10,"sessions":0,"where":"side-projects","line":"把家谱表格画成树","cat":"visual","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p051","name":"夜市大亨","has_title":true,"date":"2026-09-26","last":"2026-09-29","commits":0,"files":12,"prompts":15,"sessions":3,"where":"side-projects","line":"摆摊卡牌，一晚一局","cat":"game","st":0,"fam":"卡牌肉鸽","tags":["肉鸽","经营"],"carried":null},{"id":"p052","name":"纸灯笼展","has_title":true,"date":"2026-09-26","last":"2026-09-26","commits":0,"files":9,"prompts":86,"sessions":1,"where":"side-projects","line":"可以自己画灯笼","cat":"visual","st":1,"fam":"体素小景","tags":["3D","中文"],"carried":null}],"heat":{"commits":[[1,1,1,1,1,0,0,1,0,2,4,3,4,5,5,3,5,6,5,5,4,3,5,4],[1,1,2,1,1,1,1,1,1,4,3,4,4,3,3,4,6,4,5,3,4,4,3,4],[1,2,2,2,1,1,1,0,1,4,4,3,4,4,6,5,4,3,6,5,3,5,4,3],[1,2,2,1,1,0,1,1,1,4,3,4,3,3,5,3,4,4,5,3,2,5,3,5],[2,1,1,1,1,1,1,1,1,3,3,4,2,4,6,5,5,3,4,4,2,4,4,3],[1,1,1,1,0,0,0,0,0,3,2,2,2,3,3,3,3,4,3,2,3,2,3,3],[1,1,1,1,0,0,0,0,0,2,3,2,3,2,3,4,4,3,3,2,3,2,3,3]],"prompts":[[5,5,8,7,2,2,1,2,2,9,9,10,10,15,21,11,10,21,21,18,12,18,18,10],[8,8,7,7,2,2,2,1,2,9,13,7,14,18,21,21,21,17,10,16,10,11,15,13],[6,9,7,6,2,3,2,2,2,8,11,13,8,20,21,20,20,10,17,17,8,11,11,13],[6,6,8,4,1,1,1,1,3,14,7,11,9,13,14,18,17,14,12,11,9,14,15,12],[4,5,6,7,2,2,2,2,2,9,11,12,10,18,15,13,16,18,10,12,12,17,18,12],[6,6,4,4,1,2,2,2,2,8,9,8,5,12,7,8,14,7,7,6,12,7,6,12],[3,6,5,6,2,1,2,1,2,7,9,5,9,15,7,10,12,14,9,7,7,10,11,8]]},"milestones":[["2026-01-19","第一个点子","日程机器人"],["2026-01-19","第一个系列开篇","日程机器人"],["2026-01-26","第一个游戏","骰子地牢"],["2026-03-07","第一次上线","星图生成器"],["2026-03-15","第一个 3D 作品","体素灯塔"]],"ruins":["old-bot","test2"],"texts":{}};</script>
+<script>
+/* vibe-journal shared runtime. render.py inlines this file into every template.
+ * Reads window.__VJ__ (see references/schema.md) and exposes window.VJ:
+ *   VJ.data, VJ.lang, VJ.items          raw data
+ *   VJ.agg                              derived numbers (computed once)
+ *   VJ.short                            text-heavy styles use their short layout (see below)
+ *   VJ.shot                             the page is being captured whole (render.py --images / --pdf): no paging, everything at once
+ *   VJ.gates                            which sections have enough data to show
+ *   VJ.i18n(dict) -> t(key, vars)       per-template strings, dict = {zh:{...}, en:{...}}
+ *   VJ.text(slot, fallback)             model-written prose with a data-driven fallback
+ *   VJ.P, VJ.ymd, VJ.fmtDate, VJ.fmtMonth, VJ.num   date and number helpers
+ *   VJ.tip.bind(el, html), VJ.tip.show(e, html), VJ.tip.hide()
+ *   VJ.svg(box, w, h), VJ.el(tag, attrs, parent), VJ.tx(parent, x, y, s, cls, attrs), VJ.esc(s)
+ */
+(function () {
+  "use strict";
+  const D = window.__VJ__ || { lang: "zh", meta: {}, items: [], categories: [], status_names: [], heat: {}, milestones: [], ruins: [], texts: {} };
+  const lang = D.lang === "en" ? "en" : "zh";
+  const DAY = 864e5;
+
+  /* ---------- dates and numbers ---------- */
+  const P = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+  const ymd = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WD = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
+  function fmtDate(s, style) {
+    const t = typeof s === "string" ? P(s) : s;
+    const y = t.getFullYear(), m = t.getMonth() + 1, d = t.getDate();
+    if (style === "short") return lang === "zh" ? `${m}月${d}日` : `${MON_EN[m - 1]} ${d}`;
+    if (style === "dot") return `${y}.${String(m).padStart(2, "0")}.${String(d).padStart(2, "0")}`;
+    return lang === "zh" ? `${y} 年 ${m} 月 ${d} 日` : `${MON_EN[m - 1]} ${d}, ${y}`;
+  }
+  function fmtMonth(ym, style) {
+    const [y, m] = ym.split("-").map(Number);
+    if (style === "short") return lang === "zh" ? `${m}月` : MON_EN[m - 1];
+    return lang === "zh" ? `${y} 年 ${m} 月` : `${MON_EN[m - 1]} ${y}`;
+  }
+  const num = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- i18n ---------- */
+  function i18n(dict) {
+    const table = (dict && (dict[lang] || dict.zh)) || {};
+    return (key, vars) => {
+      let s = table[key];
+      if (s == null) s = (dict.zh && dict.zh[key]) || key;
+      if (typeof s === "function") return s(vars == null ? {} : vars);
+      return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : `{${k}}`));
+    };
+  }
+  const text = (slot, fallback) => {
+    const v = D.texts && D.texts[slot];
+    return v == null || v === "" || (Array.isArray(v) && !v.length) ? fallback : v;
+  };
+
+  /* ---------- aggregates ---------- */
+  const items = (D.items || []).slice().sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const agg = (() => {
+    const n = items.length;
+    const first = n ? items[0].date : (D.meta && D.meta.to) || ymd(new Date());
+    const to = (D.meta && D.meta.to) || (n ? items.reduce((m, i) => (i.last > m ? i.last : m), items[n - 1].date) : first);
+    const spanDays = Math.max(1, Math.round((P(to) - P(first)) / DAY));
+
+    const monthly = [];
+    if (n) {
+      let d = new Date(P(first).getFullYear(), P(first).getMonth(), 1);
+      const end = P(to);
+      while (d <= end) {
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        monthly.push({ ym, items: items.filter(i => i.date.startsWith(ym)) });
+        d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      }
+      monthly.forEach(m => (m.n = m.items.length));
+    }
+    const peakMonth = monthly.reduce((b, m) => (!b || m.n > b.n ? m : b), null);
+
+    // births per day; projects carried into a dated report (item.carried) were not born on its first day
+    const byDay = {};
+    items.filter(i => !i.carried).forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
+    const topDay = Object.entries(byDay).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+
+    const catIds = (D.categories || []).map(c => c.id);
+    const cats = (D.categories || []).map(c => ({ id: c.id, name: c.name, items: items.filter(i => i.cat === c.id) }));
+    cats.forEach(c => (c.n = c.items.length));
+    const classified = items.some(i => i.cat != null && catIds.includes(i.cat));
+
+    const hasStatus = items.some(i => i.st != null);
+    const status = [0, 0, 0, 0];
+    items.forEach(i => { if (i.st != null) status[i.st]++; });
+
+    const famMap = {};
+    items.forEach(i => { if (i.fam) (famMap[i.fam] = famMap[i.fam] || []).push(i); });
+    const fams = Object.entries(famMap)
+      .map(([name, its]) => ({ name, items: its }))
+      .filter(f => f.items.length >= 2)
+      .sort((a, b) => a.items[0].date.localeCompare(b.items[0].date) || b.items.length - a.items.length);
+    const inFam = fams.reduce((s, f) => s + f.items.length, 0);
+    const famNames = new Set(fams.map(f => f.name));
+
+    // sequel rate over four equal time slices
+    const sequel = [];
+    if (n && fams.length) {
+      const t0 = +P(first), t1 = +P(to) + DAY, w = (t1 - t0) / 4, seen = new Set();
+      for (let k = 0; k < 4; k++) sequel.push({ from: ymd(new Date(t0 + k * w)), to: ymd(new Date(t0 + (k + 1) * w - DAY)), n: 0, seq: 0 });
+      items.forEach(i => {
+        const k = Math.min(3, Math.floor((+P(i.date) - t0) / w));
+        sequel[k].n++;
+        if (i.fam && famNames.has(i.fam)) { if (seen.has(i.fam)) sequel[k].seq++; seen.add(i.fam); }
+      });
+      sequel.forEach(s => (s.rate = s.n ? s.seq / s.n : null));
+    }
+
+    const motifMap = {};
+    items.forEach(i => (i.tags || []).forEach(t => (motifMap[t] = motifMap[t] || []).push(i)));
+    const motifs = Object.entries(motifMap).map(([tag, its]) => ({ tag, items: its, n: its.length }))
+      .sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
+
+    const commits = items.reduce((s, i) => s + (i.commits || 0), 0);
+    const prompts = items.reduce((s, i) => s + (i.prompts || 0), 0);
+    const topCommit = items.reduce((b, i) => (!b || (i.commits || 0) > (b.commits || 0) ? i : b), null);
+    const noGit = items.filter(i => !i.commits).length;
+    const named = items.filter(i => i.has_title).length;
+    const scanned = items.filter(i => i.line).length;
+
+    // activity heat: prefer git commits when there are enough, else prompt timestamps
+    const sum = g => (g ? g.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0) : 0);
+    const hc = D.heat && D.heat.commits, hp = D.heat && D.heat.prompts;
+    let heat = null;
+    const pick = sum(hc) >= 100 ? ["commits", hc] : sum(hp) >= 50 ? ["prompts", hp] : sum(hc) > 0 ? ["commits", hc] : sum(hp) > 0 ? ["prompts", hp] : null;
+    if (pick) {
+      const [source, grid] = pick;
+      const byHour = Array.from({ length: 24 }, (_, h) => grid.reduce((s, r) => s + r[h], 0));
+      const byWeekday = grid.map(r => r.reduce((a, b) => a + b, 0));
+      const total = byHour.reduce((a, b) => a + b, 0);
+      const argmax = a => a.indexOf(Math.max(...a)), argmin = a => a.indexOf(Math.min(...a));
+      const night = byHour.slice(0, 5);
+      // a window shorter than a week leaves some weekdays out: those can't be the quietest day
+      const seen = new Set(), start = P((D.meta && (D.meta.since || D.meta.from)) || first);
+      for (let d = start; d <= P(to) && seen.size < 7; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) seen.add((d.getDay() + 6) % 7);
+      const inWindow = seen.size ? [...seen] : [0, 1, 2, 3, 4, 5, 6];
+      const quietWeekday = inWindow.length < 2 ? null : inWindow.reduce((b, w) => (byWeekday[w] < byWeekday[b] || (byWeekday[w] === byWeekday[b] && w < b) ? w : b));
+      heat = {
+        source, grid, byHour, byWeekday, total,
+        max: Math.max(...grid.flat()),
+        peakHour: argmax(byHour), quietHour: argmin(byHour),
+        peakWeekday: argmax(byWeekday), quietWeekday,                   // null when the window covers a single weekday
+        lateNight: night.reduce((a, b) => a + b, 0),          // 0:00-4:59
+        lateNightPeakHour: argmax(night), lateNightPeak: Math.max(...night),
+      };
+    }
+
+    // exponential fit of the cumulative count
+    let fit = null;
+    if (n >= 20 && spanDays >= 90) {
+      const t0 = +P(first), xs = [], ys = [];
+      items.forEach((it, k) => { if (k + 1 >= 3) { xs.push((+P(it.date) - t0) / DAY); ys.push(Math.log(k + 1)); } });
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+      if (sxx > 0) {
+        const b = xs.reduce((s, x, k) => s + (x - mx) * (ys[k] - my), 0) / sxx, a = my - b * mx;
+        const ssr = ys.reduce((s, y, k) => s + (y - (a + b * xs[k])) ** 2, 0), sst = ys.reduce((s, y) => s + (y - my) ** 2, 0);
+        const r2 = sst ? 1 - ssr / sst : 0;
+        if (b > 0 && r2 >= 0.85) {
+          const target = n < 100 ? 100 : n < 1000 ? 1000 : 10000;
+          const tt = (Math.log(target) - a) / b;
+          fit = { a, b, r2, doubling: Math.LN2 / b, t0: first, target, targetDate: ymd(new Date(t0 + tt * DAY)) };
+        }
+      }
+    }
+
+    // a short span reads as a newcomer's first steps, except in a follow-up issue (meta.issue.prev):
+    // there the window is short by design and the size of the work decides. Same rule in render.py gallery().
+    const followUp = !!(D.meta && D.meta.issue && D.meta.issue.prev);
+    const tier = n < 10 || (spanDays < 42 && !followUp) ? "small" : n < 40 ? "medium" : "large";
+    const stage = classified ? "C" : scanned ? "B" : "A";
+    return {
+      n, first, to, spanDays, monthly, peakMonth, byDay,
+      topDay: topDay ? { date: topDay[0], items: topDay[1], n: topDay[1].length } : null,
+      cats, classified, hasStatus, status, fams, inFam, sequel, motifs,
+      commits, prompts, topCommit, noGit, named, scanned, heat, fit, tier, stage,
+      ruins: D.ruins || [], milestones: D.milestones || [],
+    };
+  })();
+
+  const gates = {
+    timeline: agg.n >= 1,
+    monthly: agg.monthly.length >= 3,
+    fit: !!agg.fit,
+    families: agg.fams.length >= 3,
+    sequel: agg.fams.length >= 3 && agg.n >= 20,
+    categories: agg.classified,
+    status: agg.hasStatus,
+    motifs: agg.motifs.length >= 3,
+    heat: !!agg.heat && agg.heat.total >= 30,
+    milestones: agg.milestones.length >= 3,
+    ruins: agg.ruins.length > 0,
+  };
+
+  /* ---------- svg helpers ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tx(parent, x, y, s, cls, attrs) {
+    const t = el("text", Object.assign({ x, y }, cls ? { class: cls } : {}, attrs || {}), parent);
+    t.textContent = s;
+    return t;
+  }
+  function svg(box, w, h) {
+    box.innerHTML = "";
+    return el("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img" }, box);
+  }
+
+  /* ---------- tooltip ---------- */
+  let tipEl = null;
+  function tipNode() {
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.className = "vj-tip";
+      tipEl.hidden = true;
+      tipEl.setAttribute("role", "tooltip");
+      document.body.appendChild(tipEl);
+      addEventListener("scroll", hide, { passive: true });
+    }
+    return tipEl;
+  }
+  function move(e) {
+    const t = tipNode(), pad = 14, r = t.getBoundingClientRect();
+    let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad;
+    t.style.left = Math.max(8, x) + "px";
+    t.style.top = Math.max(8, y) + "px";
+  }
+  function show(e, html) { const t = tipNode(); t.innerHTML = html; t.hidden = false; move(e); }
+  function hide() { if (tipEl) tipEl.hidden = true; }
+  function bind(node, html) {
+    node.addEventListener("pointerenter", e => show(e, typeof html === "function" ? html() : html));
+    node.addEventListener("pointermove", move);
+    node.addEventListener("pointerleave", hide);
+  }
+
+  /* ---------- save as image ----------
+   * render.py --images screenshots the whole page at phone and desktop width and sets window.__VJ_IMG__ =
+   * {phone, wide, name}. Screenshots rather than capturing in the page: html2canvas-style capture loses vertical
+   * text, gradient-clipped text and masks, and inside an artifact it can't fetch the web fonts to embed.
+   * The button saves the image matching the view through the artifact viewer's downloads capability; a saved
+   * file, or a page the viewer doesn't serve, shows the image instead, to long-press or right-click. */
+  const IMG = window.__VJ_IMG__;
+  if (IMG) {
+    const L = lang === "zh"
+      ? { btn: "存图", busy: "准备中…", done: "已保存", phone: "手机", wide: "电脑", close: "关闭", touch: "长按图片保存。", mouse: "右键图片，选「图片另存为」。" }
+      : { btn: "Save image", busy: "Preparing…", done: "Saved", phone: "phone", wide: "desktop", close: "Close", touch: "Long-press the image to save it.", mouse: "Right-click the image and choose Save image as." };
+    const C = window.claude;
+    const viewer = C && typeof C.use === "function" ? C.use("downloads").catch(() => null) : Promise.resolve(null);
+    let shot = null;
+    const closeShot = () => { if (shot && !shot.hidden) { shot.hidden = true; document.documentElement.style.overflow = ""; } };
+    const showShot = url => {
+      if (!shot) {
+        shot = document.createElement("div");
+        shot.className = "vj-shot";
+        shot.id = "vj-shot";
+        shot.setAttribute("role", "dialog");
+        shot.innerHTML = `<div class="vj-shot-bar"><p>${matchMedia("(pointer: coarse)").matches ? L.touch : L.mouse}</p><button type="button">${L.close}</button></div><div class="vj-shot-sc"><img alt=""></div>`;
+        shot.querySelector("button").addEventListener("click", closeShot);
+        addEventListener("keydown", e => { if (e.key === "Escape") closeShot(); });
+        document.body.appendChild(shot);
+      }
+      shot.querySelector("img").src = url;
+      shot.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      shot.querySelector("button").focus();
+    };
+    async function save(btn, label) {
+      const which = innerWidth < 700 ? "phone" : "wide", url = IMG[which];
+      btn.disabled = true;
+      label.textContent = L.busy;
+      try {
+        const dl = await Promise.race([viewer, new Promise(r => setTimeout(r, 3000, null))]);
+        if (dl) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(res.status);
+            await dl.save({ filename: `${IMG.name} · ${L[which]}.png`, data: await res.blob() });
+            label.textContent = L.done;
+            setTimeout(() => { label.textContent = L.btn; }, 2000);
+            return;
+          } catch (e) {
+            if (e && (e.code === "declined" || e.code === "rate_limited")) return;   // the viewer said no: leave it
+          }
+        }
+        showShot(url);
+      } finally {
+        btn.disabled = false;
+        if (label.textContent === L.busy) label.textContent = L.btn;
+      }
+    }
+    const mount = () => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vj-save";
+      btn.id = "vj-save";
+      btn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/></svg><span>${L.btn}</span>`;
+      btn.addEventListener("click", () => save(btn, btn.querySelector("span")));
+      document.body.appendChild(btn);
+    };
+    if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
+  }
+
+  // short layout for text-heavy styles: on by default unless the data is already small;
+  // meta.short = true / false (render.py --short / --full) forces it
+  const short = D.meta && D.meta.short != null ? !!D.meta.short : agg.tier !== "small";
+
+  window.VJ = {
+    data: D, lang, items, agg, gates, short, shot: !!window.__VJ_SHOT__, DAY, WD: WD[lang],
+    P, ymd, fmtDate, fmtMonth, num, esc, i18n, text,
+    el, tx, svg,
+    tip: { bind, show, hide, move },
+  };
+})();
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, esc, num } = VJ;
+  const en = lang === "en";
+  const t = VJ.i18n({
+    zh: {
+      court: "vibe 人民法院", doc: "刑事判决书",
+      caseNo: v => `（${v.y}）Vibe 刑初字第 ${v.n} 号`, caseSub: v => `Case ${v.y}-VJ-${v.n}`,
+      bannerA: "预览：证据仍在鉴定中，门类、完成度与家族稍后补全，部分指控暂缓起诉。",
+      bannerB: v => `预览：已有 ${v.k} / ${v.n} 份证据完成鉴定，其余还在扫描。`,
+      pros: "公诉机关", prosV: "vibe 人民检察院（时间线与提交记录联合办案组）",
+      def: "被告人", defV: v => `${v.s}，职业：vibe coder。住所地：${v.r}。`,
+      procSmall: "本案事实清楚，情节轻微，适用简易程序，由审判员 Claude 独任审判，现已审理终结。",
+      proc: "本案由公诉机关提起公诉，本院依法组成合议庭（审判长 Claude，书记员 Haiku）公开开庭审理，现已审理终结。",
+      hCharge: "公诉机关指控", hFacts: "经审理查明", hExhibit: "证据清单", hPrior: "前科劣迹", hMit: "从轻、减轻情节", hOpinion: "本院认为", hSentence: "判决如下", hAppeal: "上诉告知",
+      chargeSerial: v => `被告人${v.s}犯连续开坑罪，涉案项目 ${v.n} 个。`,
+      chargeSerialSmall: v => `被告人${v.s}涉嫌开坑，涉案项目 ${v.n} 个，系初犯，情节轻微。`,
+      chargeIdeas: v => `被告人${v.s}另犯持有未竟创意罪，涉案项目 ${v.k} 个，均停留在「${v.st}」阶段。`,
+      chargeIdeasPending: "关于持有未竟创意罪，因各项目的完成度尚未鉴定，本院暂不审理，留待补充侦查后另案处理。",
+      f1: v => `被告人${v.s}自 ${v.from} 至 ${v.to} 止，${v.d} 天内共开设项目 ${v.n} 个，平均每 ${v.per} 天一个。${v.c ? `其间累计${v.c}。` : ""}`,
+      cCommits: v => `提交 git 记录 ${v.n} 次`,
+      f2: v => `其中，${v.m}一个月内开设 ${v.mn} 个${v.day ? `，${v.day}一日之内开设 ${v.dn} 个` : ""}，情节较重。`,
+      f2b: v => `其中，${v.day}一日之内开设 ${v.dn} 个，情节较重。`,
+      f3: v => `被告人多次于凌晨 0 时至 5 时作案，据${v.src}共 ${v.n} 次，其中 ${v.h}前后最为集中，属夜间作案。`,
+      srcCommits: "提交记录", srcPrompts: "输入记录",
+      hourN: h => h === 0 ? "午夜" : `凌晨 ${h} 点`,
+      f4: v => `被告人名下尚有 ${v.k} 个项目停留在「${v.st}」阶段，终日躺在文件夹里无人问津，属持有未竟创意。`,
+      f4pend: "被告人名下各项目的完成度尚待鉴定，未竟创意的数量待查。",
+      f4none: "经查，被告人名下没有停留在想法阶段的项目，持有未竟创意一节不予认定。",
+      f5: "以上事实，有下列证据证明。",
+      thNo: "证据号", thDate: "开坑日期", thName: "项目", thLine: "证明内容", thSt: "完成度",
+      exNo: i => `证据 ${i}`, scanning: "待鉴定",
+      exTip: "（证据以开坑日期先后排列，仅证明该项目曾被认真地开过一次坑）",
+      priorP: v => `被告人另有 ${v.n} 处前科记录：下列名称仅在 AI 工具的会话记录中留有痕迹，对应文件夹已不复存在，本院依法不予追诉。`,
+      mitShip: v => `被告人名下有 ${v.n} 个项目已经上线（${v.names}），说明被告人并非只开不做。`,
+      mitSeq: v => `被告人的续作率由早期的 ${v.a}% 升至近期的 ${v.b}%，越来越懂得接着做下去。`,
+      mitFam: v => `被告人名下有 ${v.f} 个项目家族${v.top ? `，其中「${v.top}」家族共 ${v.tn} 个项目` : ""}，屡屡回头改造前作，具有悔改表现。`,
+      mitPend: "各项目的完成度、家族与续作情况尚待进一步调查，本院暂不认定从轻情节。",
+      mitNone: "被告人尚无上线项目，但态度诚恳，认罪认罚，愿意继续做下去。",
+      opinion: v => `本院认为，被告人${v.s}在 ${v.d} 天内连续开设 ${v.n} 个项目，其行为已构成连续开坑罪，事实清楚，证据确实、充分，公诉机关指控的罪名成立。但被告人${v.mit}，且开坑动机无非是想把脑子里的东西尽快变出来看看，主观恶性不深，社会危害性极小，依法可以从轻处罚。`,
+      opinionSmall: v => `本院认为，被告人${v.s}开设 ${v.n} 个项目，尚属初犯，情节轻微，危害不大。被告人${v.mit}，依法可以从轻处理，以训诫为限。`,
+      mitOpA: "认罪态度良好，主动让 AI 把全部项目翻了出来",
+      mitOpShip: v => `已有 ${v.n} 个项目上线`, mitOpSeq: "续作率逐步上升", mitOpFam: "屡屡回头改造前作",
+      mitOpSep: "，", mitOpAnd: "，并",
+      s1: "被告人犯连续开坑罪，判处继续开坑，缓期执行，考验期不限。",
+      s1small: "对被告人予以训诫：请继续开坑，不必改正。",
+      s2: v => `责令被告人于本判决生效后完成 ${v.k} 个想法阶段的项目${v.names ? `，建议先从${v.names}做起` : ""}（想法阶段项目现共 ${v.n} 个，余下的不急）。`,
+      s3: v => `前科所涉 ${v.n} 处遗址，不再追诉，也不再发掘。`,
+      s4: "禁止被告人在凌晨 0 时至 5 时继续开坑；本项仅具劝告性质，不具强制执行力。",
+      s5: "本判决为终审判决，但被告人随时可以开新坑。",
+      appeal: "如不服本判决，可随时向「明天的自己」提出上诉。上诉期间，不停止开坑。",
+      judge: "审判长", clerk: "书记员", jName: "Claude", cName: "Haiku", judgeSmall: "审判员",
+      stamp: "本判决书与原本核对无异",
+      foot: v => `数据截至 ${v.to}。本判决书纯属娱乐，不具任何法律效力，所有数字取自被告人自己的项目记录。`,
+      none: "—",
+      sCharge: v => `被告人${v.s}犯连续开坑罪，涉案项目 ${v.n} 个。`,
+      sf1: v => `${v.from} 至 ${v.to}，${v.d} 天内平均每 ${v.per} 天开一个坑${v.c ? `，其间${v.c}` : ""}。`,
+      sf2: v => `${v.m}一个月开 ${v.mn} 个${v.day ? `，${v.day}一天开 ${v.dn} 个` : ""}，情节较重。`,
+      sf2b: v => `${v.day}一天开 ${v.dn} 个，情节较重。`,
+      sf3: v => `凌晨 0 至 5 时作案 ${v.n} 次，以${v.h}最密。`,
+      sf4: v => `另有 ${v.k} 个项目停在「${v.st}」阶段，属持有未竟创意。`,
+      sBig: "涉案项目", sChart: "证据逐月分布（红柱为最重的一个月）", sChartTip: v => `${v.m}：${v.n} 个`,
+      sExIntro: "主要证据（择要）：",
+      wDay: "单日最多", wCommit: "提交最多", wShip: "已上线", wOther: "另有证明",
+      sRest: v => `其余 ${v.n} 件证据附卷。`,
+      sPrior: v => `${v.n} 处，名称仅存于会话记录，不予追诉。`,
+      sOpinion: v => `本院认为，被告人${v.s}在 ${v.d} 天内开设 ${v.n} 个项目，构成连续开坑罪，事实清楚。但被告人${v.mit}，主观恶性不深，依法可以从轻处罚。`,
+    },
+    en: {
+      court: "In the Court of Vibes", doc: "The People v. {s}",
+      caseNo: v => `Case No. ${v.y}-VJ-${v.n}`, caseSub: v => `Criminal Division, docket of ${v.n} ${v.n === 1 ? "project" : "projects"}`,
+      bannerA: "Preview: the exhibits are still being examined. Categories, status and families will follow; some counts are held in abeyance.",
+      bannerB: v => `Preview: ${v.k} of ${v.n} exhibits examined so far.`,
+      pros: "Prosecution", prosV: "The People (Timeline and Commit Log, joint task force)",
+      def: "Defendant", defV: v => `${v.s}, vibe coder, of ${v.r}.`,
+      procSmall: "The facts are plain and the matter minor. The case is heard under summary procedure before Judge Claude sitting alone.",
+      proc: "The matter came on for trial before this Court, Judge Claude presiding, Haiku as clerk. The case is now closed.",
+      hCharge: "The Charges", hFacts: "Findings of Fact", hExhibit: "Exhibits", hPrior: "Prior Record", hMit: "Mitigating Circumstances", hOpinion: "Opinion of the Court", hSentence: "Sentence", hAppeal: "Right of Appeal",
+      chargeSerial: v => `Count I: Serial Project-Starting, involving ${v.n} ${v.n === 1 ? "project" : "projects"}.`,
+      chargeSerialSmall: v => `Count I: Starting projects, ${v.n} in total. First offence, minor in nature.`,
+      chargeIdeas: v => `Count II: Possession of Unfinished Ideas, involving ${v.k} ${v.k === 1 ? "project" : "projects"}, each found at the "${v.st}" stage.`,
+      chargeIdeasPending: "Count II, Possession of Unfinished Ideas, is held in abeyance: the status of each project has not yet been examined.",
+      f1: v => `Between ${v.from} and ${v.to}, a span of ${v.d} days, the Defendant started ${v.n} ${v.n === 1 ? "project" : "projects"}, about one every ${v.per} days.${v.c ? ` In that time the Defendant made ${v.c}.` : ""}`,
+      cCommits: v => `${v.n} git commits`,
+      f2: v => `In ${v.m} alone the Defendant started ${v.mn}${v.day ? `, and on ${v.day} alone, ${v.dn}` : ""}. The Court regards this as aggravating.`,
+      f2b: v => `On ${v.day} alone the Defendant started ${v.dn}. The Court regards this as aggravating.`,
+      f3: v => `The Defendant repeatedly acted between midnight and 5 a.m., ${v.n} times by the ${v.src} (peak: ${v.h}). This is aggravating.`,
+      srcCommits: "commit log", srcPrompts: "prompt log",
+      hourN: h => h === 0 ? "midnight" : `${h} a.m.`,
+      f4: v => `${v.k} of the Defendant's projects remain at the "${v.st}" stage, sitting in folders and unattended. This is possession of unfinished ideas.`,
+      f4pend: "The status of the Defendant's projects is still under examination, so the number of unfinished ideas is unknown.",
+      f4none: "No project of the Defendant remains at the idea stage. The possession charge is not made out.",
+      f5: "These facts are proved by the following exhibits.",
+      thNo: "Exhibit", thDate: "Started", thName: "Project", thLine: "Tends to prove", thSt: "Status",
+      exNo: i => `Ex. ${i}`, scanning: "pending examination",
+      exTip: "(Exhibits are listed by start date. Each proves only that someone once started something with care.)",
+      priorP: v => `The Defendant has ${v.n} prior ${v.n === 1 ? "entry" : "entries"}. These names survive only in AI session records; the folders are gone. The Court declines to prosecute.`,
+      mitShip: v => `${v.n} of the Defendant's projects ${v.n === 1 ? "has" : "have"} shipped (${v.names}), so the Defendant is not merely a starter.`,
+      mitSeq: v => `The sequel rate rose from ${v.a}% early on to ${v.b}% lately: the Defendant increasingly returns to continue what was begun.`,
+      mitFam: v => `The Defendant's work falls into ${v.f} ${v.f === 1 ? "family" : "families"}${v.top ? `, the largest being "${v.top}" with ${v.tn} projects` : ""}. Remorse is shown by continuing earlier work.`,
+      mitPend: "Status, family and sequel evidence are still under examination. The Court makes no finding on mitigation yet.",
+      mitNone: "Nothing has shipped yet, but the Defendant has been cooperative and plainly wants to keep going.",
+      opinion: v => `The Court finds that the Defendant, ${v.s}, started ${v.n} projects in ${v.d} days and is guilty of Serial Project-Starting. The facts are clear and the evidence ample. However, the Defendant ${v.mit}, and the motive was merely to see ideas on screen as soon as possible. Culpability is low and the harm negligible, so leniency is warranted.`,
+      opinionSmall: v => `The Court finds that the Defendant, ${v.s}, started ${v.n} ${v.n === 1 ? "project" : "projects"}. A first offence, minor, and harmless. The Defendant ${v.mit}. Any penalty beyond a warning would be disproportionate.`,
+      mitOpA: "has been cooperative, having personally asked the AI to dig up every project",
+      mitOpShip: v => `has shipped ${v.n} ${v.n === 1 ? "project" : "projects"}`, mitOpSeq: "is returning to earlier work more often", mitOpFam: "keeps going back to improve earlier work",
+      mitOpSep: ", ", mitOpAnd: ", and ",
+      s1: "For Serial Project-Starting, the Defendant is sentenced to keep building, suspended, with no end to the probation period.",
+      s1small: "The Defendant is admonished: keep starting projects, and do not reform.",
+      s2: v => `The Defendant is ordered to finish ${v.k} idea-stage ${v.k === 1 ? "project" : "projects"}${v.names ? `, beginning with ${v.names}` : ""} (${v.n} are currently at that stage; the rest may wait).`,
+      s3: v => `The ${v.n} ${v.n === 1 ? "site" : "sites"} in the prior record will not be prosecuted, nor excavated.`,
+      s4: "The Defendant is advised to stop starting projects between midnight and 5 a.m. This is advisory and not enforceable.",
+      s5: "This judgment is final, except that the Defendant may start a new project at any time.",
+      appeal: "The Defendant may appeal to \"Tomorrow's Self\" at any time. Starting new projects is not stayed pending appeal.",
+      judge: "Presiding Judge", clerk: "Clerk", jName: "Judge Claude", cName: "Haiku", judgeSmall: "Judge",
+      stamp: "Certified a true copy of the original",
+      foot: v => `Data as of ${v.to}. This judgment is for entertainment only and has no legal force. All figures come from the Defendant's own project records.`,
+      none: "—",
+      sCharge: v => `Count I: Serial Project-Starting, ${v.n} ${v.n === 1 ? "project" : "projects"}.`,
+      sf1: v => `${v.from} to ${v.to}: ${v.d} days, one new project about every ${v.per} days${v.c ? `, with ${v.c}` : ""}.`,
+      sf2: v => `${v.m} alone: ${v.mn} started${v.day ? `; ${v.day} alone: ${v.dn}` : ""}. Aggravating.`,
+      sf2b: v => `${v.day} alone: ${v.dn} started. Aggravating.`,
+      sf3: v => `Peak hour ${v.h}: ${v.n} late-night acts in all (midnight to 5 a.m.).`,
+      sf4: v => `${v.k} more sit at the "${v.st}" stage: possession of unfinished ideas.`,
+      sBig: "projects charged", sChart: "Exhibits by month (red bar = heaviest month)", sChartTip: v => `${v.m}: ${v.n}`,
+      sExIntro: "Principal exhibits (selected):",
+      wDay: "busiest day", wCommit: "most commits", wShip: "shipped", wOther: "also on file",
+      sRest: v => `${v.n} further ${v.n === 1 ? "exhibit" : "exhibits"} on file.`,
+      sPrior: v => `${v.n} ${v.n === 1 ? "entry" : "entries"}, found only in session logs. Not prosecuted.`,
+      sOpinion: v => `The Court finds that the Defendant, ${v.s}, started ${v.n} projects in ${v.d} days and is guilty of Serial Project-Starting. However, the Defendant ${v.mit}, so culpability is low and leniency is warranted.`,
+    },
+  });
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const subj = meta.subject || (en ? "you" : "你");
+  const roots = (meta.roots || []).join(en ? ", " : "、") || t("none");
+  const to = VJ.P(agg.to);
+  const stNames = data.status_names || [];
+  const st0 = stNames[0] || (en ? "idea" : "想法");
+  const small = agg.tier === "small";
+  const stageC = agg.stage === "C" && agg.hasStatus;
+  const pct = x => Math.round(100 * x);
+  const names = (list, n) => list.slice(0, n).map(i => en ? `"${i.name}"` : `《${i.name}》`).join(en ? ", " : "、");
+  const arr = v => (Array.isArray(v) ? v : [v]).filter(x => x != null && x !== "");
+  document.documentElement.lang = en ? "en" : "zh-CN";
+  document.body.classList.toggle("en", en);
+  document.title = en ? `The People v. ${subj}` : `${t("court")} ${t("doc")}`;
+
+  const per = agg.n ? (agg.spanDays / agg.n).toFixed(1).replace(/\.0$/, "") : "—";
+  const stat0 = stageC ? agg.status[0] : 0;
+  const idle = items.filter(i => i.st === 0);
+  const shipped = items.filter(i => i.st === 3);
+  const seqA = agg.sequel.length ? pct(agg.sequel[0].rate || 0) : null;
+  const seqB = agg.sequel.length ? pct(agg.sequel[agg.sequel.length - 1].rate || 0) : null;
+  const seqUp = gates.sequel && seqB > seqA;
+  const bigFam = agg.fams.length ? agg.fams.slice().sort((a, b) => b.items.length - a.items.length)[0] : null;
+  const H = agg.heat, night = H ? H.lateNight : 0;
+
+  let html = "";
+  const add = s => { html += s; };
+  if (agg.stage === "A") add(`<div class="banner">${esc(t("bannerA"))}</div>`);
+  else if (agg.stage === "B") add(`<div class="banner">${esc(t("bannerB", { k: agg.scanned, n: agg.n }))}</div>`);
+
+  add(`<div class="court">${esc(t("court"))}</div><div class="doc">${esc(en ? t("doc").replace("{s}", subj) : t("doc"))}</div>`);
+  add(`<div class="case">${esc(t("caseNo", { y: to.getFullYear(), n: agg.n }))}<small>${esc(en ? t("caseSub", { n: agg.n }) : t("caseSub", { y: to.getFullYear(), n: agg.n }))}</small></div>`);
+  add(`<div class="parties"><p><b>${t("pros")}</b>${en ? ": " : "　"}${esc(t("prosV"))}</p><p><b>${t("def")}</b>${en ? ": " : "　"}${esc(t("defV", { s: subj, r: roots }))}</p></div>`);
+  add(`<p>${esc(small ? t("procSmall") : t("proc"))}</p>`);
+
+  const short = VJ.short;
+  if (short) app.classList.add("short");
+  const pm = agg.peakMonth, td = agg.topDay;
+  const pmOk = pm && pm.n > 1 && agg.monthly.length >= 2, tdOk = td && td.n > 1;
+  const mitParts = [t("mitOpA")];
+  if (stageC) {
+    if (shipped.length) mitParts.push(t("mitOpShip", { n: shipped.length }));
+    if (seqUp) mitParts.push(t("mitOpSeq"));
+    if (agg.fams.length) mitParts.push(t("mitOpFam"));
+  }
+  const joinMit = ps => ps.length === 1 ? ps[0] : ps.slice(0, -1).join(t("mitOpSep")) + t("mitOpAnd") + ps[ps.length - 1];
+  const cn = en ? ["1.", "2.", "3.", "4.", "5."] : ["一、", "二、", "三、", "四、", "五、"];
+
+  if (short) {
+    // ---- summary judgment: big number + monthly chart, 4-5 lines, notable exhibits only ----
+    add(`<div class="bigcase"><div class="bignum"><b>${esc(num(agg.n))}</b><span>${esc(t("sBig"))}</span></div>`);
+    if (agg.monthly.length >= 2) {
+      const mx = Math.max(1, ...agg.monthly.map(m => m.n));
+      add(`<div class="evchart"><div class="bars" role="img" aria-label="${esc(t("sChart"))}">` +
+        agg.monthly.map(m => `<i${pm && m.ym === pm.ym ? ' class="pk"' : ""} style="height:${Math.max(3, Math.round(100 * m.n / mx))}%" title="${esc(t("sChartTip", { m: VJ.fmtMonth(m.ym), n: m.n }))}"></i>`).join("") +
+        `</div><p class="cap">${esc(t("sChart"))}</p></div>`);
+    }
+    add(`</div>`);
+    add(`<h2>${t("hFacts")}</h2><ol class="facts">`);
+    const sfact = x => add(`<li>${esc(x)}</li>`);
+    sfact(t("sCharge", { s: subj, n: agg.n }));
+    sfact(t("sf1", { from: VJ.fmtDate(agg.first), to: VJ.fmtDate(agg.to), d: agg.spanDays, per, c: agg.commits ? t("cCommits", { n: num(agg.commits) }) : "" }));
+    if (pmOk) sfact(t("sf2", { m: VJ.fmtMonth(pm.ym), mn: pm.n, day: tdOk ? VJ.fmtDate(td.date) : "", dn: tdOk ? td.n : 0 }));
+    else if (tdOk) sfact(t("sf2b", { day: VJ.fmtDate(td.date), dn: td.n }));
+    if (H && night > 0) sfact(t("sf3", { n: num(night), h: t("hourN", H.lateNightPeakHour) }));
+    if (stageC && stat0 > 0) sfact(t("sf4", { k: stat0, st: st0 }));
+    add(`</ol>`);
+
+    const pick = new Map();
+    const take = (it, w) => { if (it && !pick.has(it.id) && pick.size < 7) pick.set(it.id, w); };
+    if (tdOk) td.items.slice(0, 3).forEach(it => take(it, "wDay"));
+    if (agg.topCommit && agg.topCommit.commits) take(agg.topCommit, "wCommit");
+    shipped.slice(0, 2).forEach(it => take(it, "wShip"));
+    items.slice().sort((x, y) => (y.commits || 0) - (x.commits || 0)).forEach(it => { if (pick.size < 6) take(it, "wOther"); });
+    const shown = items.map((it, k) => ({ it, k })).filter(o => pick.has(o.it.id));
+    add(`<h2>${t("hExhibit")}</h2><p class="ni">${esc(t("sExIntro"))}</p><ul class="ex">` +
+      shown.map(o => `<li><span class="no">${esc(t("exNo", o.k + 1))}</span><span class="d">${esc(o.it.date)}</span><span class="z">${esc(o.it.name)}</span><span class="w">${esc(t(pick.get(o.it.id)))}</span></li>`).join("") +
+      `</ul><p class="tip">${esc(t("sRest", { n: Math.max(0, items.length - shown.length) }))}</p>`);
+
+    if (gates.ruins) add(`<p class="ni"><b>${t("hPrior")}</b>${en ? ": " : "："}${esc(t("sPrior", { n: agg.ruins.length }))}</p>`);
+
+    const opDef = t("sOpinion", { s: subj, n: agg.n, d: agg.spanDays, mit: joinMit(mitParts.slice(0, 2)) });
+    add(`<h2>${t("hOpinion")}</h2>` + arr(VJ.text("opinion", opDef)).slice(0, 2).map(x => `<p>${esc(x)}</p>`).join(""));
+    const sd = [t("s1")];
+    if (stageC && stat0 > 0) { const k = Math.min(3, stat0); sd.push(t("s2", { k, n: stat0, names: names(idle, Math.min(2, k)) })); }
+    else if (night > 0) sd.push(t("s4"));
+    sd.push(t("s5"));
+    add(`<h2>${t("hSentence")}</h2><ol class="sent">` + arr(VJ.text("sentence", sd)).slice(0, 3).map((x, k) => `<li>${esc(cn[k])}${en ? " " : ""}${esc(x)}</li>`).join("") + `</ol>`);
+    add(`<p class="ni">${esc(VJ.text("appeal", t("appeal")))}</p>`);
+  } else {
+  // charges
+  add(`<h2>${t("hCharge")}</h2><ol class="facts">`);
+  add(`<li>${esc(small ? t("chargeSerialSmall", { s: subj, n: agg.n }) : t("chargeSerial", { s: subj, n: agg.n }))}</li>`);
+  if (stageC) { if (stat0 > 0) add(`<li>${esc(t("chargeIdeas", { s: subj, k: stat0, st: st0 }))}</li>`); }
+  else add(`<li class="pend">${esc(t("chargeIdeasPending"))}</li>`);
+  add(`</ol>`);
+
+  // facts
+  add(`<h2>${t("hFacts")}</h2><ol class="facts">`);
+  const fact = s => add(`<li>${esc(s)}</li>`);
+  fact(t("f1", { s: subj, from: VJ.fmtDate(agg.first), to: VJ.fmtDate(agg.to), d: agg.spanDays, n: agg.n, per, c: agg.commits ? t("cCommits", { n: num(agg.commits) }) : "" }));
+  if (pmOk) fact(t("f2", { m: VJ.fmtMonth(pm.ym), mn: pm.n, day: tdOk ? VJ.fmtDate(td.date) : "", dn: tdOk ? td.n : 0 }));
+  else if (tdOk) fact(t("f2b", { day: VJ.fmtDate(td.date), dn: td.n }));
+  if (H && night > 0) fact(t("f3", { n: num(night), src: t(H.source === "commits" ? "srcCommits" : "srcPrompts"), h: t("hourN", H.lateNightPeakHour) }));
+  if (stageC) fact(stat0 > 0 ? t("f4", { k: stat0, st: st0 }) : t("f4none"));
+  else fact(t("f4pend"));
+  add(`</ol>`);
+
+  // exhibits
+  add(`<h2>${t("hExhibit")}</h2><p class="ni">${esc(t("f5"))}</p><p class="tip">${esc(t("exTip"))}</p>`);
+  const showSt = agg.hasStatus;
+  let rows = "";
+  items.forEach((i, k) => {
+    const s = i.st == null ? "" : stNames[i.st] || "";
+    rows += `<tr><td class="no">${esc(t("exNo", k + 1))}</td><td class="d">${esc(i.date)}</td><td class="z">${esc(i.name)}</td>` +
+      (i.line ? `<td>${esc(i.line)}</td>` : `<td class="pending">${esc(t("scanning"))}</td>`) +
+      (showSt ? `<td class="s">${esc(s || "—")}</td>` : "") + `</tr>`;
+  });
+  add(`<div class="tablewrap"><table><thead><tr><th>${t("thNo")}</th><th>${t("thDate")}</th><th>${t("thName")}</th><th>${t("thLine")}</th>${showSt ? `<th>${t("thSt")}</th>` : ""}</tr></thead><tbody>${rows}</tbody></table></div>`);
+
+  // prior record
+  if (gates.ruins) {
+    add(`<h2>${t("hPrior")}</h2><p>${esc(t("priorP", { n: agg.ruins.length }))}</p><div class="ruins">${agg.ruins.map(r => `<code>${esc(r)}</code>`).join("")}</div>`);
+  }
+
+  // mitigation
+  add(`<h2>${t("hMit")}</h2><ol class="facts">`);
+  const mits = [];
+  if (!stageC) mits.push(`<li class="pend">${esc(t("mitPend"))}</li>`);
+  else {
+    if (shipped.length) mits.push(`<li>${esc(t("mitShip", { n: shipped.length, names: names(shipped, 3) }))}</li>`);
+    if (seqUp) mits.push(`<li>${esc(t("mitSeq", { a: seqA, b: seqB }))}</li>`);
+    if (agg.fams.length) mits.push(`<li>${esc(t("mitFam", { f: agg.fams.length, top: bigFam ? bigFam.name : "", tn: bigFam ? bigFam.items.length : 0 }))}</li>`);
+    if (!mits.length) mits.push(`<li>${esc(t("mitNone"))}</li>`);
+  }
+  add(mits.join("") + `</ol>`);
+
+  // opinion
+  const mitTxt = joinMit(mitParts);
+  const opDefault = small ? t("opinionSmall", { s: subj, n: agg.n, mit: mitTxt }) : t("opinion", { s: subj, n: agg.n, d: agg.spanDays, mit: mitTxt });
+  add(`<h2>${t("hOpinion")}</h2>` + arr(VJ.text("opinion", opDefault)).map(p => `<p>${esc(p)}</p>`).join(""));
+
+  // sentence
+  const sd = [small ? t("s1small") : t("s1")];
+  if (stageC && stat0 > 0) { const k = Math.min(3, stat0); sd.push(t("s2", { k, n: stat0, names: names(idle, Math.min(2, k)) })); }
+  if (gates.ruins) sd.push(t("s3", { n: agg.ruins.length }));
+  if (night > 0) sd.push(t("s4"));
+  sd.push(t("s5"));
+  add(`<h2>${t("hSentence")}</h2><ol class="sent">` + arr(VJ.text("sentence", sd)).map((s, k) => `<li>${esc(cn[k] || `${k + 1}.`)}${en ? " " : ""}${esc(s)}</li>`).join("") + `</ol>`);
+  add(`<h2>${t("hAppeal")}</h2><p>${esc(VJ.text("appeal", t("appeal")))}</p>`);
+
+  }
+
+  // signatures
+  add(`<div class="sign"><div class="who"><div><span class="role">${t(small ? "judgeSmall" : "judge")}</span><span class="name">${esc(t("jName"))}</span></div>` +
+    `<div style="margin-top:10px"><span class="role">${t("clerk")}</span><span class="name">${esc(t("cName"))}</span></div>` +
+    `<span class="date">${esc(VJ.fmtDate(agg.to))}</span></div></div>`);
+  add(`<div class="stampbox"><span class="stamp">${esc(t("stamp"))}</span></div>`);
+  add(`<p class="foot">${esc(t("foot", { to: VJ.fmtDate(agg.to) }))}</p>`);
+  app.innerHTML = html;
+})();
+</script>
+</body>
+</html>

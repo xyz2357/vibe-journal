@@ -1,0 +1,26 @@
+{
+  "id": "credits",
+  "order": 11,
+  "stage": "A",
+  "name": {
+    "zh": "电影片尾字幕",
+    "en": "End credits"
+  },
+  "desc": {
+    "zh": "黑底慢速上滚的片尾字幕：主演、分幕项目表、友情客串、特别鸣谢。",
+    "en": "Black-screen scrolling film credits: starring, projects by act, special appearances, special thanks."
+  },
+  "slots": [
+    "title",
+    "tagline",
+    "thanks"
+  ],
+  "fit": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "kind": "overview",
+  "density": "text",
+  "art": "ok"
+}

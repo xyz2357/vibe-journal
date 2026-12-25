@@ -1,0 +1,24 @@
+{
+  "id": "album",
+  "order": 16,
+  "stage": "A",
+  "name": {
+    "zh": "唱片专辑",
+    "en": "Discography"
+  },
+  "desc": {
+    "zh": "你的个人唱片全集：每个家族是一张专辑，每个项目是一首曲子，时长是活跃天数，主打歌是提交最多的那个。",
+    "en": "Your discography: each family is an album, each project a track, running time is active days, the lead single is the most-committed one."
+  },
+  "slots": [
+    "bio",
+    "liner"
+  ],
+  "fit": [
+    "medium",
+    "large"
+  ],
+  "kind": "visual",
+  "density": "visual",
+  "art": "weak"
+}

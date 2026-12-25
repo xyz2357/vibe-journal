@@ -1,0 +1,26 @@
+{
+  "id": "weather",
+  "order": 13,
+  "stage": "A",
+  "name": {
+    "zh": "气象年鉴",
+    "en": "Climate bulletin"
+  },
+  "desc": {
+    "zh": "全国氛围气象局的气候公报：新项目是降水，高峰月是台风登陆，凌晨活动发霜冻预警，热力图做成卫星云图。",
+    "en": "A national weather bureau's climate bulletin: new projects as rainfall, the peak month as a named typhoon, late nights as frost warnings, the heat grid as satellite imagery."
+  },
+  "slots": [
+    "summary",
+    "outlook",
+    "typhoon",
+    "stormName"
+  ],
+  "fit": [
+    "medium",
+    "large"
+  ],
+  "kind": "report",
+  "density": "mixed",
+  "art": "ok"
+}

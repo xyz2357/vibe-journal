@@ -1,0 +1,26 @@
+{
+  "id": "checkup",
+  "order": 3,
+  "stage": "A",
+  "name": {
+    "zh": "体检报告",
+    "en": "Check-up"
+  },
+  "desc": {
+    "zh": "仿医院化验单：检验项目、虚构参考范围、箭头提示，热力图画成 CT 片，末尾有医生建议。",
+    "en": "A mock hospital lab report: result table with made-up reference ranges and arrow flags, the activity heatmap as a CT scan, doctor's advice."
+  },
+  "slots": [
+    "conclusion",
+    "advice",
+    "imaging",
+    "impression"
+  ],
+  "fit": [
+    "small",
+    "medium"
+  ],
+  "kind": "overview",
+  "density": "text",
+  "art": "ok"
+}

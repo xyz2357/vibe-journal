@@ -1,0 +1,23 @@
+{
+  "id": "almanac",
+  "order": 10,
+  "stage": "A",
+  "name": {
+    "zh": "老黄历",
+    "en": "Almanac"
+  },
+  "desc": {
+    "zh": "撕页式老黄历：开坑最多的那天，宜忌、吉凶时、万年历，点任意一天翻页。",
+    "en": "A tear-off almanac page for your busiest day: do / avoid, lucky and unlucky hours, and a calendar to flip through."
+  },
+  "slots": [
+    "motto"
+  ],
+  "fit": [
+    "small",
+    "medium"
+  ],
+  "kind": "overview",
+  "density": "mixed",
+  "art": "weak"
+}

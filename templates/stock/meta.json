@@ -1,0 +1,24 @@
+{
+  "id": "stock",
+  "order": 12,
+  "stage": "A",
+  "name": {
+    "zh": "股票行情终端",
+    "en": "VIBE index"
+  },
+  "desc": {
+    "zh": "深色交易终端：把你的项目数画成 K 线，有涨停板、板块、自选股、分析师评级和快讯滚动条。中文红涨绿跌，英文绿涨红跌，可手动切换。",
+    "en": "A dark trading terminal for your own VIBE index: candlesticks, limit-up day, sectors, a watchlist, a mock analyst rating and a news ticker. Red-up in Chinese, green-up in English, switchable."
+  },
+  "slots": [
+    "note",
+    "ticker"
+  ],
+  "fit": [
+    "medium",
+    "large"
+  ],
+  "kind": "visual",
+  "density": "visual",
+  "art": "ok"
+}

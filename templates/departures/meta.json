@@ -1,0 +1,21 @@
+{
+  "id": "departures",
+  "order": 8,
+  "stage": "A",
+  "name": {
+    "zh": "机场出发大屏",
+    "en": "Departures board"
+  },
+  "desc": {
+    "zh": "每个项目一个航班：翻牌式状态格，完成度没出来时显示「鉴定中」，数据到了再翻成登机、起飞、抵达。",
+    "en": "Every project is a flight on a split-flap board. Status reads CHECKING until it is known, then flips to boarding, departed or landed."
+  },
+  "slots": [],
+  "fit": [
+    "small",
+    "medium"
+  ],
+  "kind": "overview",
+  "density": "mixed",
+  "art": "ok"
+}

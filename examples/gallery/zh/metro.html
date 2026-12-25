@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE Metro</title>
+<!--
+  Style: metro (a subway map). Each project family is a line, its projects are stations in birth
+  order, the family's founder is the first station. Needs families (stage C).
+
+  Layout
+    - Every line gets a home row. Stations sit on a grid: x is a global birth-order sweep (later
+      projects are never left of earlier ones), y is the row. Same-row stations keep a minimum
+      spacing so the 45-degree labels never touch; row gaps grow with the longest label in the row.
+    - An interchange station sits on the upper of its two lines' rows. The lower line leaves its
+      home row at 45 degrees, passes through the station, and drops back at 45 degrees, so the
+      station is genuinely shared and every segment is horizontal or 45 degrees. The sweep reserves
+      room for each bend; rows the bend crosses keep their stations clear of it.
+    - Row order is a small local search: interchange partners on adjacent rows first, then the
+      narrowest map, then founder order (line 1 on top).
+    - Line signs sit at both ends of every line (left of the first station, right of the last);
+      if that spot is taken, the sign moves next to where the line reaches its home row.
+
+  Interchange rule (shown in the legend)
+    A line's signature motifs are the tags carried by at least half of its own stations (and by
+    at least two). A station on line A that carries a signature motif of line B (one that is not
+    also A's) is shared by A and B, provided B had already opened (the station is younger than B's
+    founder), so a founder is always its line's first station. One partner per station, at most 2
+    interchanges per pair of lines and max(4, number of lines) in total, earliest first.
+
+  Colours
+    Eight fixed line colours, each with white text contrast >= 4.5. Lines 9-16 reuse the hues with
+    a thin white centre stripe, lines 17+ with a dashed white stripe. Line identity never relies on
+    colour alone: every line carries its number and name on signs at both ends, in tooltips and in
+    the per-line list. Deliberate single light look (a map printed on a platform wall); every
+    colour is set explicitly.
+
+  Fallback ("lines under construction")
+    Stage A/B data, or fewer than 2 families with 2+ projects: one temporary line per root folder
+    (item.where) in birth order, drawn dashed, with a banner. No interchanges, no planned list.
+
+  Text slots (all optional, each has a data-driven default):
+    tagline     string               one sentence under the station sign
+    notices     {title, body}[]      up to 6 station notices (站务公告)
+    line_notes  {[line]: string}     one line under each card in the line list, keyed by family
+                                     name (or root folder name in the construction variant)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+/* vibe-journal shared styles, inlined by render.py before each template's own <style>.
+   Templates override the --vj-tip-* variables to match their look. */
+.vj-tip {
+  position: fixed; z-index: 50; pointer-events: none; max-width: 280px;
+  background: var(--vj-tip-bg, #fff); color: var(--vj-tip-fg, #15191e);
+  border: 1px solid var(--vj-tip-border, rgba(0, 0, 0, .12)); border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18); padding: 8px 10px;
+  font: 13px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.vj-tip b { font-weight: 700; }
+.vj-tip .m { opacity: .7; font-size: 12px; }
+[hidden] { display: none !important; }
+/* hints that differ between screen and print (render.py --pdf) */
+.vj-print-hint { display: none; }
+@media print { .vj-hover-hint { display: none !important; } .vj-print-hint { display: inline !important; } }
+/* save-as-image button and the image it opens (render.py --images). Id selectors so the templates' own
+   button / svg / img rules don't reach them; one dark look that reads on every template. */
+#vj-save {
+  position: fixed; z-index: 60; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; width: auto; height: auto; padding: 8px 13px 8px 11px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0; text-transform: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); cursor: pointer; opacity: .9;
+}
+#vj-save:hover { opacity: 1; background: rgba(22, 24, 28, .94); color: #fff; }
+#vj-save:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-save:disabled { cursor: progress; opacity: .75; }
+#vj-save svg { display: block; width: 15px; height: 15px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#vj-shot {
+  position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; background: #0e1012; color: #eef0f2;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#vj-shot .vj-shot-bar { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; }
+#vj-shot .vj-shot-bar p { flex: 1; min-width: 0; margin: 0; }
+#vj-shot button {
+  flex: none; margin: 0; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+#vj-shot button:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-shot .vj-shot-sc { flex: 1; min-height: 0; overflow: auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#vj-shot img { display: block; width: 100%; max-width: 1200px; height: auto; margin: 0 auto; outline: 1px solid rgba(255, 255, 255, .22); }
+#vj-back {
+  position: fixed; z-index: 60; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 9px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0;
+  text-decoration: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); opacity: .9;
+}
+#vj-back:hover { opacity: 1; }
+#vj-back:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+@media print { #vj-save, #vj-back, #vj-shot { display: none !important; } }
+
+</style>
+<style>
+/* 版式：白底地铁图 + 站务公告栏。刻意只做一套浅色，像印在站台墙上的线路图；所有颜色都显式写死。 */
+:root {
+  color-scheme: light;
+  --wall: #e9ecef; --map: #ffffff; --ink: #1d2329; --ink-2: #4f5861; --muted: #7d858d;
+  --rule: #d7dce0; --zone-a: #f4f6f7; --zone-b: #ffffff; --sign: #1d2329; --sign-ink: #ffffff;
+  --warn: #8a5a00; --warn-bg: #fff6df; --warn-rule: #e6c46a; --focus: #0b5fa5;
+  --vj-tip-bg: #ffffff; --vj-tip-fg: #1d2329; --vj-tip-border: #d7dce0;
+  --f-ui: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+  --f-num: "Barlow Condensed", "Bahnschrift", "DIN Alternate", "Arial Narrow", "Roboto Condensed", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--wall); color: var(--ink); font-family: var(--f-ui); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-inline: 16px; padding-block: 16px 56px; }
+
+/* 站名牌式页头 */
+.sign { background: var(--sign); color: var(--sign-ink); border-radius: 6px; padding: 18px 20px 16px; display: grid; gap: 6px; }
+.sign .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.sign h1 { margin: 0; font-size: clamp(26px, 5vw, 40px); font-weight: 900; letter-spacing: .04em; line-height: 1.15; }
+.sign .en { font-family: var(--f-num); font-weight: 600; font-size: 15px; letter-spacing: .18em; color: #b9c0c7; text-transform: uppercase; }
+.sign .sub { font-size: 14px; color: #dfe3e7; }
+.sign .tagline { font-size: 14px; color: #b9c0c7; margin: 0; }
+.stripe { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; background: #3a434c; }
+.stripe span { flex: 1; }
+.banner { margin-top: 12px; padding: 9px 14px; border: 1px dashed var(--warn-rule); background: var(--warn-bg); color: var(--warn); font-size: 13.5px; border-radius: 6px; }
+.banner b { font-weight: 700; margin-right: 6px; }
+
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--map); border-radius: 6px; margin-top: 12px; }
+.fact { padding: 12px 16px; border-left: 1px solid var(--rule); min-width: 0; }
+.fact:first-child { border-left: 0; }
+.fact .v { font-family: var(--f-num); font-weight: 700; font-size: 34px; line-height: 1.05; }
+.fact .v small { font-family: var(--f-ui); font-size: 13px; font-weight: 500; margin-left: 3px; color: var(--ink-2); }
+.fact .l { font-size: 12.5px; color: var(--ink-2); }
+@media (max-width: 640px) {
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fact:nth-child(3) { border-left: 0; }
+  .fact:nth-child(n+3) { border-top: 1px solid var(--rule); }
+}
+
+h2 { font-size: 19px; font-weight: 900; margin: 34px 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+h2 .tag { font-family: var(--f-num); font-size: 13px; font-weight: 600; letter-spacing: .14em; color: var(--muted); }
+
+.mapcard { background: var(--map); border-radius: 6px; overflow: hidden; min-width: 0; }
+.maptools { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); align-items: center; flex: 1 1 420px; min-width: 0; }
+.legend > span { display: inline-flex; align-items: center; }
+.legend svg { flex: none; margin-right: 6px; }
+.rule { flex-basis: 100%; font-size: 12.5px; color: var(--ink-2); margin: 2px 0 0; }
+.rule b { color: var(--ink); font-weight: 700; }
+.btn { font: inherit; font-size: 13px; border: 1px solid var(--ink); background: var(--map); color: var(--ink); border-radius: 999px; padding: 3px 12px; cursor: pointer; flex: none; }
+.btn:hover { background: var(--ink); color: var(--map); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.scroller { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+.scroller:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.scroller svg { display: block; margin: 0 auto; }
+.mapcard.fit .scroller svg { max-width: 100%; height: auto; }
+.hint { font-size: 12px; color: var(--muted); padding: 8px 14px 12px; margin: 0; }
+
+svg text { font-family: var(--f-ui); }
+.st-name { font-size: 12px; font-weight: 500; fill: var(--ink); paint-order: stroke; stroke: #ffffff; stroke-width: 3.5px; stroke-linejoin: round; }
+.st-name.plan { fill: var(--muted); }
+.zone-l { font-family: var(--f-num); font-size: 13px; font-weight: 600; fill: var(--ink-2); letter-spacing: .06em; }
+.zone-y { font-family: var(--f-num); font-size: 11px; font-weight: 500; fill: var(--muted); letter-spacing: .1em; }
+.badge-n { font-family: var(--f-num); font-size: 15px; font-weight: 700; fill: #ffffff; }
+.badge-t { font-size: 12px; font-weight: 700; fill: #ffffff; }
+.hit { fill: transparent; }
+
+.vj-tip .ln { display: inline-block; font-size: 11px; font-weight: 700; color: #ffffff; border-radius: 3px; padding: 0 5px; margin-right: 6px; }
+
+.notice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 820px) { .notice { grid-template-columns: minmax(0, 1fr); } }
+.notice div { background: var(--map); border-radius: 6px; padding: 12px 14px; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.notice b { display: block; font-size: 12.5px; color: var(--ink-2); font-weight: 500; margin-bottom: 2px; }
+.notice .big { font-weight: 700; }
+
+.lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 980px) { .lines { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .lines { grid-template-columns: minmax(0, 1fr); } }
+.line { background: var(--map); border-radius: 6px; padding: 12px 14px 10px; min-width: 0; }
+.line header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lbadge { font-family: var(--f-num); font-weight: 700; font-size: 15px; color: #ffffff; border-radius: 4px; padding: 0 7px; line-height: 22px; min-width: 24px; text-align: center; }
+.lbadge.p1 { box-shadow: inset 0 -3px 0 #ffffff, inset 0 -5px 0 var(--c); }
+.lbadge.p2 { box-shadow: inset 0 -3px 0 rgba(255, 255, 255, .7); }
+.line h3 { margin: 0; font-size: 16px; font-weight: 900; overflow-wrap: anywhere; min-width: 0; }
+.line .meta { font-size: 12px; color: var(--muted); width: 100%; }
+.line .sig { font-size: 12px; color: var(--ink-2); width: 100%; }
+.line .note { font-size: 13px; color: var(--ink-2); width: 100%; margin: 2px 0 0; }
+.line ol { list-style: none; margin: 8px 0 0; padding: 0; position: relative; }
+.line ol::before { content: ""; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--c); }
+.line.build ol::before { background: repeating-linear-gradient(to bottom, var(--c) 0 8px, transparent 8px 13px); }
+.line li { position: relative; padding: 3px 0 3px 24px; font-size: 13.5px; display: flex; gap: 8px; align-items: baseline; justify-content: space-between; min-width: 0; }
+.line li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ffffff; border: 2.5px solid var(--c); }
+.line li.s0::before { border-style: dashed; border-width: 2px; }
+.line li.s1::before { border-width: 1.5px; }
+.line li.s3::before { background: var(--c); box-shadow: inset 0 0 0 2px #ffffff; }
+.line li.sx::before { border-color: #8a929a; border-width: 2px; }
+.line li.x::before { border-color: var(--ink); border-width: 3px; width: 10px; height: 10px; left: 1px; top: 7px; }
+.line li.x.s3::before { background: var(--ink); }
+.line li.s0 .nm { color: var(--muted); }
+.line li .nm { min-width: 0; overflow-wrap: anywhere; }
+.line li .d { font-family: var(--f-num); font-size: 13px; color: var(--muted); white-space: nowrap; }
+.line li .xf, .line li .fd { font-size: 11px; color: var(--ink-2); margin-left: 6px; white-space: nowrap; border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; }
+.line li .xf { border-color: var(--ink); color: var(--ink); }
+
+.suburbs { background: var(--map); border-radius: 6px; padding: 14px; display: grid; gap: 12px; }
+.suburbs .intro { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+.suburbs .grp b { font-size: 13px; font-weight: 700; margin-right: 8px; }
+.suburbs .grp .cnt { font-family: var(--f-num); color: var(--muted); font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { font-size: 12.5px; border: 1.5px solid var(--rule); border-radius: 999px; padding: 1px 10px; color: var(--ink-2); background: #ffffff; overflow-wrap: anywhere; max-width: 100%; }
+.chip.s0, .chip.ghost { border-style: dashed; color: var(--muted); }
+.chip.s2 { border-color: #9aa3ab; color: var(--ink); }
+.chip.s3 { border-color: var(--ink); color: var(--ink); font-weight: 500; }
+footer { margin-top: 36px; font-size: 12px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+@media print {
+  body { background: #ffffff; }
+  .btn { display: none; }
+  .scroller { overflow: visible; }
+  .scroller svg { max-width: 100%; height: auto; }
+  .line, .notice div { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>window.__VJ__={"version":1,"lang":"zh","meta":{"subject":"你","from":"2026-01-19","to":"2026-09-30","roots":["side-projects","Desktop","code"],"issue":null,"sample":true},"categories":[{"id":"game","name":"游戏"},{"id":"tool","name":"工具"},{"id":"lab","name":"AI 实验"},{"id":"visual","name":"3D 与视觉"},{"id":"words","name":"文字"}],"status_names":["想法","原型","能玩能用","已上线"],"items":[{"id":"p001","name":"日程机器人","has_title":true,"date":"2026-01-19","last":"2026-01-31","commits":0,"files":58,"prompts":11,"sessions":2,"where":"code","line":"群里说一句就进日历","cat":"tool","st":2,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p002","name":"骰子地牢","has_title":true,"date":"2026-01-26","last":"2026-01-27","commits":0,"files":16,"prompts":18,"sessions":1,"where":"side-projects","line":"每一格地牢都是一颗骰子","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p003","name":"咒语生成器","has_title":false,"date":"2026-02-02","last":"2026-02-10","commits":0,"files":308,"prompts":36,"sessions":3,"where":"side-projects","line":"给 AI 画图写咒语","cat":"lab","st":0,"fam":null,"tags":["AI 协作","生成"],"carried":null},{"id":"p004","name":"小行星矿工","has_title":true,"date":"2026-02-03","last":"2026-03-23","commits":0,"files":64,"prompts":16,"sessions":3,"where":"side-projects","line":"挖矿、躲陨石，一局五分钟","cat":"game","st":2,"fam":"太空","tags":["太空","肉鸽"],"carried":null},{"id":"p005","name":"轨道快递","has_title":true,"date":"2026-02-05","last":"2026-02-07","commits":0,"files":13,"prompts":16,"sessions":5,"where":"side-projects","line":"用引力弹弓送包裹","cat":"game","st":2,"fam":"太空","tags":["太空","物理"],"carried":null},{"id":"p006","name":"天气日记","has_title":true,"date":"2026-02-09","last":"2026-02-12","commits":0,"files":19,"prompts":19,"sessions":0,"where":"side-projects","line":"每天记一句话，配当天的天气","cat":"tool","st":2,"fam":"天气","tags":["天气","习惯"],"carried":null},{"id":"p007","name":"二维码艺术","has_title":true,"date":"2026-02-10","last":"2026-03-23","commits":0,"files":141,"prompts":6,"sessions":0,"where":"side-projects","line":"能扫的像素画","cat":"visual","st":2,"fam":null,"tags":["生成"],"carried":null},{"id":"p008","name":"打字赛车","has_title":true,"date":"2026-02-19","last":"2026-03-20","commits":27,"files":16,"prompts":25,"sessions":1,"where":"side-projects","line":"打字越准车越快","cat":"game","st":2,"fam":null,"tags":["竞速"],"carried":null},{"id":"p009","name":"猫咖经营","has_title":true,"date":"2026-03-04","last":"2026-04-16","commits":151,"files":48,"prompts":20,"sessions":0,"where":"side-projects","line":"开一家猫咖，猫会挑客人","cat":"game","st":2,"fam":"猫咖","tags":["经营","猫"],"carried":null},{"id":"p010","name":"云朵收集册","has_title":true,"date":"2026-03-04","last":"2026-03-08","commits":0,"files":8,"prompts":15,"sessions":1,"where":"side-projects","line":"拍云，自动认出是哪种云","cat":"visual","st":2,"fam":"天气","tags":["天气","生成"],"carried":null},{"id":"p011","name":"星图生成器","has_title":true,"date":"2026-03-07","last":"2026-03-30","commits":0,"files":26,"prompts":33,"sessions":3,"where":"code","line":"输入生日，画一张专属星图","cat":"visual","st":3,"fam":"太空","tags":["太空","生成"],"carried":null},{"id":"p012","name":"体素灯塔","has_title":true,"date":"2026-03-15","last":"2026-03-16","commits":9,"files":59,"prompts":15,"sessions":5,"where":"side-projects","line":"会转的灯塔，夜里有雾","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p013","name":"周报生成器","has_title":true,"date":"2026-03-18","last":"2026-03-18","commits":0,"files":52,"prompts":29,"sessions":3,"where":"side-projects","line":"把一周的提交写成周报","cat":"words","st":2,"fam":"写作助手","tags":["写作","AI 协作"],"carried":null},{"id":"p014","name":"体素面馆","has_title":true,"date":"2026-03-29","last":"2026-05-24","commits":0,"files":48,"prompts":65,"sessions":5,"where":"Desktop","line":"热气会从锅里冒出来","cat":"visual","st":2,"fam":"体素小景","tags":["3D","料理"],"carried":null},{"id":"p015","name":"字体试衣间","has_title":true,"date":"2026-04-07","last":"2026-04-12","commits":0,"files":11,"prompts":10,"sessions":0,"where":"Desktop","line":"一句话换二十种字体看","cat":"tool","st":2,"fam":null,"tags":["设计"],"carried":null},{"id":"p016","name":"读书时间统计","has_title":true,"date":"2026-04-12","last":"2026-05-31","commits":11,"files":7,"prompts":20,"sessions":3,"where":"side-projects","line":"电子书阅读时长画成图","cat":"tool","st":2,"fam":null,"tags":["阅读","数据"],"carried":null},{"id":"p017","name":"猫咪拼图","has_title":true,"date":"2026-04-19","last":"2026-04-21","commits":0,"files":11,"prompts":43,"sessions":1,"where":"side-projects","line":"拼图拼完猫会伸懒腰","cat":"game","st":2,"fam":"猫咖","tags":["解谜","猫"],"carried":null},{"id":"p018","name":"咖啡因爬塔","has_title":true,"date":"2026-05-02","last":"2026-05-02","commits":19,"files":33,"prompts":4,"sessions":3,"where":"side-projects","line":"咖啡当法力，喝多了会手抖","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p019","name":"邮差卡牌","has_title":true,"date":"2026-05-03","last":"2026-05-14","commits":39,"files":42,"prompts":21,"sessions":2,"where":"side-projects","line":"送信路线就是出牌顺序","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p020","name":"网页摘要插件","has_title":true,"date":"2026-05-06","last":"2026-06-04","commits":53,"files":12,"prompts":10,"sessions":2,"where":"side-projects","line":"浏览器里一键摘要","cat":"tool","st":3,"fam":"AI 管家","tags":["AI 协作","阅读"],"carried":null},{"id":"p021","name":"菜市场肉鸽","has_title":true,"date":"2026-05-08","last":"2026-05-08","commits":0,"files":106,"prompts":41,"sessions":4,"where":"side-projects","line":"砍价就是战斗","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","料理"],"carried":null},{"id":"p022","name":"旅行打包清单","has_title":true,"date":"2026-05-10","last":"2026-06-25","commits":0,"files":100,"prompts":2,"sessions":4,"where":"side-projects","line":"按目的地天气生成清单","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p023","name":"读书笔记卡","has_title":true,"date":"2026-05-12","last":"2026-05-27","commits":0,"files":21,"prompts":7,"sessions":0,"where":"side-projects","line":"划线一键变卡片","cat":"words","st":2,"fam":"写作助手","tags":["写作","阅读"],"carried":null},{"id":"p024","name":"冰箱库存","has_title":true,"date":"2026-05-24","last":"2026-05-24","commits":0,"files":14,"prompts":20,"sessions":5,"where":"code","line":"快过期的先吃","cat":"tool","st":1,"fam":null,"tags":["料理"],"carried":null},{"id":"p025","name":"公司周报自动化","has_title":true,"date":"2026-05-25","last":"2026-05-29","commits":0,"files":19,"prompts":5,"sessions":4,"where":"side-projects","line":"给公司内部系统填周报","cat":"tool","st":2,"fam":null,"tags":["AI 协作"],"carried":null},{"id":"p026","name":"拼豆图案","has_title":true,"date":"2026-06-01","last":"2026-07-21","commits":0,"files":42,"prompts":33,"sessions":0,"where":"code","line":"照片转拼豆图纸","cat":"visual","st":3,"fam":null,"tags":["生成"],"carried":null},{"id":"p027","name":"猫咖物语 2","has_title":true,"date":"2026-06-08","last":"2026-07-21","commits":6,"files":26,"prompts":61,"sessions":1,"where":"side-projects","line":"每只猫有自己的日记","cat":"game","st":1,"fam":"猫咖","tags":["经营","猫","叙事"],"carried":null},{"id":"p028","name":"会议纪要助手","has_title":true,"date":"2026-06-08","last":"2026-06-08","commits":7,"files":14,"prompts":5,"sessions":1,"where":"side-projects","line":"录音转纪要，自动分人","cat":"tool","st":1,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p029","name":"表情包搜索","has_title":true,"date":"2026-06-10","last":"2026-06-17","commits":0,"files":32,"prompts":11,"sessions":0,"where":"Desktop","line":"用一句话搜表情包","cat":"lab","st":2,"fam":null,"tags":["AI 协作","图像"],"carried":null},{"id":"p030","name":"跳绳计数器","has_title":true,"date":"2026-06-15","last":"2026-06-24","commits":23,"files":30,"prompts":62,"sessions":4,"where":"side-projects","line":"用摄像头数跳绳","cat":"tool","st":2,"fam":null,"tags":["运动"],"carried":null},{"id":"p031","name":"古诗配图","has_title":true,"date":"2026-06-27","last":"2026-07-04","commits":8,"files":18,"prompts":114,"sessions":1,"where":"side-projects","line":"给古诗生成插画","cat":"lab","st":1,"fam":null,"tags":["中文","生成"],"carried":null},{"id":"p032","name":"汉字俄罗斯方块","has_title":true,"date":"2026-07-01","last":"2026-07-13","commits":0,"files":11,"prompts":12,"sessions":0,"where":"side-projects","line":"部首拼成字才会消除","cat":"game","st":2,"fam":null,"tags":["中文","解谜"],"carried":null},{"id":"p033","name":"雨声白噪音","has_title":true,"date":"2026-07-03","last":"2026-07-05","commits":10,"files":29,"prompts":13,"sessions":2,"where":"side-projects","line":"按城市实时天气放雨声","cat":"tool","st":3,"fam":"天气","tags":["天气","音乐"],"carried":null},{"id":"p034","name":"太空电台","has_title":true,"date":"2026-07-06","last":"2026-07-11","commits":0,"files":10,"prompts":24,"sessions":3,"where":"side-projects","line":"把 NASA 音频剪成白噪音","cat":"tool","st":1,"fam":"太空","tags":["太空","音乐"],"carried":null},{"id":"p035","name":"雪夜车站","has_title":true,"date":"2026-07-12","last":"2026-07-18","commits":8,"files":81,"prompts":101,"sessions":4,"where":"Desktop","line":"火车进站，雪落在月台上","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p036","name":"键盘音效试听","has_title":false,"date":"2026-07-12","last":"2026-08-22","commits":10,"files":106,"prompts":50,"sessions":1,"where":"side-projects","line":"比较二十种机械轴的声音","cat":"lab","st":1,"fam":null,"tags":["音乐"],"carried":null},{"id":"p037","name":"路线随机器","has_title":false,"date":"2026-07-13","last":"2026-07-20","commits":0,"files":37,"prompts":36,"sessions":2,"where":"side-projects","line":"周末随机一条散步路线","cat":"tool","st":0,"fam":null,"tags":["地图"],"carried":null},{"id":"p038","name":"家庭账本 AI","has_title":true,"date":"2026-07-14","last":"2026-07-29","commits":17,"files":34,"prompts":13,"sessions":1,"where":"side-projects","line":"拍小票记账","cat":"tool","st":0,"fam":"AI 管家","tags":["AI 协作","数据"],"carried":null},{"id":"p039","name":"生日倒数","has_title":true,"date":"2026-07-23","last":"2026-08-24","commits":0,"files":138,"prompts":14,"sessions":4,"where":"code","line":"朋友生日前一周提醒","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p040","name":"诗词接龙","has_title":true,"date":"2026-07-25","last":"2026-07-26","commits":6,"files":7,"prompts":9,"sessions":0,"where":"side-projects","line":"和 AI 用古诗接龙","cat":"words","st":3,"fam":"写作助手","tags":["写作","中文"],"carried":null},{"id":"p041","name":"城市噪音地图","has_title":false,"date":"2026-07-28","last":"2026-08-24","commits":0,"files":76,"prompts":10,"sessions":2,"where":"side-projects","line":"众包测分贝","cat":"lab","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p042","name":"浇水提醒","has_title":true,"date":"2026-08-03","last":"2026-09-19","commits":0,"files":20,"prompts":74,"sessions":1,"where":"side-projects","line":"按植物种类算浇水日","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p043","name":"失重料理","has_title":true,"date":"2026-08-06","last":"2026-08-26","commits":7,"files":9,"prompts":54,"sessions":5,"where":"side-projects","line":"在空间站里做饭，汤会飘走","cat":"game","st":0,"fam":"太空","tags":["太空","料理"],"carried":null},{"id":"p044","name":"迷你钢琴","has_title":true,"date":"2026-08-12","last":"2026-09-29","commits":0,"files":28,"prompts":18,"sessions":0,"where":"side-projects","line":"键盘弹钢琴，自动配和弦","cat":"game","st":2,"fam":null,"tags":["音乐"],"carried":null},{"id":"p045","name":"猫咖桌宠","has_title":true,"date":"2026-08-24","last":"2026-09-30","commits":0,"files":54,"prompts":48,"sessions":2,"where":"side-projects","line":"趴在任务栏上的猫，久坐会提醒","cat":"tool","st":3,"fam":"猫咖","tags":["猫","桌宠"],"carried":null},{"id":"p046","name":"收据整理","has_title":false,"date":"2026-08-28","last":"2026-09-04","commits":11,"files":24,"prompts":41,"sessions":5,"where":"side-projects","line":"拍照归档报销单","cat":"tool","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p047","name":"番茄钟花园","has_title":true,"date":"2026-08-30","last":"2026-09-14","commits":0,"files":13,"prompts":74,"sessions":5,"where":"code","line":"专注一次长一朵花","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p048","name":"骰子地牢 2","has_title":true,"date":"2026-09-05","last":"2026-09-30","commits":6,"files":21,"prompts":27,"sessions":0,"where":"Desktop","line":"骰子会进化","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p049","name":"旧信重写","has_title":true,"date":"2026-09-08","last":"2026-09-13","commits":8,"files":10,"prompts":10,"sessions":2,"where":"side-projects","line":"把旧信改写成小说片段","cat":"words","st":1,"fam":"写作助手","tags":["写作","叙事"],"carried":null},{"id":"p050","name":"家谱查看器","has_title":true,"date":"2026-09-21","last":"2026-09-23","commits":0,"files":110,"prompts":10,"sessions":0,"where":"side-projects","line":"把家谱表格画成树","cat":"visual","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p051","name":"夜市大亨","has_title":true,"date":"2026-09-26","last":"2026-09-29","commits":0,"files":12,"prompts":15,"sessions":3,"where":"side-projects","line":"摆摊卡牌，一晚一局","cat":"game","st":0,"fam":"卡牌肉鸽","tags":["肉鸽","经营"],"carried":null},{"id":"p052","name":"纸灯笼展","has_title":true,"date":"2026-09-26","last":"2026-09-26","commits":0,"files":9,"prompts":86,"sessions":1,"where":"side-projects","line":"可以自己画灯笼","cat":"visual","st":1,"fam":"体素小景","tags":["3D","中文"],"carried":null}],"heat":{"commits":[[1,1,1,1,1,0,0,1,0,2,4,3,4,5,5,3,5,6,5,5,4,3,5,4],[1,1,2,1,1,1,1,1,1,4,3,4,4,3,3,4,6,4,5,3,4,4,3,4],[1,2,2,2,1,1,1,0,1,4,4,3,4,4,6,5,4,3,6,5,3,5,4,3],[1,2,2,1,1,0,1,1,1,4,3,4,3,3,5,3,4,4,5,3,2,5,3,5],[2,1,1,1,1,1,1,1,1,3,3,4,2,4,6,5,5,3,4,4,2,4,4,3],[1,1,1,1,0,0,0,0,0,3,2,2,2,3,3,3,3,4,3,2,3,2,3,3],[1,1,1,1,0,0,0,0,0,2,3,2,3,2,3,4,4,3,3,2,3,2,3,3]],"prompts":[[5,5,8,7,2,2,1,2,2,9,9,10,10,15,21,11,10,21,21,18,12,18,18,10],[8,8,7,7,2,2,2,1,2,9,13,7,14,18,21,21,21,17,10,16,10,11,15,13],[6,9,7,6,2,3,2,2,2,8,11,13,8,20,21,20,20,10,17,17,8,11,11,13],[6,6,8,4,1,1,1,1,3,14,7,11,9,13,14,18,17,14,12,11,9,14,15,12],[4,5,6,7,2,2,2,2,2,9,11,12,10,18,15,13,16,18,10,12,12,17,18,12],[6,6,4,4,1,2,2,2,2,8,9,8,5,12,7,8,14,7,7,6,12,7,6,12],[3,6,5,6,2,1,2,1,2,7,9,5,9,15,7,10,12,14,9,7,7,10,11,8]]},"milestones":[["2026-01-19","第一个点子","日程机器人"],["2026-01-19","第一个系列开篇","日程机器人"],["2026-01-26","第一个游戏","骰子地牢"],["2026-03-07","第一次上线","星图生成器"],["2026-03-15","第一个 3D 作品","体素灯塔"]],"ruins":["old-bot","test2"],"texts":{}};</script>
+<script>
+/* vibe-journal shared runtime. render.py inlines this file into every template.
+ * Reads window.__VJ__ (see references/schema.md) and exposes window.VJ:
+ *   VJ.data, VJ.lang, VJ.items          raw data
+ *   VJ.agg                              derived numbers (computed once)
+ *   VJ.short                            text-heavy styles use their short layout (see below)
+ *   VJ.shot                             the page is being captured whole (render.py --images / --pdf): no paging, everything at once
+ *   VJ.gates                            which sections have enough data to show
+ *   VJ.i18n(dict) -> t(key, vars)       per-template strings, dict = {zh:{...}, en:{...}}
+ *   VJ.text(slot, fallback)             model-written prose with a data-driven fallback
+ *   VJ.P, VJ.ymd, VJ.fmtDate, VJ.fmtMonth, VJ.num   date and number helpers
+ *   VJ.tip.bind(el, html), VJ.tip.show(e, html), VJ.tip.hide()
+ *   VJ.svg(box, w, h), VJ.el(tag, attrs, parent), VJ.tx(parent, x, y, s, cls, attrs), VJ.esc(s)
+ */
+(function () {
+  "use strict";
+  const D = window.__VJ__ || { lang: "zh", meta: {}, items: [], categories: [], status_names: [], heat: {}, milestones: [], ruins: [], texts: {} };
+  const lang = D.lang === "en" ? "en" : "zh";
+  const DAY = 864e5;
+
+  /* ---------- dates and numbers ---------- */
+  const P = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+  const ymd = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WD = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
+  function fmtDate(s, style) {
+    const t = typeof s === "string" ? P(s) : s;
+    const y = t.getFullYear(), m = t.getMonth() + 1, d = t.getDate();
+    if (style === "short") return lang === "zh" ? `${m}月${d}日` : `${MON_EN[m - 1]} ${d}`;
+    if (style === "dot") return `${y}.${String(m).padStart(2, "0")}.${String(d).padStart(2, "0")}`;
+    return lang === "zh" ? `${y} 年 ${m} 月 ${d} 日` : `${MON_EN[m - 1]} ${d}, ${y}`;
+  }
+  function fmtMonth(ym, style) {
+    const [y, m] = ym.split("-").map(Number);
+    if (style === "short") return lang === "zh" ? `${m}月` : MON_EN[m - 1];
+    return lang === "zh" ? `${y} 年 ${m} 月` : `${MON_EN[m - 1]} ${y}`;
+  }
+  const num = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- i18n ---------- */
+  function i18n(dict) {
+    const table = (dict && (dict[lang] || dict.zh)) || {};
+    return (key, vars) => {
+      let s = table[key];
+      if (s == null) s = (dict.zh && dict.zh[key]) || key;
+      if (typeof s === "function") return s(vars == null ? {} : vars);
+      return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : `{${k}}`));
+    };
+  }
+  const text = (slot, fallback) => {
+    const v = D.texts && D.texts[slot];
+    return v == null || v === "" || (Array.isArray(v) && !v.length) ? fallback : v;
+  };
+
+  /* ---------- aggregates ---------- */
+  const items = (D.items || []).slice().sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const agg = (() => {
+    const n = items.length;
+    const first = n ? items[0].date : (D.meta && D.meta.to) || ymd(new Date());
+    const to = (D.meta && D.meta.to) || (n ? items.reduce((m, i) => (i.last > m ? i.last : m), items[n - 1].date) : first);
+    const spanDays = Math.max(1, Math.round((P(to) - P(first)) / DAY));
+
+    const monthly = [];
+    if (n) {
+      let d = new Date(P(first).getFullYear(), P(first).getMonth(), 1);
+      const end = P(to);
+      while (d <= end) {
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        monthly.push({ ym, items: items.filter(i => i.date.startsWith(ym)) });
+        d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      }
+      monthly.forEach(m => (m.n = m.items.length));
+    }
+    const peakMonth = monthly.reduce((b, m) => (!b || m.n > b.n ? m : b), null);
+
+    // births per day; projects carried into a dated report (item.carried) were not born on its first day
+    const byDay = {};
+    items.filter(i => !i.carried).forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
+    const topDay = Object.entries(byDay).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+
+    const catIds = (D.categories || []).map(c => c.id);
+    const cats = (D.categories || []).map(c => ({ id: c.id, name: c.name, items: items.filter(i => i.cat === c.id) }));
+    cats.forEach(c => (c.n = c.items.length));
+    const classified = items.some(i => i.cat != null && catIds.includes(i.cat));
+
+    const hasStatus = items.some(i => i.st != null);
+    const status = [0, 0, 0, 0];
+    items.forEach(i => { if (i.st != null) status[i.st]++; });
+
+    const famMap = {};
+    items.forEach(i => { if (i.fam) (famMap[i.fam] = famMap[i.fam] || []).push(i); });
+    const fams = Object.entries(famMap)
+      .map(([name, its]) => ({ name, items: its }))
+      .filter(f => f.items.length >= 2)
+      .sort((a, b) => a.items[0].date.localeCompare(b.items[0].date) || b.items.length - a.items.length);
+    const inFam = fams.reduce((s, f) => s + f.items.length, 0);
+    const famNames = new Set(fams.map(f => f.name));
+
+    // sequel rate over four equal time slices
+    const sequel = [];
+    if (n && fams.length) {
+      const t0 = +P(first), t1 = +P(to) + DAY, w = (t1 - t0) / 4, seen = new Set();
+      for (let k = 0; k < 4; k++) sequel.push({ from: ymd(new Date(t0 + k * w)), to: ymd(new Date(t0 + (k + 1) * w - DAY)), n: 0, seq: 0 });
+      items.forEach(i => {
+        const k = Math.min(3, Math.floor((+P(i.date) - t0) / w));
+        sequel[k].n++;
+        if (i.fam && famNames.has(i.fam)) { if (seen.has(i.fam)) sequel[k].seq++; seen.add(i.fam); }
+      });
+      sequel.forEach(s => (s.rate = s.n ? s.seq / s.n : null));
+    }
+
+    const motifMap = {};
+    items.forEach(i => (i.tags || []).forEach(t => (motifMap[t] = motifMap[t] || []).push(i)));
+    const motifs = Object.entries(motifMap).map(([tag, its]) => ({ tag, items: its, n: its.length }))
+      .sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
+
+    const commits = items.reduce((s, i) => s + (i.commits || 0), 0);
+    const prompts = items.reduce((s, i) => s + (i.prompts || 0), 0);
+    const topCommit = items.reduce((b, i) => (!b || (i.commits || 0) > (b.commits || 0) ? i : b), null);
+    const noGit = items.filter(i => !i.commits).length;
+    const named = items.filter(i => i.has_title).length;
+    const scanned = items.filter(i => i.line).length;
+
+    // activity heat: prefer git commits when there are enough, else prompt timestamps
+    const sum = g => (g ? g.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0) : 0);
+    const hc = D.heat && D.heat.commits, hp = D.heat && D.heat.prompts;
+    let heat = null;
+    const pick = sum(hc) >= 100 ? ["commits", hc] : sum(hp) >= 50 ? ["prompts", hp] : sum(hc) > 0 ? ["commits", hc] : sum(hp) > 0 ? ["prompts", hp] : null;
+    if (pick) {
+      const [source, grid] = pick;
+      const byHour = Array.from({ length: 24 }, (_, h) => grid.reduce((s, r) => s + r[h], 0));
+      const byWeekday = grid.map(r => r.reduce((a, b) => a + b, 0));
+      const total = byHour.reduce((a, b) => a + b, 0);
+      const argmax = a => a.indexOf(Math.max(...a)), argmin = a => a.indexOf(Math.min(...a));
+      const night = byHour.slice(0, 5);
+      // a window shorter than a week leaves some weekdays out: those can't be the quietest day
+      const seen = new Set(), start = P((D.meta && (D.meta.since || D.meta.from)) || first);
+      for (let d = start; d <= P(to) && seen.size < 7; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) seen.add((d.getDay() + 6) % 7);
+      const inWindow = seen.size ? [...seen] : [0, 1, 2, 3, 4, 5, 6];
+      const quietWeekday = inWindow.length < 2 ? null : inWindow.reduce((b, w) => (byWeekday[w] < byWeekday[b] || (byWeekday[w] === byWeekday[b] && w < b) ? w : b));
+      heat = {
+        source, grid, byHour, byWeekday, total,
+        max: Math.max(...grid.flat()),
+        peakHour: argmax(byHour), quietHour: argmin(byHour),
+        peakWeekday: argmax(byWeekday), quietWeekday,                   // null when the window covers a single weekday
+        lateNight: night.reduce((a, b) => a + b, 0),          // 0:00-4:59
+        lateNightPeakHour: argmax(night), lateNightPeak: Math.max(...night),
+      };
+    }
+
+    // exponential fit of the cumulative count
+    let fit = null;
+    if (n >= 20 && spanDays >= 90) {
+      const t0 = +P(first), xs = [], ys = [];
+      items.forEach((it, k) => { if (k + 1 >= 3) { xs.push((+P(it.date) - t0) / DAY); ys.push(Math.log(k + 1)); } });
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+      if (sxx > 0) {
+        const b = xs.reduce((s, x, k) => s + (x - mx) * (ys[k] - my), 0) / sxx, a = my - b * mx;
+        const ssr = ys.reduce((s, y, k) => s + (y - (a + b * xs[k])) ** 2, 0), sst = ys.reduce((s, y) => s + (y - my) ** 2, 0);
+        const r2 = sst ? 1 - ssr / sst : 0;
+        if (b > 0 && r2 >= 0.85) {
+          const target = n < 100 ? 100 : n < 1000 ? 1000 : 10000;
+          const tt = (Math.log(target) - a) / b;
+          fit = { a, b, r2, doubling: Math.LN2 / b, t0: first, target, targetDate: ymd(new Date(t0 + tt * DAY)) };
+        }
+      }
+    }
+
+    // a short span reads as a newcomer's first steps, except in a follow-up issue (meta.issue.prev):
+    // there the window is short by design and the size of the work decides. Same rule in render.py gallery().
+    const followUp = !!(D.meta && D.meta.issue && D.meta.issue.prev);
+    const tier = n < 10 || (spanDays < 42 && !followUp) ? "small" : n < 40 ? "medium" : "large";
+    const stage = classified ? "C" : scanned ? "B" : "A";
+    return {
+      n, first, to, spanDays, monthly, peakMonth, byDay,
+      topDay: topDay ? { date: topDay[0], items: topDay[1], n: topDay[1].length } : null,
+      cats, classified, hasStatus, status, fams, inFam, sequel, motifs,
+      commits, prompts, topCommit, noGit, named, scanned, heat, fit, tier, stage,
+      ruins: D.ruins || [], milestones: D.milestones || [],
+    };
+  })();
+
+  const gates = {
+    timeline: agg.n >= 1,
+    monthly: agg.monthly.length >= 3,
+    fit: !!agg.fit,
+    families: agg.fams.length >= 3,
+    sequel: agg.fams.length >= 3 && agg.n >= 20,
+    categories: agg.classified,
+    status: agg.hasStatus,
+    motifs: agg.motifs.length >= 3,
+    heat: !!agg.heat && agg.heat.total >= 30,
+    milestones: agg.milestones.length >= 3,
+    ruins: agg.ruins.length > 0,
+  };
+
+  /* ---------- svg helpers ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tx(parent, x, y, s, cls, attrs) {
+    const t = el("text", Object.assign({ x, y }, cls ? { class: cls } : {}, attrs || {}), parent);
+    t.textContent = s;
+    return t;
+  }
+  function svg(box, w, h) {
+    box.innerHTML = "";
+    return el("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img" }, box);
+  }
+
+  /* ---------- tooltip ---------- */
+  let tipEl = null;
+  function tipNode() {
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.className = "vj-tip";
+      tipEl.hidden = true;
+      tipEl.setAttribute("role", "tooltip");
+      document.body.appendChild(tipEl);
+      addEventListener("scroll", hide, { passive: true });
+    }
+    return tipEl;
+  }
+  function move(e) {
+    const t = tipNode(), pad = 14, r = t.getBoundingClientRect();
+    let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad;
+    t.style.left = Math.max(8, x) + "px";
+    t.style.top = Math.max(8, y) + "px";
+  }
+  function show(e, html) { const t = tipNode(); t.innerHTML = html; t.hidden = false; move(e); }
+  function hide() { if (tipEl) tipEl.hidden = true; }
+  function bind(node, html) {
+    node.addEventListener("pointerenter", e => show(e, typeof html === "function" ? html() : html));
+    node.addEventListener("pointermove", move);
+    node.addEventListener("pointerleave", hide);
+  }
+
+  /* ---------- save as image ----------
+   * render.py --images screenshots the whole page at phone and desktop width and sets window.__VJ_IMG__ =
+   * {phone, wide, name}. Screenshots rather than capturing in the page: html2canvas-style capture loses vertical
+   * text, gradient-clipped text and masks, and inside an artifact it can't fetch the web fonts to embed.
+   * The button saves the image matching the view through the artifact viewer's downloads capability; a saved
+   * file, or a page the viewer doesn't serve, shows the image instead, to long-press or right-click. */
+  const IMG = window.__VJ_IMG__;
+  if (IMG) {
+    const L = lang === "zh"
+      ? { btn: "存图", busy: "准备中…", done: "已保存", phone: "手机", wide: "电脑", close: "关闭", touch: "长按图片保存。", mouse: "右键图片，选「图片另存为」。" }
+      : { btn: "Save image", busy: "Preparing…", done: "Saved", phone: "phone", wide: "desktop", close: "Close", touch: "Long-press the image to save it.", mouse: "Right-click the image and choose Save image as." };
+    const C = window.claude;
+    const viewer = C && typeof C.use === "function" ? C.use("downloads").catch(() => null) : Promise.resolve(null);
+    let shot = null;
+    const closeShot = () => { if (shot && !shot.hidden) { shot.hidden = true; document.documentElement.style.overflow = ""; } };
+    const showShot = url => {
+      if (!shot) {
+        shot = document.createElement("div");
+        shot.className = "vj-shot";
+        shot.id = "vj-shot";
+        shot.setAttribute("role", "dialog");
+        shot.innerHTML = `<div class="vj-shot-bar"><p>${matchMedia("(pointer: coarse)").matches ? L.touch : L.mouse}</p><button type="button">${L.close}</button></div><div class="vj-shot-sc"><img alt=""></div>`;
+        shot.querySelector("button").addEventListener("click", closeShot);
+        addEventListener("keydown", e => { if (e.key === "Escape") closeShot(); });
+        document.body.appendChild(shot);
+      }
+      shot.querySelector("img").src = url;
+      shot.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      shot.querySelector("button").focus();
+    };
+    async function save(btn, label) {
+      const which = innerWidth < 700 ? "phone" : "wide", url = IMG[which];
+      btn.disabled = true;
+      label.textContent = L.busy;
+      try {
+        const dl = await Promise.race([viewer, new Promise(r => setTimeout(r, 3000, null))]);
+        if (dl) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(res.status);
+            await dl.save({ filename: `${IMG.name} · ${L[which]}.png`, data: await res.blob() });
+            label.textContent = L.done;
+            setTimeout(() => { label.textContent = L.btn; }, 2000);
+            return;
+          } catch (e) {
+            if (e && (e.code === "declined" || e.code === "rate_limited")) return;   // the viewer said no: leave it
+          }
+        }
+        showShot(url);
+      } finally {
+        btn.disabled = false;
+        if (label.textContent === L.busy) label.textContent = L.btn;
+      }
+    }
+    const mount = () => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vj-save";
+      btn.id = "vj-save";
+      btn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/></svg><span>${L.btn}</span>`;
+      btn.addEventListener("click", () => save(btn, btn.querySelector("span")));
+      document.body.appendChild(btn);
+    };
+    if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
+  }
+
+  // short layout for text-heavy styles: on by default unless the data is already small;
+  // meta.short = true / false (render.py --short / --full) forces it
+  const short = D.meta && D.meta.short != null ? !!D.meta.short : agg.tier !== "small";
+
+  window.VJ = {
+    data: D, lang, items, agg, gates, short, shot: !!window.__VJ_SHOT__, DAY, WD: WD[lang],
+    P, ymd, fmtDate, fmtMonth, num, esc, i18n, text,
+    el, tx, svg,
+    tip: { bind, show, hide, move },
+  };
+})();
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, P, DAY, esc, num } = VJ;
+  const en = lang === "en";
+  const pl = (n, one, many) => (n === 1 ? one : many);
+  const t = VJ.i18n({
+    zh: {
+      title: "VIBE 地铁线路图", titleEn: "VIBE METRO",
+      subMetro: v => `${v.l} 条线路 · ${v.s} 座车站 · ${v.x} 座换乘站` + (v.p ? ` · ${v.p} 座未通车站点` : ""),
+      subBuild: v => `${v.l} 条临时线路 · ${v.s} 座车站 · 施工中`,
+      tagMetro: v => `第一班车从「${v.first}」开出，${v.days} 天后，网上已经有 ${v.l} 条线路、${v.s} 座车站。`,
+      tagBuild: v => `轨道已经铺到 ${v.s} 座车站，正式线路还在规划。`,
+      bannerA: "施工中：项目还在扫描。先按项目所在的文件夹铺了几条临时线路；扫描完成后，同一家族的项目会连成正式线路，换乘站也会出现。",
+      bannerB: v => `施工中：已读懂 ${v.k} / ${v.n} 个项目，家族还没划分，先按文件夹铺临时线路。扫描完成后会换成正式线路。`,
+      bannerFew: v => `线路还不够开通：一条线至少要有两个同家族的项目，目前${v.f ? `只有 ${v.f} 个家族达标` : "还没有家族达标"}。先按文件夹铺临时线路。`,
+      bannerH: "施工公告",
+      fLines: "开通线路", fStations: "运营车站", fXfer: "换乘站", fDays: "从 1 号线开通算起",
+      fBLines: "临时线路", fBStations: "车站", fBDays: "工期", fCommits: "git 提交", fPrompts: "条输入", fNamed: "有名字的车站",
+      uL: "条", uS: "座", uD: "天", uC: "次", uP: "条",
+      sMap: "线路图", sMapT: "NETWORK MAP", sNotice: "站务公告", sNoticeT: "NOTICE", sLines: "线路一览", sLinesT: "LINES",
+      sPlanned: "未通车站点", sPlannedT: "PLANNED", sGhost: "幽灵站", sGhostT: "GHOST STATIONS",
+      lgSt: v => `${["在建", "试运营", "运营中", "通往地面"][v.i]}（${v.name}）`,
+      lgUnknown: "未鉴定", lgXfer: "换乘站（两条线共用，圈的样式同上）", lgBadge: "线路牌（每条线两端各一块）", lgBuild: "施工中的临时线路",
+      ruleH: "换乘规则",
+      rule: v => `一座车站带着另一条线的招牌母题，而那条线已经开通，两条线就都经过它。招牌母题 = 那条线至少一半车站都带着的标签${v.n ? "" : "（这张图暂时没有符合的车站）"}。`,
+      patternNote: "线路超过 8 条时颜色会重复：9–16 号线中间多一道白线，17 号线起是白色虚线；线路牌上的编号始终唯一。",
+      fitOn: "缩小看全貌", fitOff: "恢复原尺寸",
+      hint: "地图可以左右拖动。站距只表示先后，不按真实天数。", hover: "鼠标移到车站上可以看详情。", printHint: "完整站名见「线路一览」。",
+      mapAria: v => `${v.l} 条线路、${v.s} 座车站的地铁线路图`,
+      tipOpened: v => `${v.d} 开站`, tipFounder: "始发站（家族里最早的项目）", tipLast: "终点站（最新的一站）",
+      tipXfer: v => `换乘 ${v.line}（「${v.tag}」）`, scanning: "鉴定中",
+      lineLab: v => `${v.no} 号线 ${v.name}`, lineShort: v => `${v.no} 号线`, badgeT: v => `号线 ${v.name}`,
+      opened: v => `${v.d} 开通`, nSt: v => `${v.n} 站`, terminus: v => `终点站 ${v.name}`,
+      sig: v => `招牌母题：${v.tags}`, sigNone: "没有招牌母题", fdTag: "始发", xfTag: v => `换乘 ${v.no} 号线`,
+      lineNote: v => v.k === 1 ? "单站线路，暂时只有一个项目。" : `${v.days} 天开了 ${v.k} 站${v.u ? `，其中 ${v.u} 座能玩能用或已上线` : ""}。`,
+      plannedP: v => `这 ${v.n} 个项目还没归进任何一条线：要么自成一派，要么家族里只有它一个。黑框的已经上线，虚线框的还只是想法。`,
+      unsorted: "未分类", otherRoot: "其他",
+      ghostP: "下面这些名字只在 AI 的会话记录里出现过，文件夹已经不在了。站台还留着，列车不再停靠。",
+      nLongest: "全网最长", nLongestB: v => `${v.line}，共 ${v.k} 站，从 ${v.a} 一路修到 ${v.b}。`,
+      nFirst: "最早开通", nFirstB: v => `${v.line}，${v.d} 开通，始发站是「${v.name}」。`,
+      nFast: "建设最快", nFastB: v => `${v.line}：${v.d} 起 ${v.days} 天内连开 ${v.k} 站。`,
+      nNewest: "最新开通", nNewestB: v => `${v.line}，${v.d} 开通，是网上最年轻的一条线。`,
+      nXfer: "换乘枢纽", nXferB: v => `共 ${v.n} 座换乘站。「${v.name}」把 ${v.a} 和 ${v.b} 连在一起，靠的是「${v.tag}」。`,
+      nNoXfer: "暂无换乘", nNoXferB: "各条线的招牌母题互不相干，乘客只能出站再进站。",
+      nExit: "通往地面", nExitB: v => v.k ? `${v.k} 座车站已经通往地面（已上线），最早的是「${v.name}」。` : "还没有车站通往地面，全线仍在地下试运行。",
+      nPeak: "客流高峰", nPeakB: v => `${v.h}，${v.n} ${v.src}。`,
+      nNight: "末班车", nNightB: v => v.n ? `凌晨 0–5 点仍有 ${v.n} ${v.src}，夜班车照常运行。` : "凌晨 0–5 点没有动静，末班车准点收车。",
+      nQuiet: "最冷清", nQuietB: v => v.n ? `${v.h}，只有 ${v.n} ${v.src}。` : `${v.h}，站台上空无一人。`,
+      nBLong: "最长施工段", nBLongB: v => `${v.line}，已经铺了 ${v.k} 座车站。`,
+      nBFirst: "首站", nBFirstB: v => `「${v.name}」，${v.d} 开站，在 ${v.line}。`,
+      nBNew: "最新车站", nBNewB: v => `「${v.name}」，${v.d} 开站，在 ${v.line}。`,
+      nBusy: "最忙的一天", nBusyB: v => `${v.d}，一天开了 ${v.n} 座车站。`,
+      srcCommits: "次提交", srcPrompts: "条输入",
+      hour: h => h === 0 ? "午夜 0 点" : h < 6 ? `凌晨 ${h} 点` : h < 12 ? `早上 ${h} 点` : h === 12 ? "中午 12 点" : h < 18 ? `下午 ${h - 12} 点` : `晚上 ${h - 12} 点`,
+      zoneN: v => `${v.n} 站`,
+      footMetro: v => `站点 = 项目，线路 = 项目家族，始发站 = 家族里最早的项目，换乘站 = 带着另一条线招牌母题的项目。站距只表示先后，不按真实天数。数据截至 ${v.to}。`,
+      footBuild: v => `站点 = 项目，临时线路 = 项目所在的文件夹，按出生先后排列。站距只表示先后，不按真实天数。数据截至 ${v.to}。`,
+    },
+    en: {
+      title: "VIBE Metro Map", titleEn: "VIBE METRO",
+      subMetro: v => `${v.l} ${pl(v.l, "line", "lines")} · ${v.s} ${pl(v.s, "station", "stations")} · ${v.x} ${pl(v.x, "interchange", "interchanges")}` + (v.p ? ` · ${v.p} planned` : ""),
+      subBuild: v => `${v.l} temporary ${pl(v.l, "line", "lines")} · ${v.s} ${pl(v.s, "station", "stations")} · under construction`,
+      tagMetro: v => `The first train left "${v.first}". ${v.days} days later the network runs ${v.l} lines and ${v.s} stations.`,
+      tagBuild: v => `Track reaches ${v.s} ${pl(v.s, "station", "stations")}; the real lines are still being planned.`,
+      bannerA: "Under construction: still scanning. These temporary lines follow the folders your projects live in. Once scanning finishes, projects in the same family become real lines, with interchanges.",
+      bannerB: v => `Under construction: ${v.k} of ${v.n} projects read. Families aren't assigned yet, so lines follow folders for now.`,
+      bannerFew: v => `Not enough for real lines yet: a line needs two projects from the same family, and ${v.f ? `only ${v.f} ${pl(v.f, "family qualifies", "families qualify")}` : "none qualifies"} so far. Lines follow folders for now.`,
+      bannerH: "Notice",
+      fLines: v => pl(v, "line open", "lines open"), fStations: v => pl(v, "station in service", "stations in service"), fXfer: v => pl(v, "interchange", "interchanges"), fDays: "days since Line 1 opened",
+      fBLines: v => pl(v, "temporary line", "temporary lines"), fBStations: v => pl(v, "station", "stations"), fBDays: "days on site", fCommits: "git commits", fPrompts: "prompts typed", fNamed: "named stations",
+      uL: "", uS: "", uD: "", uC: "", uP: "",
+      sMap: "Network map", sMapT: "", sNotice: "Station notices", sNoticeT: "", sLines: "Lines", sLinesT: "",
+      sPlanned: "Planned stations", sPlannedT: "", sGhost: "Ghost stations", sGhostT: "",
+      lgSt: v => `${["Under construction", "Trial run", "In service", "Street exit"][v.i]} (${v.name})`,
+      lgUnknown: "Not assessed yet", lgXfer: "Interchange (shared by two lines; ring style as above)", lgBadge: "Line sign (at both ends of each line)", lgBuild: "Temporary line under construction",
+      ruleH: "Interchange rule",
+      rule: v => `a station that carries the signature motif of a line that has already opened is served by both lines. A signature motif is a tag on at least half of that line's stations.${v.n ? "" : " (No station qualifies on this map yet.)"}`,
+      patternNote: "With more than 8 lines, colours repeat: lines 9–16 get a thin white centre stripe, lines 17+ a dashed one. The number on each sign is always unique.",
+      fitOn: "Fit to width", fitOff: "Actual size",
+      hint: "Drag sideways to explore. Spacing shows order only, not real days.", hover: "Hover a station for details.", printHint: "Full names are listed under Lines.",
+      mapAria: v => `Metro map with ${v.l} lines and ${v.s} stations`,
+      tipOpened: v => `opened ${v.d}`, tipFounder: "First station (the family's founder)", tipLast: "Terminus (latest station)",
+      tipXfer: v => `Change for ${v.line} ("${v.tag}")`, scanning: "scanning…",
+      lineLab: v => `Line ${v.no} (${v.name})`, lineShort: v => `Line ${v.no}`, badgeT: v => v.name,
+      opened: v => `opened ${v.d}`, nSt: v => `${v.n} ${pl(v.n, "station", "stations")}`, terminus: v => `terminus ${v.name}`,
+      sig: v => `Signature motif: ${v.tags}`, sigNone: "No signature motif", fdTag: "first", xfTag: v => `change for ${v.no}`,
+      lineNote: v => v.k === 1 ? "A one-station line for now." : `${v.k} stations in ${v.days} ${pl(v.days, "day", "days")}${v.u ? `; ${v.u} usable or shipped` : ""}.`,
+      plannedP: v => `${v.n} ${pl(v.n, "project isn't", "projects aren't")} on any line yet: loners, or the only member of their family. Dark outlines are shipped; dashed ones are still ideas.`,
+      unsorted: "Unsorted", otherRoot: "Other",
+      ghostP: "These names survive only in AI session records; the folders are gone. The platforms remain, but no train stops here.",
+      nLongest: "Longest line", nLongestB: v => `${v.line}: ${v.k} stations, built from ${v.a} to ${v.b}.`,
+      nFirst: "First line", nFirstB: v => `${v.line}, opened ${v.d}. First station: "${v.name}".`,
+      nFast: "Fastest build", nFastB: v => `${v.line}: ${v.k} stations in ${v.days} ${pl(v.days, "day", "days")} from ${v.d}.`,
+      nNewest: "Newest line", nNewestB: v => `${v.line}, opened ${v.d}, the youngest on the network.`,
+      nXfer: "Interchanges", nXferB: v => `${v.n} ${pl(v.n, "interchange", "interchanges")}. "${v.name}" links ${v.a} and ${v.b} through "${v.tag}".`,
+      nNoXfer: "No interchanges", nNoXferB: "No line carries another line's signature motif; passengers must exit and re-enter.",
+      nExit: "Street exits", nExitB: v => v.k ? `${v.k} ${pl(v.k, "station opens", "stations open")} to the street (shipped); the first was "${v.name}".` : "No station reaches the street yet; everything is still in trial runs underground.",
+      nPeak: "Rush hour", nPeakB: v => `${v.h}, ${v.n} ${v.src}.`,
+      nNight: "Last train", nNightB: v => v.n ? `${v.n} ${v.src} between midnight and 5 am. Night service runs as usual.` : "Nothing between midnight and 5 am. The last train leaves on time.",
+      nQuiet: "Quietest hour", nQuietB: v => v.n ? `${v.h}, only ${v.n} ${v.src}.` : `${v.h}: not a soul on the platform.`,
+      nBLong: "Longest section", nBLongB: v => `${v.line}: ${v.k} ${pl(v.k, "station", "stations")} laid so far.`,
+      nBFirst: "First station", nBFirstB: v => `"${v.name}", opened ${v.d} on ${v.line}.`,
+      nBNew: "Newest station", nBNewB: v => `"${v.name}", opened ${v.d} on ${v.line}.`,
+      nBusy: "Busiest day", nBusyB: v => `${v.d}: ${v.n} stations opened in one day.`,
+      srcCommits: "commits", srcPrompts: "prompts",
+      hour: h => h === 0 ? "midnight" : h < 12 ? `${h} am` : h === 12 ? "noon" : `${h - 12} pm`,
+      zoneN: v => `${v.n} st.`,
+      footMetro: v => `Station = project, line = project family, first station = the family's earliest project, interchange = a project carrying another line's signature motif. Spacing shows order only, not real days. Data as of ${v.to}.`,
+      footBuild: v => `Station = project, temporary line = the folder it lives in, in birth order. Spacing shows order only, not real days. Data as of ${v.to}.`,
+    },
+  });
+
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  document.documentElement.lang = en ? "en" : "zh-CN";
+  document.title = t("title");
+  const SEP = en ? ", " : "、";
+  const dot = s => VJ.fmtDate(s, "dot");
+  const stNames = data.status_names || [];
+  const stName = s => (s == null ? t("scanning") : stNames[s] || "");
+  const catName = id => ((agg.cats.find(c => c.id === id) || {}).name) || "";
+  const daysIncl = (a, b) => Math.max(1, Math.round((P(b) - P(a)) / DAY) + 1);
+  function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+
+  /* ---------- model: lines, interchanges, stations ---------- */
+  const PALETTE = ["#c0392b", "#0b5fa5", "#00805a", "#b45500", "#6f3fa0", "#b8326e", "#7d5228", "#00778a"];
+  const INK = "#1d2329";
+  const metro = agg.fams.length >= 2;
+  let lines;
+  if (metro) {
+    lines = agg.fams.map(f => ({ key: f.name, name: f.name, own: f.items.slice() }));
+  } else {
+    const by = new Map();
+    items.forEach(it => { const k = it.where || t("otherRoot"); if (!by.has(k)) by.set(k, []); by.get(k).push(it); });
+    lines = [...by.entries()].map(([k, its]) => ({ key: k, name: k, own: its }))
+      .sort((a, b) => a.own[0].date.localeCompare(b.own[0].date) || b.own.length - a.own.length);
+  }
+  lines.forEach((L, i) => { L.idx = i; L.no = i + 1; L.color = PALETTE[i % PALETTE.length]; L.pattern = Math.floor(i / PALETTE.length) % 3; });
+  const lineLab = L => t("lineLab", { no: L.no, name: L.name });
+
+  // signature motifs and interchanges (see the rule at the top of this file)
+  const edges = [];
+  if (metro) {
+    lines.forEach(L => {
+      const cnt = {};
+      L.own.forEach(it => new Set(it.tags || []).forEach(g => (cnt[g] = (cnt[g] || 0) + 1)));
+      const need = Math.max(2, Math.ceil(L.own.length / 2));
+      L.sig = Object.entries(cnt).filter(([, c]) => c >= need)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, c]) => ({ tag, share: c / L.own.length }));
+    });
+    const famIdx = new Map(lines.map(L => [L.key, L.idx]));
+    const pairN = {}, cap = Math.max(4, lines.length);
+    items.forEach(it => {
+      if (!famIdx.has(it.fam)) return;
+      const A = lines[famIdx.get(it.fam)], own = new Set(A.sig.map(s => s.tag)), tags = it.tags || [];
+      let best = null;
+      const after = f => it.date > f.date || (it.date === f.date && it.id > f.id);
+      lines.forEach(B => {
+        if (B === A || !after(B.own[0])) return;
+        B.sig.forEach(sg => { if (!own.has(sg.tag) && tags.includes(sg.tag) && (!best || sg.share > best.share)) best = { b: B.idx, tag: sg.tag, share: sg.share }; });
+      });
+      if (!best) return;
+      const pk = Math.min(A.idx, best.b) + "-" + Math.max(A.idx, best.b);
+      if ((pairN[pk] || 0) >= 2 || edges.length >= cap) return;
+      pairN[pk] = (pairN[pk] || 0) + 1;
+      edges.push({ it, a: A.idx, b: best.b, tag: best.tag });
+    });
+  } else lines.forEach(L => (L.sig = []));
+  const edgeOf = new Map(edges.map(e => [e.it.id, e]));
+
+  const stations = [];
+  lines.forEach(L => L.own.forEach(it => {
+    const e = edgeOf.get(it.id);
+    stations.push({ it, owner: L.idx, partner: e ? e.b : null, edge: e || null, lines: e ? [L.idx, e.b] : [L.idx] });
+  }));
+  stations.sort((a, b) => a.it.date.localeCompare(b.it.date) || a.it.id.localeCompare(b.it.id));
+  lines.forEach(L => (L.seq = stations.filter(s => s.lines.includes(L.idx))));
+  const onMap = new Set(stations.map(s => s.it.id));
+  const planned = metro ? items.filter(it => !onMap.has(it.id)) : [];
+
+  /* ---------- text measurement ---------- */
+  const FONT_UI = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif';
+  const FONT_NUM = '"Barlow Condensed", "Bahnschrift", "DIN Alternate", "Arial Narrow", "Roboto Condensed", sans-serif';
+  const mctx = document.createElement("canvas").getContext("2d");
+  const textW = (s, px, wt, fam) => { mctx.font = `${wt} ${px}px ${fam || FONT_UI}`; return mctx.measureText(String(s)).width; };
+  function fitText(s, maxW, px, wt, fam) {
+    s = String(s);
+    if (textW(s, px, wt, fam) <= maxW) return s;
+    let out = "";
+    for (const c of s) { if (textW(out + c + "…", px, wt, fam) > maxW) break; out += c; }
+    return out.replace(/\s+$/, "") + "…";
+  }
+
+  /* ---------- geometry helpers (convex polygons, separating axis test) ---------- */
+  const R2 = Math.SQRT1_2;
+  const rectPoly = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  function segPoly(a, b, hw) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * hw, ny = dx / L * hw, ex = dx / L * hw * 0.3, ey = dy / L * hw * 0.3;
+    return [[a[0] + nx - ex, a[1] + ny - ey], [b[0] + nx + ex, b[1] + ny + ey], [b[0] - nx + ex, b[1] - ny + ey], [a[0] - nx - ex, a[1] - ny - ey]];
+  }
+  // a label rotated -45deg around its origin: baseline runs up-right, glyphs sit on its upper-left side
+  function labelPoly(ox, oy, w) { const p = (a, b) => [ox + R2 * a - R2 * b, oy - R2 * a - R2 * b]; return [p(-1, -3.5), p(w + 1, -3.5), p(w + 1, 11), p(-1, 11)]; }
+  function separated(A, B) {
+    for (const Q of [A, B]) for (let i = 0; i < Q.length; i++) {
+      const a = Q[i], b = Q[(i + 1) % Q.length], ax = a[1] - b[1], ay = b[0] - a[0];
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const q of A) { const d = q[0] * ax + q[1] * ay; if (d < a0) a0 = d; if (d > a1) a1 = d; }
+      for (const q of B) { const d = q[0] * ax + q[1] * ay; if (d < b0) b0 = d; if (d > b1) b1 = d; }
+      if (a1 <= b0 || b1 <= a0) return true;
+    }
+    return false;
+  }
+  const hits = (A, B) => !separated(A, B);
+
+  /* ---------- layout ---------- */
+  const G = { COLW: 30, STEP: 16, MINGAP: 66, CLEAR: 22, TOP: 62, JOGM: 14, CLR: 16, LABMAX: 124, R: 6, RX: 8.5, BH: 22, BG: 28 };
+
+  function measure() {
+    stations.forEach(s => {
+      const big = s.partner != null;
+      s.label = fitText(s.it.name, G.LABMAX, 12, 500);
+      s.lw = textW(s.label, 12, 500);
+      s.dx = big ? 8 : 6; s.dy = big ? 12 : 10;
+      s.rise = s.dy + (s.lw + 11) * R2 + 2;
+    });
+  }
+
+  // assigns s.row, s.x, s.y for a given top-to-bottom order of lines
+  function place(order) {
+    const step = stations.length <= 12 ? G.COLW : G.STEP;   // tiny maps read better as an even timeline
+    const pos = new Array(lines.length);
+    order.forEach((li, r) => (pos[li] = r));
+    for (const s of stations) {
+      if (s.partner == null) { s.row = pos[s.owner]; s.jog = null; }
+      else { const pa = pos[s.owner], pb = pos[s.partner]; s.row = Math.min(pa, pb); s.jog = pa < pb ? s.partner : s.owner; }
+    }
+    const rise = order.map(() => 0);
+    for (const s of stations) rise[s.row] = Math.max(rise[s.row], s.rise);
+    const ys = [];
+    let y = G.TOP + rise[0] + 6;
+    for (let r = 0; r < order.length; r++) { if (r) y += Math.max(G.MINGAP, rise[r] + G.CLEAR); ys.push(y); }
+    const rowLast = order.map(() => -1e9), rowBlock = order.map(() => -1e9), last = lines.map(() => null);
+    let px = null, pd = null;
+    for (const s of stations) {
+      const r = s.row, yS = ys[r];
+      let x = px == null ? 0 : px + (s.it.date === pd ? 0 : step);
+      x = Math.max(x, rowLast[r] + G.COLW, rowBlock[r]);
+      for (const li of s.lines) {
+        const rh = pos[li], yH = ys[rh], offS = Math.abs(yS - yH), p = last[li];
+        if (p) {
+          const offP = Math.abs(p.y - yH);
+          x = Math.max(x, p.x + (offP || offS ? offP + offS + G.JOGM * ((offP ? 1 : 0) + (offS ? 1 : 0)) : G.COLW));
+        }
+        for (let c = r + 1; c < rh; c++) x = Math.max(x, rowLast[c] + (ys[c] - yS) + G.CLR);
+      }
+      s.x = x; s.y = yS; rowLast[r] = x;
+      for (const li of s.lines) {
+        const rh = pos[li];
+        for (let c = r + 1; c < rh; c++) rowBlock[c] = Math.max(rowBlock[c], x + (ys[c] - yS) + G.CLR);
+        last[li] = { x, y: yS };
+      }
+      px = x; pd = s.it.date;
+    }
+    return { pos, ys, width: px == null ? 0 : px };
+  }
+
+  function orderCost(order) {
+    const lay = place(order);
+    let c = lay.width;
+    for (const e of edges) {
+      const pa = lay.pos[e.a], pb = lay.pos[e.b];
+      c += 1000 * (Math.abs(pa - pb) - 1);
+      const seq = lines[pa > pb ? e.a : e.b].seq;
+      if (seq[0].it === e.it || seq[seq.length - 1].it === e.it) c += 150;
+    }
+    order.forEach((li, r) => (c += 6 * Math.abs(li - r)));
+    return c;
+  }
+  function chooseOrder() {
+    let order = lines.map(L => L.idx);
+    if (!edges.length) return order;
+    let best = orderCost(order);
+    for (let pass = 0; pass < 40; pass++) {
+      let improved = false;
+      for (let i = 0; i < order.length; i++) for (let j = 0; j < order.length; j++) {
+        if (i === j) continue;
+        const o = order.slice(), [m] = o.splice(i, 1);
+        o.splice(j, 0, m);
+        const c = orderCost(o);
+        if (c < best - 0.5) { best = c; order = o; improved = true; }
+      }
+      if (!improved) break;
+    }
+    return order;
+  }
+
+  /* ---------- station marks ---------- */
+  function mark(g, x, y, color, st, big) {
+    const r = big ? G.RX : G.R, el = VJ.el;
+    if (st === 3) {
+      el("circle", { cx: x, cy: y, r: r + 0.5, fill: color, stroke: "#ffffff", "stroke-width": 2.2 }, g);
+      el("circle", { cx: x, cy: y, r: r + 2, fill: "none", stroke: color, "stroke-width": 1.5 }, g);
+      return;
+    }
+    const a = { cx: x, cy: y, r, fill: "#ffffff", stroke: color };
+    if (st === 0) Object.assign(a, { "stroke-width": big ? 2.6 : 2, "stroke-dasharray": big ? "3.4 2.6" : "2.6 2.2" });
+    else if (st === 1) a["stroke-width"] = big ? 2.2 : 1.8;
+    else if (st === 2) a["stroke-width"] = big ? 3.4 : 3;
+    else Object.assign(a, { stroke: big ? INK : "#8a929a", "stroke-width": 2 });
+    el("circle", a, g);
+  }
+  function trackAttrs(L) {
+    return { fill: "none", stroke: L.color, "stroke-width": 7, "stroke-linecap": "round", "stroke-linejoin": "round", ...(metro ? {} : { "stroke-dasharray": "11 6", "stroke-linecap": "butt" }) };
+  }
+  function trackPattern(L, d, g) {
+    if (L.pattern === 1) VJ.el("path", { d, fill: "none", stroke: "#ffffff", "stroke-width": 2, "stroke-linejoin": "round" }, g);
+    if (L.pattern === 2) VJ.el("path", { d, fill: "none", stroke: "#ffffff", "stroke-width": 2, "stroke-dasharray": "4 4", "stroke-linejoin": "round" }, g);
+  }
+
+  /* ---------- tooltip ---------- */
+  const lnTag = L => `<span class="ln" style="background:${L.color}">${esc(t("lineShort", { no: L.no }))}</span>`;
+  function stationTip(s) {
+    const it = s.it, A = lines[s.owner];
+    let html = lnTag(A) + (s.partner != null ? lnTag(lines[s.partner]) : "") + `<br><b>${esc(it.name)}</b>`;
+    html += `<br>${it.line ? esc(it.line) : `<span class="m">${esc(t("scanning"))}</span>`}`;
+    const bits = [t("tipOpened", { d: dot(it.date) })];
+    if (agg.hasStatus) bits.push(stName(it.st));
+    if (metro && it.cat) bits.push(catName(it.cat));
+    html += `<br><span class="m">${bits.filter(Boolean).map(esc).join(" · ")}</span>`;
+    if (s.edge) html += `<br><span class="m">${esc(t("tipXfer", { line: lineLab(lines[s.edge.b === s.owner ? s.edge.a : s.edge.b]), tag: s.edge.tag }))}</span>`;
+    if (A.own[0] === it && metro) html += `<br><span class="m">${esc(t("tipFounder"))}</span>`;
+    return html;
+  }
+
+  /* ---------- map ---------- */
+  const DEBUG = { overlaps: [], interchanges: [] };
+  window.__METRO__ = DEBUG;
+  function drawMap(box) {
+    measure();
+    const order = chooseOrder();
+    const lay = place(order);
+    const yHome = L => lay.ys[lay.pos[L.idx]];
+
+    // routes: horizontal on the home row, 45deg bends up to interchange stations and back
+    lines.forEach(L => {
+      const yH = yHome(L), pts = [];
+      L.seq.forEach((s, k) => {
+        if (k) {
+          const a = L.seq[k - 1];
+          if (a.y !== yH) pts.push([a.x + Math.abs(a.y - yH), yH]);
+          if (s.y !== yH) pts.push([s.x - Math.abs(s.y - yH), yH]);
+        }
+        pts.push([s.x, s.y]);
+      });
+      L.pts = pts;
+    });
+
+    // obstacles
+    const shapes = [];
+    lines.forEach(L => { for (let k = 1; k < L.pts.length; k++) shapes.push({ kind: "track", line: L.idx, poly: segPoly(L.pts[k - 1], L.pts[k], 4.5) }); });
+    stations.forEach(s => {
+      const r = (s.partner != null ? G.RX : G.R) + 2.5;
+      shapes.push({ kind: "station", s, poly: rectPoly(s.x - r, s.y - r, s.x + r, s.y + r) });
+      s.lp = labelPoly(s.x + s.dx, s.y - s.dy, s.lw);
+      shapes.push({ kind: "label", s, poly: s.lp });
+    });
+
+    // line signs at both ends
+    const badges = [];
+    lines.forEach(L => {
+      const name = fitText(t("badgeT", { name: L.name }), 150, 12, 700);
+      const nw = textW(String(L.no), 15, 700, FONT_NUM);
+      const w = Math.ceil(8 + nw + 6 + textW(name, 12, 700) + 9);
+      const yH = yHome(L), first = L.seq[0], lastS = L.seq[L.seq.length - 1];
+      // 1) beside the end station on its row, 2) stacked just below it (shared termini read like a sign stack),
+      // 3) on the home row next to where a bent line lands, 4) stacked above
+      const cands = (s, side) => {
+        const bx = side < 0 ? s.x - G.BG - w : s.x + G.BG;
+        const out = [{ x: bx, y: s.y, stub: true }, { x: bx, y: s.y + G.BH + 8, stub: false }];
+        if (s.y !== yH) { const foot = s.x - side * Math.abs(s.y - yH); out.push({ x: side < 0 ? foot - G.BG - w : foot + G.BG, y: yH, stub: false }); }
+        out.push({ x: bx, y: s.y - G.BH - 8, stub: false });
+        return out;
+      };
+      [[first, -1], [lastS, 1]].forEach(([s, side]) => {
+        const cs = cands(s, side);
+        let pick = cs.find(c => { const poly = rectPoly(c.x - 3, c.y - G.BH / 2 - 3, c.x + w + 3, c.y + G.BH / 2 + 3); return !shapes.some(o => hits(poly, o.poly)); }) || cs[0];
+        const b = { L, x: pick.x, y: pick.y, w, name, nw, stub: pick.stub, side, s };
+        badges.push(b);
+        shapes.push({ kind: "badge", b, poly: rectPoly(b.x, b.y - G.BH / 2, b.x + w, b.y + G.BH / 2) });
+      });
+    });
+    badges.forEach(b => { if (b.stub) { if (b.side < 0) b.L.pts.unshift([b.s.x - 16, b.s.y]); else b.L.pts.push([b.s.x + 16, b.s.y]); } });
+
+    // overlap audit (exposed for tests; tracks may cross tracks, nothing else may touch)
+    DEBUG.overlaps = [];
+    for (let i = 0; i < shapes.length; i++) for (let j = i + 1; j < shapes.length; j++) {
+      const A = shapes[i], B = shapes[j];
+      if (A.kind === "track" && B.kind === "track") continue;
+      if ((A.kind === "station" || B.kind === "station") && (A.kind === "track" || B.kind === "track")) continue;
+      if (A.s && B.s && A.s === B.s) continue;
+      if (hits(A.poly, B.poly)) DEBUG.overlaps.push(`${A.kind}:${A.s ? A.s.it.name : A.b ? A.b.L.name : A.line} × ${B.kind}:${B.s ? B.s.it.name : B.b ? B.b.L.name : B.line}`);
+    }
+    DEBUG.interchanges = edges.map(e => { const s = stations.find(x => x.it === e.it); return { name: e.it.name, a: lines[e.a].name, b: lines[e.b].name, tag: e.tag, x: s.x, y: s.y }; });
+    DEBUG.order = order.map(i => lines[i].name);
+
+    // bounds
+    let x0 = Infinity, x1 = -Infinity, y1 = 0;
+    shapes.forEach(o => o.poly.forEach(([x, y]) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y > y1) y1 = y; }));
+    x0 = Math.floor(x0 - 14); x1 = Math.ceil(x1 + 14);
+    const W = x1 - x0, H = Math.ceil(y1 + 22);
+    box.innerHTML = "";
+    const svg = VJ.el("svg", { viewBox: `${x0} 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": t("mapAria", { l: lines.length, s: stations.length }) }, box);
+    const gZone = VJ.el("g", {}, svg), gTrack = VJ.el("g", {}, svg), gSt = VJ.el("g", {}, svg), gLab = VJ.el("g", {}, svg), gBadge = VJ.el("g", {}, svg), gHit = VJ.el("g", {}, svg);
+
+    // month zones, like fare zones
+    const months = [];
+    stations.forEach(s => {
+      const ym = s.it.date.slice(0, 7), m = months[months.length - 1];
+      if (m && m.ym === ym) { m.x1 = Math.max(m.x1, s.x); m.n++; } else months.push({ ym, x0: s.x, x1: s.x, n: 1 });
+    });
+    months.forEach((m, i) => {
+      const a = i ? (months[i - 1].x1 + m.x0) / 2 : x0, b = i < months.length - 1 ? (m.x1 + months[i + 1].x0) / 2 : x1;
+      VJ.el("rect", { x: a, y: 0, width: b - a, height: H, fill: i % 2 ? "#ffffff" : "#f4f6f7" }, gZone);
+      const [yy, mm] = m.ym.split("-").map(Number), wz = b - a;
+      if (wz >= 16) VJ.tx(gZone, a + 5, 22, wz >= 44 ? VJ.fmtMonth(m.ym, "short") : String(mm), "zone-l");
+      if ((i === 0 || mm === 1) && wz >= 16) VJ.tx(gZone, a + 5, 38, wz >= 44 ? String(yy) : String(yy).slice(2), "zone-y");
+      if (wz >= 64) VJ.tx(gZone, a + 5, 53, t("zoneN", { n: m.n }), "zone-y");
+    });
+
+    // tracks
+    lines.forEach(L => {
+      const d = L.pts.map((p, k) => (k ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join("");
+      VJ.el("path", { d, ...trackAttrs(L) }, gTrack);
+      trackPattern(L, d, gTrack);
+    });
+
+    // stations, labels, hit targets
+    stations.forEach(s => {
+      const big = s.partner != null;
+      mark(gSt, s.x, s.y, big ? INK : lines[s.owner].color, s.it.st, big);
+      const ox = s.x + s.dx, oy = s.y - s.dy;
+      VJ.tx(gLab, ox, oy, s.label, "st-name" + (s.it.st === 0 ? " plan" : ""), { transform: `rotate(-45 ${ox} ${oy})` });
+      const hit = VJ.el("circle", { cx: s.x, cy: s.y, r: 12, class: "hit" }, gHit);
+      VJ.tip.bind(hit, stationTip(s));
+    });
+
+    // line signs
+    badges.forEach(b => {
+      const g = VJ.el("g", {}, gBadge);
+      VJ.el("rect", { x: b.x, y: b.y - G.BH / 2, width: b.w, height: G.BH, rx: 4, fill: b.L.color }, g);
+      if (b.L.pattern) VJ.el("line", { x1: b.x + 4, x2: b.x + b.w - 4, y1: b.y + G.BH / 2 - 3.5, y2: b.y + G.BH / 2 - 3.5, stroke: "#ffffff", "stroke-width": 1.6, ...(b.L.pattern === 2 ? { "stroke-dasharray": "3 3" } : {}) }, g);
+      VJ.tx(g, b.x + 8, b.y + 5.5, String(b.L.no), "badge-n");
+      VJ.tx(g, b.x + 8 + b.nw + 6, b.y + 4.5, b.name, "badge-t");
+      VJ.tip.bind(g, `${lnTag(b.L)}<b>${esc(b.L.name)}</b>`);
+    });
+    return { W };
+  }
+
+  /* ---------- header ---------- */
+  const header = h("header");
+  const rangeTxt = `${dot(agg.first).slice(0, 7)}–${dot(agg.to).slice(0, 7)}`;
+  const xfers = edges.length;
+  const subTxt = metro ? t("subMetro", { l: lines.length, s: stations.length, x: xfers, p: planned.length }) : t("subBuild", { l: lines.length, s: stations.length });
+  const day1 = metro ? lines[0].own[0].date : agg.first;
+  const daysOn = Math.max(0, Math.round((P(agg.to) - P(day1)) / DAY));
+  const tagDefault = metro ? t("tagMetro", { first: lines[0].own[0].name, days: daysOn, l: lines.length, s: stations.length }) : t("tagBuild", { s: stations.length });
+  header.appendChild(h("div", "sign", `<div class="top"><h1>${esc(t("title"))}</h1><span class="en">${esc(t("titleEn"))} · ${esc(rangeTxt)}</span></div>
+    <div class="sub">${esc(subTxt)}</div><p class="tagline">${esc(VJ.text("tagline", tagDefault))}</p>
+    <div class="stripe">${lines.map(L => `<span style="background:${L.color}"></span>`).join("")}</div>`));
+  if (!metro) {
+    const msg = agg.stage === "A" ? t("bannerA") : agg.stage === "B" ? t("bannerB", { k: agg.scanned, n: agg.n }) : t("bannerFew", { f: agg.fams.length });
+    header.appendChild(h("div", "banner", `<b>${esc(t("bannerH"))}</b>${esc(msg)}`));
+  }
+  const facts = metro
+    ? [[lines.length, t("uL"), t("fLines", lines.length)], [stations.length, t("uS"), t("fStations", stations.length)], [xfers, t("uS"), t("fXfer", xfers)], [daysOn, t("uD"), t("fDays")]]
+    : [[lines.length, t("uL"), t("fBLines", lines.length)], [agg.n, t("uS"), t("fBStations", agg.n)], [agg.spanDays, t("uD"), t("fBDays")],
+       agg.commits ? [num(agg.commits), t("uC"), t("fCommits")] : agg.prompts ? [num(agg.prompts), t("uP"), t("fPrompts")] : [agg.named, t("uS"), t("fNamed")]];
+  header.appendChild(h("div", "facts", facts.map(([v, u, l]) => `<div class="fact"><div class="v">${esc(v)}<small>${esc(u)}</small></div><div class="l">${esc(l)}</div></div>`).join("")));
+  app.appendChild(header);
+
+  const sec = (title, tag) => { app.appendChild(h("h2", "", `${esc(title)}${tag ? ` <span class="tag">${esc(tag)}</span>` : ""}`)); };
+
+  /* ---------- map card ---------- */
+  sec(t("sMap"), t("sMapT"));
+  const card = h("div", "mapcard");
+  const tools = h("div", "maptools");
+  const lg = h("div", "legend");
+  const sample = (inner, label, w) => `<span><svg width="${w || 22}" height="20" viewBox="0 0 ${w || 22} 20" aria-hidden="true">${inner}</svg>${esc(label)}</span>`;
+  const ring = (st, big) => {
+    const r = big ? 7.5 : 6, c = INK;
+    if (st === 3) return `<circle cx="11" cy="10" r="${r - 0.5}" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="11" cy="10" r="${r + 1.4}" fill="none" stroke="${c}" stroke-width="1.4"/>`;
+    if (st === 0) return `<circle cx="11" cy="10" r="${r}" fill="#fff" stroke="${c}" stroke-width="2" stroke-dasharray="2.6 2.2"/>`;
+    if (st === 1) return `<circle cx="11" cy="10" r="${r}" fill="#fff" stroke="${c}" stroke-width="1.6"/>`;
+    if (st === 2) return `<circle cx="11" cy="10" r="${r}" fill="#fff" stroke="${c}" stroke-width="3"/>`;
+    return `<circle cx="11" cy="10" r="${r}" fill="#fff" stroke="#8a929a" stroke-width="2"/>`;
+  };
+  let lgHtml = "";
+  if (agg.hasStatus) {
+    lgHtml += [0, 1, 2, 3].map(i => sample(ring(i), t("lgSt", { i, name: stNames[i] || "" }))).join("");
+    if (stations.some(s => s.it.st == null)) lgHtml += sample(ring(null), t("lgUnknown"));
+  } else lgHtml += sample(ring(null), t("lgUnknown"));
+  if (metro) lgHtml += sample(`<line x1="0" y1="10" x2="22" y2="10" stroke="#9aa3ab" stroke-width="5"/><circle cx="11" cy="10" r="7.5" fill="#fff" stroke="${INK}" stroke-width="3.2"/>`, t("lgXfer"));
+  else lgHtml += sample(`<line x1="1" y1="10" x2="29" y2="10" stroke="${PALETTE[0]}" stroke-width="6" stroke-dasharray="8 4"/>`, t("lgBuild"), 30);
+  lgHtml += sample(`<rect x="1" y="2" width="26" height="16" rx="3" fill="${PALETTE[1]}"/><text x="6" y="15" class="badge-n" style="font-size:13px">1</text><rect x="14" y="8" width="10" height="3" rx="1" fill="#fff"/>`, t("lgBadge"), 30);
+  lg.innerHTML = lgHtml;
+  if (metro) lg.appendChild(h("p", "rule", `<b>${esc(t("ruleH"))}</b>${en ? ": " : "："}${esc(t("rule", { n: xfers }))}`));
+  if (lines.length > PALETTE.length) lg.appendChild(h("p", "rule", esc(t("patternNote"))));
+  tools.appendChild(lg);
+  const fitBtn = h("button", "btn", esc(t("fitOn")));
+  fitBtn.type = "button";
+  fitBtn.hidden = true;
+  tools.appendChild(fitBtn);
+  card.appendChild(tools);
+  const scroller = h("div", "scroller");
+  scroller.tabIndex = 0;
+  card.appendChild(scroller);
+  card.appendChild(h("p", "hint", `${esc(t("hint"))} <span class="vj-hover-hint">${esc(t("hover"))}</span><span class="vj-print-hint">${esc(t("printHint"))}</span>`));
+  app.appendChild(card);
+  fitBtn.addEventListener("click", () => {
+    const on = card.classList.toggle("fit");
+    fitBtn.textContent = on ? t("fitOff") : t("fitOn");
+  });
+
+  /* ---------- notices ---------- */
+  sec(t("sNotice"), t("sNoticeT"));
+  const nts = [];
+  const H = agg.heat;
+  const src = H ? (H.source === "commits" ? t("srcCommits") : t("srcPrompts")) : "";
+  // counts include shared interchange stations, matching the map and the line list
+  const bySeq = (a, b) => b.seq.length - a.seq.length || a.idx - b.idx;
+  if (metro) {
+    const longest = lines.slice().sort(bySeq)[0], ls = longest.seq;
+    nts.push([t("nLongest"), t("nLongestB", { line: lineLab(longest), k: ls.length, a: dot(ls[0].it.date), b: dot(ls[ls.length - 1].it.date) })]);
+    nts.push([t("nFirst"), t("nFirstB", { line: lineLab(lines[0]), d: dot(lines[0].own[0].date), name: lines[0].own[0].name })]);
+    let fast = null;
+    lines.forEach(L => L.seq.forEach(({ it }, i) => {
+      let j = i;
+      while (j + 1 < L.seq.length && daysIncl(it.date, L.seq[j + 1].it.date) <= 7) j++;
+      const k = j - i + 1;
+      if (k >= 2 && (!fast || k > fast.k)) fast = { L, k, d: it.date, days: daysIncl(it.date, L.seq[j].it.date) };
+    }));
+    const newest = lines[lines.length - 1];
+    if (fast) nts.push([t("nFast"), t("nFastB", { line: lineLab(fast.L), d: dot(fast.d), days: fast.days, k: fast.k })]);
+    else nts.push([t("nNewest"), t("nNewestB", { line: lineLab(newest), d: dot(newest.own[0].date) })]);
+    if (edges.length) { const e = edges[0]; nts.push([t("nXfer"), t("nXferB", { n: edges.length, name: e.it.name, a: lineLab(lines[e.a]), b: lineLab(lines[e.b]), tag: e.tag })]); }
+    else nts.push([t("nNoXfer"), t("nNoXferB")]);
+  } else {
+    const longest = lines.slice().sort(bySeq)[0];
+    const lineOf = it => lineLab(lines.find(L => L.own.includes(it)));
+    nts.push([t("nBLong"), t("nBLongB", { line: lineLab(longest), k: longest.own.length })]);
+    if (items.length) nts.push([t("nBFirst"), t("nBFirstB", { name: items[0].name, d: dot(items[0].date), line: lineOf(items[0]) })]);
+    if (items.length > 1) { const z = items[items.length - 1]; nts.push([t("nBNew"), t("nBNewB", { name: z.name, d: dot(z.date), line: lineOf(z) })]); }
+    if (agg.topDay && agg.topDay.n > 1) nts.push([t("nBusy"), t("nBusyB", { d: dot(agg.topDay.date), n: agg.topDay.n })]);
+  }
+  if (H && H.total > 0) {
+    nts.push([t("nPeak"), t("nPeakB", { h: t("hour", H.peakHour), n: num(H.byHour[H.peakHour]), src })]);
+    nts.push([t("nNight"), t("nNightB", { n: H.lateNight, src })]);
+  }
+  if (metro && agg.hasStatus) {
+    const ex = stations.filter(s => s.it.st === 3);
+    nts.push([t("nExit"), t("nExitB", { k: ex.length, name: ex.length ? ex[0].it.name : "" })]);
+  }
+  if (H && H.total > 0) nts.push([t("nQuiet"), t("nQuietB", { h: t("hour", H.quietHour), n: H.byHour[H.quietHour] ? num(H.byHour[H.quietHour]) : 0, src })]);
+  const noticeList = VJ.text("notices", nts.slice(0, 6).map(([title, body]) => ({ title, body }))).slice(0, 6);
+  app.appendChild(h("div", "notice", noticeList.map(n => `<div><b>${esc(n.title || "")}</b><span class="big">${esc(n.body || "")}</span></div>`).join("")));
+
+  /* ---------- per-line list (reads best on phones) ---------- */
+  sec(t("sLines"), t("sLinesT"));
+  const notes = VJ.text("line_notes", {}) || {};
+  app.appendChild(h("div", "lines", lines.map(L => {
+    const own = L.own, seqIt = L.seq.map(s => s.it), lastIt = seqIt[seqIt.length - 1];
+    const lis = L.seq.map(s => {
+      const it = s.it, isX = s.partner != null;
+      const other = isX ? lines[s.owner === L.idx ? s.partner : s.owner] : null;
+      const cls = (it.st == null ? "sx" : "s" + it.st) + (isX ? " x" : "");
+      const fd = metro && it === own[0] ? `<span class="fd">${esc(t("fdTag"))}</span>` : "";
+      const xf = other ? `<span class="xf">${esc(t("xfTag", { no: other.no }))}</span>` : "";
+      return `<li class="${cls}"><span class="nm">${esc(it.name)}${fd}${xf}</span><span class="d">${esc(dot(it.date).slice(2))}</span></li>`;
+    }).join("");
+    const u = seqIt.filter(it => it.st === 2 || it.st === 3).length;
+    const note = typeof notes[L.key] === "string" && notes[L.key] ? notes[L.key] : t("lineNote", { k: seqIt.length, days: daysIncl(seqIt[0].date, lastIt.date), u });
+    const sig = metro ? `<div class="sig">${esc(L.sig.length ? t("sig", { tags: L.sig.map(s => s.tag).join(SEP) }) : t("sigNone"))}</div>` : "";
+    return `<section class="line${metro ? "" : " build"}" style="--c:${L.color}"><header><span class="lbadge${L.pattern ? " p" + L.pattern : ""}" style="background:${L.color}">${L.no}</span><h3>${esc(L.name)}</h3>
+      <div class="meta">${esc([t("opened", { d: dot(own[0].date) }), t("nSt", { n: L.seq.length }), t("terminus", { name: lastIt.name })].join(" · "))}</div>${sig}<p class="note">${esc(note)}</p></header><ol>${lis}</ol></section>`;
+  }).join("")));
+
+  /* ---------- stations not yet open ---------- */
+  if (planned.length) {
+    sec(t("sPlanned"), t("sPlannedT"));
+    const box = h("div", "suburbs");
+    const groups = agg.cats.map(c => ({ name: c.name, its: planned.filter(i => i.cat === c.id) }));
+    const known = new Set(agg.cats.map(c => c.id));
+    groups.push({ name: t("unsorted"), its: planned.filter(i => !known.has(i.cat)) });
+    box.innerHTML = `<p class="intro">${esc(t("plannedP", { n: planned.length }))}</p>` + groups.filter(g => g.its.length).map(g =>
+      `<div class="grp"><b>${esc(g.name)}</b><span class="cnt">${g.its.length}</span><div class="chips">${g.its.map(i =>
+        `<span class="chip ${i.st == null ? "sx" : "s" + i.st}" title="${esc([dot(i.date), stName(i.st), i.line || ""].filter(Boolean).join(" · "))}">${esc(i.name)}</span>`).join("")}</div></div>`).join("");
+    app.appendChild(box);
+  }
+
+  /* ---------- ghost stations ---------- */
+  if (gates.ruins) {
+    sec(t("sGhost"), t("sGhostT"));
+    const box = h("div", "suburbs");
+    box.innerHTML = `<p class="intro">${esc(t("ghostP"))}</p><div class="chips">${agg.ruins.map(r => `<span class="chip ghost">${esc(r)}</span>`).join("")}</div>`;
+    app.appendChild(box);
+  }
+
+  app.appendChild(h("footer", "", esc(metro ? t("footMetro", { to: VJ.fmtDate(agg.to) }) : t("footBuild", { to: VJ.fmtDate(agg.to) }))));
+
+  /* ---------- draw ---------- */
+  function draw() {
+    if (!stations.length) { scroller.innerHTML = ""; fitBtn.hidden = true; return; }
+    const { W } = drawMap(scroller);
+    syncFit(W);
+  }
+  let mapW = 0;
+  function syncFit(W) {
+    if (W != null) mapW = W;
+    const over = mapW > scroller.clientWidth + 1;
+    fitBtn.hidden = !over;
+    if (!over && card.classList.contains("fit")) { card.classList.remove("fit"); fitBtn.textContent = t("fitOn"); }
+  }
+  draw();
+  addEventListener("resize", () => syncFit());
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+})();
+</script>
+</body>
+</html>

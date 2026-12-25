@@ -1,0 +1,981 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Excavation brief</title>
+<!--
+  Style: archaeology (an excavation brief). Single light look, every colour set explicitly.
+  Text slots (all optional, each has a data-driven default; plain text, no HTML):
+    abstract    string               提要 / the abstract paragraph at the top
+    stories     {title,path,body}[]  typology notes: `title` = a family name (item.fam); `body` is printed under
+                                     that family's sequence; `path` is ignored here. Families named here are shown first.
+    conclusion  string[]             初步认识 / preliminary conclusions
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif+SC:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* vibe-journal shared styles, inlined by render.py before each template's own <style>.
+   Templates override the --vj-tip-* variables to match their look. */
+.vj-tip {
+  position: fixed; z-index: 50; pointer-events: none; max-width: 280px;
+  background: var(--vj-tip-bg, #fff); color: var(--vj-tip-fg, #15191e);
+  border: 1px solid var(--vj-tip-border, rgba(0, 0, 0, .12)); border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18); padding: 8px 10px;
+  font: 13px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.vj-tip b { font-weight: 700; }
+.vj-tip .m { opacity: .7; font-size: 12px; }
+[hidden] { display: none !important; }
+/* hints that differ between screen and print (render.py --pdf) */
+.vj-print-hint { display: none; }
+@media print { .vj-hover-hint { display: none !important; } .vj-print-hint { display: inline !important; } }
+/* save-as-image button and the image it opens (render.py --images). Id selectors so the templates' own
+   button / svg / img rules don't reach them; one dark look that reads on every template. */
+#vj-save {
+  position: fixed; z-index: 60; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; width: auto; height: auto; padding: 8px 13px 8px 11px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0; text-transform: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); cursor: pointer; opacity: .9;
+}
+#vj-save:hover { opacity: 1; background: rgba(22, 24, 28, .94); color: #fff; }
+#vj-save:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-save:disabled { cursor: progress; opacity: .75; }
+#vj-save svg { display: block; width: 15px; height: 15px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#vj-shot {
+  position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; background: #0e1012; color: #eef0f2;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#vj-shot .vj-shot-bar { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; }
+#vj-shot .vj-shot-bar p { flex: 1; min-width: 0; margin: 0; }
+#vj-shot button {
+  flex: none; margin: 0; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+#vj-shot button:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-shot .vj-shot-sc { flex: 1; min-height: 0; overflow: auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#vj-shot img { display: block; width: 100%; max-width: 1200px; height: auto; margin: 0 auto; outline: 1px solid rgba(255, 255, 255, .22); }
+#vj-back {
+  position: fixed; z-index: 60; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 9px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0;
+  text-decoration: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); opacity: .9;
+}
+#vj-back:hover { opacity: 1; }
+#vj-back:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+@media print { #vj-save, #vj-back, #vj-shot { display: none !important; } }
+
+</style>
+<style>
+/* 版式：一份考古发掘简报。灰绿坐标纸 + 墨线 + 黄色编号牌 + 钴蓝编号。单一浅色主题，颜色全部显式设定。 */
+:root {
+  --paper: #e6ece7; --paper-2: #f3f6f2;
+  --minor: rgba(46, 96, 76, .09); --major: rgba(46, 96, 76, .16);
+  --ink: #18221e; --ink-2: #47544e; --muted: #66736d; --rule: #b9c6be;
+  --cobalt: #2448a0; --tag: #f1c40f; --tag-ink: #1d1a0c;
+  --vj-tip-bg: #f3f6f2; --vj-tip-fg: #18221e; --vj-tip-border: #18221e;
+  --f-head: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Heiti SC", system-ui, sans-serif;
+  --f-body: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  --f-mono: "IBM Plex Mono", Consolas, "SF Mono", monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--ink); background-color: var(--paper);
+  background-image: linear-gradient(var(--major) 1px, transparent 1px), linear-gradient(90deg, var(--major) 1px, transparent 1px),
+    linear-gradient(var(--minor) 1px, transparent 1px), linear-gradient(90deg, var(--minor) 1px, transparent 1px);
+  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;
+  font-family: var(--f-body); font-size: 16px; line-height: 1.85;
+}
+.wrap { max-width: 1000px; margin: 0 auto; padding-inline: 18px; padding-block: 28px 72px; }
+.head { margin-top: 14px; border: 2px solid var(--ink); background: var(--paper-2); padding: 22px 22px 18px; position: relative; }
+.head .no { position: absolute; top: -13px; left: 18px; background: var(--tag); color: var(--tag-ink); font-family: var(--f-mono); font-size: 12px; font-weight: 500; padding: 2px 10px; border: 1.5px solid var(--ink); letter-spacing: .06em; max-width: calc(100% - 36px); }
+h1 { font-family: var(--f-head); font-weight: 900; font-size: clamp(22px, 4.2vw, 36px); line-height: 1.3; margin: 6px 0 6px; text-wrap: balance; letter-spacing: .02em; overflow-wrap: anywhere; }
+.unit { font-family: var(--f-head); font-weight: 500; font-size: 14px; color: var(--ink-2); margin: 0 0 14px; }
+.tiyao { border-top: 1px solid var(--rule); padding-top: 12px; font-size: 14.5px; line-height: 1.9; color: var(--ink-2); }
+.tiyao b, .kw b { font-family: var(--f-head); color: var(--ink); font-weight: 700; margin-right: 6px; }
+.kw { font-size: 14px; color: var(--ink-2); margin: 6px 0 0; }
+.banner { margin-top: 22px; padding: 8px 12px; border: 1.5px dashed var(--cobalt); background: var(--paper-2); color: var(--cobalt); font-family: var(--f-head); font-size: 13.5px; line-height: 1.7; }
+h2 { font-family: var(--f-head); font-weight: 900; font-size: 21px; margin: 46px 0 12px; letter-spacing: .04em; }
+p { margin: 0 0 12px; max-width: 46em; }
+.facts { display: grid; grid-template-columns: 9em minmax(0, 1fr); border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); background: var(--paper-2); margin: 0; }
+.facts dt, .facts dd { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--rule); font-size: 14.5px; overflow-wrap: anywhere; line-height: 1.7; }
+.facts dt { font-family: var(--f-head); font-weight: 700; color: var(--ink-2); }
+.facts dt:nth-last-of-type(1), .facts dd:nth-last-of-type(1) { border-bottom: 0; }
+@media (max-width: 520px) { .facts { grid-template-columns: 6.2em minmax(0, 1fr); } .facts dt, .facts dd { padding: 7px 9px; font-size: 14px; } }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.pending { color: var(--muted); font-style: italic; }
+.fig { margin: 18px 0 0; min-width: 0; }
+.figbox { background: var(--paper-2); border: 1.5px solid var(--ink); overflow: hidden; }
+.figbox svg { display: block; width: 100%; height: auto; }
+.cap { font-family: var(--f-head); font-weight: 700; font-size: 14px; text-align: center; margin: 8px 0 0; }
+.cap small { display: block; font-weight: 500; font-size: 12.5px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--f-head); font-size: 12.5px; color: var(--ink-2); margin: 12px 0 0; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 18px; height: 18px; flex: none; }
+.legend .sep { width: 100%; height: 0; }
+svg text { font-family: var(--f-head); fill: var(--ink); }
+svg .t-mono { font-family: var(--f-mono); }
+.tablebox { max-height: 460px; overflow: auto; border: 1.5px solid var(--ink); background: var(--paper-2); }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 13.5px; line-height: 1.55; }
+th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { position: sticky; top: 0; background: var(--ink); color: var(--paper-2); font-family: var(--f-head); font-weight: 500; font-size: 12.5px; letter-spacing: .06em; z-index: 1; }
+td.no { font-family: var(--f-mono); color: var(--cobalt); white-space: nowrap; font-weight: 500; }
+td.ly { font-family: var(--f-head); font-size: 15px; text-align: center; white-space: nowrap; }
+td.dt { font-family: var(--f-mono); color: var(--ink-2); white-space: nowrap; }
+td.nm { font-family: var(--f-head); font-weight: 700; }
+td.ct, td.st, td.fm { white-space: nowrap; color: var(--ink-2); }
+@media (max-width: 560px) { table { min-width: 460px; } .hide-s { display: none; } th, td { padding: 6px 7px; } }
+.tbl-note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; font-family: var(--f-head); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 22px 18px; margin-top: 22px; }
+.card { position: relative; background: var(--paper-2); border: 1.5px solid var(--ink); padding: 26px 16px 14px; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; min-width: 0; }
+.card .tag { position: absolute; top: -12px; left: 12px; background: var(--tag); color: var(--tag-ink); border: 1.5px solid var(--ink); font-family: var(--f-mono); font-size: 12px; font-weight: 500; padding: 1px 9px 1px 22px; max-width: calc(100% - 24px); overflow-wrap: anywhere; line-height: 1.6; }
+.card .tag::before { content: ""; position: absolute; left: 7px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--paper-2); border: 1.5px solid var(--ink); }
+.card svg { width: 64px; height: 64px; }
+.card h3 { font-family: var(--f-head); font-weight: 900; font-size: 17px; margin: 0 0 2px; line-height: 1.4; overflow-wrap: anywhere; }
+.card .meta { font-family: var(--f-head); font-size: 12.5px; color: var(--muted); margin: 0 0 6px; line-height: 1.6; }
+.card .why { font-family: var(--f-head); font-size: 12px; color: var(--cobalt); font-weight: 700; margin: 0 0 4px; }
+.card .desc { font-size: 14px; color: var(--ink-2); margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
+.types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 16px; }
+@media (max-width: 900px) { .types { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .types { grid-template-columns: minmax(0, 1fr); } }
+.type { background: var(--paper-2); border: 1.5px solid var(--ink); padding: 12px 12px 10px; min-width: 0; }
+.type h3 { font-family: var(--f-head); font-weight: 900; font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+.type .span { font-family: var(--f-head); font-size: 11.5px; color: var(--muted); margin: 0 0 10px; max-width: none; }
+.type ol { list-style: none; margin: 0; padding: 0; }
+.type li { position: relative; display: grid; grid-template-columns: 34px 22px minmax(0, 1fr); gap: 6px; align-items: center; padding: 4px 0 12px; }
+.type li:not(:last-child)::after { content: ""; position: absolute; left: 50px; top: 26px; bottom: -2px; border-left: 1.5px solid var(--ink); }
+.type li:not(:last-child)::before { content: ""; position: absolute; left: 46.5px; bottom: 0; border: 4px solid transparent; border-top: 6px solid var(--ink); border-bottom: 0; }
+.type li.gap { grid-template-columns: 1fr; font-family: var(--f-head); font-size: 11.5px; color: var(--muted); padding-left: 40px; }
+.type .rom { font-family: var(--f-head); font-weight: 700; font-size: 12px; color: var(--cobalt); white-space: nowrap; }
+.type svg { width: 22px; height: 22px; background: var(--paper-2); position: relative; z-index: 1; }
+.type .nm { font-family: var(--f-head); font-weight: 700; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.type .nm small { display: block; font-family: var(--f-mono); font-weight: 400; font-size: 11px; color: var(--muted); }
+.type .tnote { font-family: var(--f-head); font-size: 12.5px; color: var(--ink-2); line-height: 1.7; margin: 4px 0 0; padding-top: 8px; border-top: 1px dashed var(--rule); max-width: none; }
+.pend-box { border: 1.5px dashed var(--ink-2); background: var(--paper-2); padding: 14px 16px; font-family: var(--f-head); font-size: 14px; color: var(--ink-2); line-height: 1.8; }
+.pits { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+@media (max-width: 760px) { .pits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pit { aspect-ratio: 1 / 1; max-width: 100%; border: 2px dashed var(--ink-2); background: repeating-linear-gradient(45deg, transparent 0 9px, rgba(24, 34, 30, .06) 9px 10px); display: grid; place-content: center; text-align: center; padding: 8px; min-width: 0; }
+.pit b { font-family: var(--f-head); font-weight: 900; font-size: 20px; color: var(--cobalt); }
+.pit code { font-family: var(--f-mono); font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.concl { margin: 0; padding-left: 1.6em; }
+.concl li { margin-bottom: 8px; max-width: 46em; overflow-wrap: anywhere; }
+.colophon { margin-top: 40px; padding-top: 12px; border-top: 1.5px solid var(--ink); font-family: var(--f-head); font-size: 12.5px; color: var(--ink-2); line-height: 1.9; }
+.vj-tip { border-radius: 0; border-width: 1.5px; box-shadow: 3px 3px 0 rgba(24, 34, 30, .25); font-family: var(--f-head); }
+.vj-tip .m { font-family: var(--f-mono); color: var(--cobalt); opacity: 1; font-size: 11.5px; }
+svg g[tabindex]:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 1px; }
+@media print { .tablebox { max-height: none; overflow: visible; } th { position: static; } table { min-width: 0; } h2 { break-after: avoid; } .card, .type { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>window.__VJ__={"version":1,"lang":"zh","meta":{"subject":"你","from":"2026-01-19","to":"2026-09-30","roots":["side-projects","Desktop","code"],"issue":null,"sample":true},"categories":[{"id":"game","name":"游戏"},{"id":"tool","name":"工具"},{"id":"lab","name":"AI 实验"},{"id":"visual","name":"3D 与视觉"},{"id":"words","name":"文字"}],"status_names":["想法","原型","能玩能用","已上线"],"items":[{"id":"p001","name":"日程机器人","has_title":true,"date":"2026-01-19","last":"2026-01-31","commits":0,"files":58,"prompts":11,"sessions":2,"where":"code","line":"群里说一句就进日历","cat":"tool","st":2,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p002","name":"骰子地牢","has_title":true,"date":"2026-01-26","last":"2026-01-27","commits":0,"files":16,"prompts":18,"sessions":1,"where":"side-projects","line":"每一格地牢都是一颗骰子","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p003","name":"咒语生成器","has_title":false,"date":"2026-02-02","last":"2026-02-10","commits":0,"files":308,"prompts":36,"sessions":3,"where":"side-projects","line":"给 AI 画图写咒语","cat":"lab","st":0,"fam":null,"tags":["AI 协作","生成"],"carried":null},{"id":"p004","name":"小行星矿工","has_title":true,"date":"2026-02-03","last":"2026-03-23","commits":0,"files":64,"prompts":16,"sessions":3,"where":"side-projects","line":"挖矿、躲陨石，一局五分钟","cat":"game","st":2,"fam":"太空","tags":["太空","肉鸽"],"carried":null},{"id":"p005","name":"轨道快递","has_title":true,"date":"2026-02-05","last":"2026-02-07","commits":0,"files":13,"prompts":16,"sessions":5,"where":"side-projects","line":"用引力弹弓送包裹","cat":"game","st":2,"fam":"太空","tags":["太空","物理"],"carried":null},{"id":"p006","name":"天气日记","has_title":true,"date":"2026-02-09","last":"2026-02-12","commits":0,"files":19,"prompts":19,"sessions":0,"where":"side-projects","line":"每天记一句话，配当天的天气","cat":"tool","st":2,"fam":"天气","tags":["天气","习惯"],"carried":null},{"id":"p007","name":"二维码艺术","has_title":true,"date":"2026-02-10","last":"2026-03-23","commits":0,"files":141,"prompts":6,"sessions":0,"where":"side-projects","line":"能扫的像素画","cat":"visual","st":2,"fam":null,"tags":["生成"],"carried":null},{"id":"p008","name":"打字赛车","has_title":true,"date":"2026-02-19","last":"2026-03-20","commits":27,"files":16,"prompts":25,"sessions":1,"where":"side-projects","line":"打字越准车越快","cat":"game","st":2,"fam":null,"tags":["竞速"],"carried":null},{"id":"p009","name":"猫咖经营","has_title":true,"date":"2026-03-04","last":"2026-04-16","commits":151,"files":48,"prompts":20,"sessions":0,"where":"side-projects","line":"开一家猫咖，猫会挑客人","cat":"game","st":2,"fam":"猫咖","tags":["经营","猫"],"carried":null},{"id":"p010","name":"云朵收集册","has_title":true,"date":"2026-03-04","last":"2026-03-08","commits":0,"files":8,"prompts":15,"sessions":1,"where":"side-projects","line":"拍云，自动认出是哪种云","cat":"visual","st":2,"fam":"天气","tags":["天气","生成"],"carried":null},{"id":"p011","name":"星图生成器","has_title":true,"date":"2026-03-07","last":"2026-03-30","commits":0,"files":26,"prompts":33,"sessions":3,"where":"code","line":"输入生日，画一张专属星图","cat":"visual","st":3,"fam":"太空","tags":["太空","生成"],"carried":null},{"id":"p012","name":"体素灯塔","has_title":true,"date":"2026-03-15","last":"2026-03-16","commits":9,"files":59,"prompts":15,"sessions":5,"where":"side-projects","line":"会转的灯塔，夜里有雾","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p013","name":"周报生成器","has_title":true,"date":"2026-03-18","last":"2026-03-18","commits":0,"files":52,"prompts":29,"sessions":3,"where":"side-projects","line":"把一周的提交写成周报","cat":"words","st":2,"fam":"写作助手","tags":["写作","AI 协作"],"carried":null},{"id":"p014","name":"体素面馆","has_title":true,"date":"2026-03-29","last":"2026-05-24","commits":0,"files":48,"prompts":65,"sessions":5,"where":"Desktop","line":"热气会从锅里冒出来","cat":"visual","st":2,"fam":"体素小景","tags":["3D","料理"],"carried":null},{"id":"p015","name":"字体试衣间","has_title":true,"date":"2026-04-07","last":"2026-04-12","commits":0,"files":11,"prompts":10,"sessions":0,"where":"Desktop","line":"一句话换二十种字体看","cat":"tool","st":2,"fam":null,"tags":["设计"],"carried":null},{"id":"p016","name":"读书时间统计","has_title":true,"date":"2026-04-12","last":"2026-05-31","commits":11,"files":7,"prompts":20,"sessions":3,"where":"side-projects","line":"电子书阅读时长画成图","cat":"tool","st":2,"fam":null,"tags":["阅读","数据"],"carried":null},{"id":"p017","name":"猫咪拼图","has_title":true,"date":"2026-04-19","last":"2026-04-21","commits":0,"files":11,"prompts":43,"sessions":1,"where":"side-projects","line":"拼图拼完猫会伸懒腰","cat":"game","st":2,"fam":"猫咖","tags":["解谜","猫"],"carried":null},{"id":"p018","name":"咖啡因爬塔","has_title":true,"date":"2026-05-02","last":"2026-05-02","commits":19,"files":33,"prompts":4,"sessions":3,"where":"side-projects","line":"咖啡当法力，喝多了会手抖","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p019","name":"邮差卡牌","has_title":true,"date":"2026-05-03","last":"2026-05-14","commits":39,"files":42,"prompts":21,"sessions":2,"where":"side-projects","line":"送信路线就是出牌顺序","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p020","name":"网页摘要插件","has_title":true,"date":"2026-05-06","last":"2026-06-04","commits":53,"files":12,"prompts":10,"sessions":2,"where":"side-projects","line":"浏览器里一键摘要","cat":"tool","st":3,"fam":"AI 管家","tags":["AI 协作","阅读"],"carried":null},{"id":"p021","name":"菜市场肉鸽","has_title":true,"date":"2026-05-08","last":"2026-05-08","commits":0,"files":106,"prompts":41,"sessions":4,"where":"side-projects","line":"砍价就是战斗","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","料理"],"carried":null},{"id":"p022","name":"旅行打包清单","has_title":true,"date":"2026-05-10","last":"2026-06-25","commits":0,"files":100,"prompts":2,"sessions":4,"where":"side-projects","line":"按目的地天气生成清单","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p023","name":"读书笔记卡","has_title":true,"date":"2026-05-12","last":"2026-05-27","commits":0,"files":21,"prompts":7,"sessions":0,"where":"side-projects","line":"划线一键变卡片","cat":"words","st":2,"fam":"写作助手","tags":["写作","阅读"],"carried":null},{"id":"p024","name":"冰箱库存","has_title":true,"date":"2026-05-24","last":"2026-05-24","commits":0,"files":14,"prompts":20,"sessions":5,"where":"code","line":"快过期的先吃","cat":"tool","st":1,"fam":null,"tags":["料理"],"carried":null},{"id":"p025","name":"公司周报自动化","has_title":true,"date":"2026-05-25","last":"2026-05-29","commits":0,"files":19,"prompts":5,"sessions":4,"where":"side-projects","line":"给公司内部系统填周报","cat":"tool","st":2,"fam":null,"tags":["AI 协作"],"carried":null},{"id":"p026","name":"拼豆图案","has_title":true,"date":"2026-06-01","last":"2026-07-21","commits":0,"files":42,"prompts":33,"sessions":0,"where":"code","line":"照片转拼豆图纸","cat":"visual","st":3,"fam":null,"tags":["生成"],"carried":null},{"id":"p027","name":"猫咖物语 2","has_title":true,"date":"2026-06-08","last":"2026-07-21","commits":6,"files":26,"prompts":61,"sessions":1,"where":"side-projects","line":"每只猫有自己的日记","cat":"game","st":1,"fam":"猫咖","tags":["经营","猫","叙事"],"carried":null},{"id":"p028","name":"会议纪要助手","has_title":true,"date":"2026-06-08","last":"2026-06-08","commits":7,"files":14,"prompts":5,"sessions":1,"where":"side-projects","line":"录音转纪要，自动分人","cat":"tool","st":1,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p029","name":"表情包搜索","has_title":true,"date":"2026-06-10","last":"2026-06-17","commits":0,"files":32,"prompts":11,"sessions":0,"where":"Desktop","line":"用一句话搜表情包","cat":"lab","st":2,"fam":null,"tags":["AI 协作","图像"],"carried":null},{"id":"p030","name":"跳绳计数器","has_title":true,"date":"2026-06-15","last":"2026-06-24","commits":23,"files":30,"prompts":62,"sessions":4,"where":"side-projects","line":"用摄像头数跳绳","cat":"tool","st":2,"fam":null,"tags":["运动"],"carried":null},{"id":"p031","name":"古诗配图","has_title":true,"date":"2026-06-27","last":"2026-07-04","commits":8,"files":18,"prompts":114,"sessions":1,"where":"side-projects","line":"给古诗生成插画","cat":"lab","st":1,"fam":null,"tags":["中文","生成"],"carried":null},{"id":"p032","name":"汉字俄罗斯方块","has_title":true,"date":"2026-07-01","last":"2026-07-13","commits":0,"files":11,"prompts":12,"sessions":0,"where":"side-projects","line":"部首拼成字才会消除","cat":"game","st":2,"fam":null,"tags":["中文","解谜"],"carried":null},{"id":"p033","name":"雨声白噪音","has_title":true,"date":"2026-07-03","last":"2026-07-05","commits":10,"files":29,"prompts":13,"sessions":2,"where":"side-projects","line":"按城市实时天气放雨声","cat":"tool","st":3,"fam":"天气","tags":["天气","音乐"],"carried":null},{"id":"p034","name":"太空电台","has_title":true,"date":"2026-07-06","last":"2026-07-11","commits":0,"files":10,"prompts":24,"sessions":3,"where":"side-projects","line":"把 NASA 音频剪成白噪音","cat":"tool","st":1,"fam":"太空","tags":["太空","音乐"],"carried":null},{"id":"p035","name":"雪夜车站","has_title":true,"date":"2026-07-12","last":"2026-07-18","commits":8,"files":81,"prompts":101,"sessions":4,"where":"Desktop","line":"火车进站，雪落在月台上","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p036","name":"键盘音效试听","has_title":false,"date":"2026-07-12","last":"2026-08-22","commits":10,"files":106,"prompts":50,"sessions":1,"where":"side-projects","line":"比较二十种机械轴的声音","cat":"lab","st":1,"fam":null,"tags":["音乐"],"carried":null},{"id":"p037","name":"路线随机器","has_title":false,"date":"2026-07-13","last":"2026-07-20","commits":0,"files":37,"prompts":36,"sessions":2,"where":"side-projects","line":"周末随机一条散步路线","cat":"tool","st":0,"fam":null,"tags":["地图"],"carried":null},{"id":"p038","name":"家庭账本 AI","has_title":true,"date":"2026-07-14","last":"2026-07-29","commits":17,"files":34,"prompts":13,"sessions":1,"where":"side-projects","line":"拍小票记账","cat":"tool","st":0,"fam":"AI 管家","tags":["AI 协作","数据"],"carried":null},{"id":"p039","name":"生日倒数","has_title":true,"date":"2026-07-23","last":"2026-08-24","commits":0,"files":138,"prompts":14,"sessions":4,"where":"code","line":"朋友生日前一周提醒","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p040","name":"诗词接龙","has_title":true,"date":"2026-07-25","last":"2026-07-26","commits":6,"files":7,"prompts":9,"sessions":0,"where":"side-projects","line":"和 AI 用古诗接龙","cat":"words","st":3,"fam":"写作助手","tags":["写作","中文"],"carried":null},{"id":"p041","name":"城市噪音地图","has_title":false,"date":"2026-07-28","last":"2026-08-24","commits":0,"files":76,"prompts":10,"sessions":2,"where":"side-projects","line":"众包测分贝","cat":"lab","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p042","name":"浇水提醒","has_title":true,"date":"2026-08-03","last":"2026-09-19","commits":0,"files":20,"prompts":74,"sessions":1,"where":"side-projects","line":"按植物种类算浇水日","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p043","name":"失重料理","has_title":true,"date":"2026-08-06","last":"2026-08-26","commits":7,"files":9,"prompts":54,"sessions":5,"where":"side-projects","line":"在空间站里做饭，汤会飘走","cat":"game","st":0,"fam":"太空","tags":["太空","料理"],"carried":null},{"id":"p044","name":"迷你钢琴","has_title":true,"date":"2026-08-12","last":"2026-09-29","commits":0,"files":28,"prompts":18,"sessions":0,"where":"side-projects","line":"键盘弹钢琴，自动配和弦","cat":"game","st":2,"fam":null,"tags":["音乐"],"carried":null},{"id":"p045","name":"猫咖桌宠","has_title":true,"date":"2026-08-24","last":"2026-09-30","commits":0,"files":54,"prompts":48,"sessions":2,"where":"side-projects","line":"趴在任务栏上的猫，久坐会提醒","cat":"tool","st":3,"fam":"猫咖","tags":["猫","桌宠"],"carried":null},{"id":"p046","name":"收据整理","has_title":false,"date":"2026-08-28","last":"2026-09-04","commits":11,"files":24,"prompts":41,"sessions":5,"where":"side-projects","line":"拍照归档报销单","cat":"tool","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p047","name":"番茄钟花园","has_title":true,"date":"2026-08-30","last":"2026-09-14","commits":0,"files":13,"prompts":74,"sessions":5,"where":"code","line":"专注一次长一朵花","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p048","name":"骰子地牢 2","has_title":true,"date":"2026-09-05","last":"2026-09-30","commits":6,"files":21,"prompts":27,"sessions":0,"where":"Desktop","line":"骰子会进化","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p049","name":"旧信重写","has_title":true,"date":"2026-09-08","last":"2026-09-13","commits":8,"files":10,"prompts":10,"sessions":2,"where":"side-projects","line":"把旧信改写成小说片段","cat":"words","st":1,"fam":"写作助手","tags":["写作","叙事"],"carried":null},{"id":"p050","name":"家谱查看器","has_title":true,"date":"2026-09-21","last":"2026-09-23","commits":0,"files":110,"prompts":10,"sessions":0,"where":"side-projects","line":"把家谱表格画成树","cat":"visual","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p051","name":"夜市大亨","has_title":true,"date":"2026-09-26","last":"2026-09-29","commits":0,"files":12,"prompts":15,"sessions":3,"where":"side-projects","line":"摆摊卡牌，一晚一局","cat":"game","st":0,"fam":"卡牌肉鸽","tags":["肉鸽","经营"],"carried":null},{"id":"p052","name":"纸灯笼展","has_title":true,"date":"2026-09-26","last":"2026-09-26","commits":0,"files":9,"prompts":86,"sessions":1,"where":"side-projects","line":"可以自己画灯笼","cat":"visual","st":1,"fam":"体素小景","tags":["3D","中文"],"carried":null}],"heat":{"commits":[[1,1,1,1,1,0,0,1,0,2,4,3,4,5,5,3,5,6,5,5,4,3,5,4],[1,1,2,1,1,1,1,1,1,4,3,4,4,3,3,4,6,4,5,3,4,4,3,4],[1,2,2,2,1,1,1,0,1,4,4,3,4,4,6,5,4,3,6,5,3,5,4,3],[1,2,2,1,1,0,1,1,1,4,3,4,3,3,5,3,4,4,5,3,2,5,3,5],[2,1,1,1,1,1,1,1,1,3,3,4,2,4,6,5,5,3,4,4,2,4,4,3],[1,1,1,1,0,0,0,0,0,3,2,2,2,3,3,3,3,4,3,2,3,2,3,3],[1,1,1,1,0,0,0,0,0,2,3,2,3,2,3,4,4,3,3,2,3,2,3,3]],"prompts":[[5,5,8,7,2,2,1,2,2,9,9,10,10,15,21,11,10,21,21,18,12,18,18,10],[8,8,7,7,2,2,2,1,2,9,13,7,14,18,21,21,21,17,10,16,10,11,15,13],[6,9,7,6,2,3,2,2,2,8,11,13,8,20,21,20,20,10,17,17,8,11,11,13],[6,6,8,4,1,1,1,1,3,14,7,11,9,13,14,18,17,14,12,11,9,14,15,12],[4,5,6,7,2,2,2,2,2,9,11,12,10,18,15,13,16,18,10,12,12,17,18,12],[6,6,4,4,1,2,2,2,2,8,9,8,5,12,7,8,14,7,7,6,12,7,6,12],[3,6,5,6,2,1,2,1,2,7,9,5,9,15,7,10,12,14,9,7,7,10,11,8]]},"milestones":[["2026-01-19","第一个点子","日程机器人"],["2026-01-19","第一个系列开篇","日程机器人"],["2026-01-26","第一个游戏","骰子地牢"],["2026-03-07","第一次上线","星图生成器"],["2026-03-15","第一个 3D 作品","体素灯塔"]],"ruins":["old-bot","test2"],"texts":{}};</script>
+<script>
+/* vibe-journal shared runtime. render.py inlines this file into every template.
+ * Reads window.__VJ__ (see references/schema.md) and exposes window.VJ:
+ *   VJ.data, VJ.lang, VJ.items          raw data
+ *   VJ.agg                              derived numbers (computed once)
+ *   VJ.short                            text-heavy styles use their short layout (see below)
+ *   VJ.shot                             the page is being captured whole (render.py --images / --pdf): no paging, everything at once
+ *   VJ.gates                            which sections have enough data to show
+ *   VJ.i18n(dict) -> t(key, vars)       per-template strings, dict = {zh:{...}, en:{...}}
+ *   VJ.text(slot, fallback)             model-written prose with a data-driven fallback
+ *   VJ.P, VJ.ymd, VJ.fmtDate, VJ.fmtMonth, VJ.num   date and number helpers
+ *   VJ.tip.bind(el, html), VJ.tip.show(e, html), VJ.tip.hide()
+ *   VJ.svg(box, w, h), VJ.el(tag, attrs, parent), VJ.tx(parent, x, y, s, cls, attrs), VJ.esc(s)
+ */
+(function () {
+  "use strict";
+  const D = window.__VJ__ || { lang: "zh", meta: {}, items: [], categories: [], status_names: [], heat: {}, milestones: [], ruins: [], texts: {} };
+  const lang = D.lang === "en" ? "en" : "zh";
+  const DAY = 864e5;
+
+  /* ---------- dates and numbers ---------- */
+  const P = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+  const ymd = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WD = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
+  function fmtDate(s, style) {
+    const t = typeof s === "string" ? P(s) : s;
+    const y = t.getFullYear(), m = t.getMonth() + 1, d = t.getDate();
+    if (style === "short") return lang === "zh" ? `${m}月${d}日` : `${MON_EN[m - 1]} ${d}`;
+    if (style === "dot") return `${y}.${String(m).padStart(2, "0")}.${String(d).padStart(2, "0")}`;
+    return lang === "zh" ? `${y} 年 ${m} 月 ${d} 日` : `${MON_EN[m - 1]} ${d}, ${y}`;
+  }
+  function fmtMonth(ym, style) {
+    const [y, m] = ym.split("-").map(Number);
+    if (style === "short") return lang === "zh" ? `${m}月` : MON_EN[m - 1];
+    return lang === "zh" ? `${y} 年 ${m} 月` : `${MON_EN[m - 1]} ${y}`;
+  }
+  const num = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- i18n ---------- */
+  function i18n(dict) {
+    const table = (dict && (dict[lang] || dict.zh)) || {};
+    return (key, vars) => {
+      let s = table[key];
+      if (s == null) s = (dict.zh && dict.zh[key]) || key;
+      if (typeof s === "function") return s(vars == null ? {} : vars);
+      return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : `{${k}}`));
+    };
+  }
+  const text = (slot, fallback) => {
+    const v = D.texts && D.texts[slot];
+    return v == null || v === "" || (Array.isArray(v) && !v.length) ? fallback : v;
+  };
+
+  /* ---------- aggregates ---------- */
+  const items = (D.items || []).slice().sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const agg = (() => {
+    const n = items.length;
+    const first = n ? items[0].date : (D.meta && D.meta.to) || ymd(new Date());
+    const to = (D.meta && D.meta.to) || (n ? items.reduce((m, i) => (i.last > m ? i.last : m), items[n - 1].date) : first);
+    const spanDays = Math.max(1, Math.round((P(to) - P(first)) / DAY));
+
+    const monthly = [];
+    if (n) {
+      let d = new Date(P(first).getFullYear(), P(first).getMonth(), 1);
+      const end = P(to);
+      while (d <= end) {
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        monthly.push({ ym, items: items.filter(i => i.date.startsWith(ym)) });
+        d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      }
+      monthly.forEach(m => (m.n = m.items.length));
+    }
+    const peakMonth = monthly.reduce((b, m) => (!b || m.n > b.n ? m : b), null);
+
+    // births per day; projects carried into a dated report (item.carried) were not born on its first day
+    const byDay = {};
+    items.filter(i => !i.carried).forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
+    const topDay = Object.entries(byDay).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+
+    const catIds = (D.categories || []).map(c => c.id);
+    const cats = (D.categories || []).map(c => ({ id: c.id, name: c.name, items: items.filter(i => i.cat === c.id) }));
+    cats.forEach(c => (c.n = c.items.length));
+    const classified = items.some(i => i.cat != null && catIds.includes(i.cat));
+
+    const hasStatus = items.some(i => i.st != null);
+    const status = [0, 0, 0, 0];
+    items.forEach(i => { if (i.st != null) status[i.st]++; });
+
+    const famMap = {};
+    items.forEach(i => { if (i.fam) (famMap[i.fam] = famMap[i.fam] || []).push(i); });
+    const fams = Object.entries(famMap)
+      .map(([name, its]) => ({ name, items: its }))
+      .filter(f => f.items.length >= 2)
+      .sort((a, b) => a.items[0].date.localeCompare(b.items[0].date) || b.items.length - a.items.length);
+    const inFam = fams.reduce((s, f) => s + f.items.length, 0);
+    const famNames = new Set(fams.map(f => f.name));
+
+    // sequel rate over four equal time slices
+    const sequel = [];
+    if (n && fams.length) {
+      const t0 = +P(first), t1 = +P(to) + DAY, w = (t1 - t0) / 4, seen = new Set();
+      for (let k = 0; k < 4; k++) sequel.push({ from: ymd(new Date(t0 + k * w)), to: ymd(new Date(t0 + (k + 1) * w - DAY)), n: 0, seq: 0 });
+      items.forEach(i => {
+        const k = Math.min(3, Math.floor((+P(i.date) - t0) / w));
+        sequel[k].n++;
+        if (i.fam && famNames.has(i.fam)) { if (seen.has(i.fam)) sequel[k].seq++; seen.add(i.fam); }
+      });
+      sequel.forEach(s => (s.rate = s.n ? s.seq / s.n : null));
+    }
+
+    const motifMap = {};
+    items.forEach(i => (i.tags || []).forEach(t => (motifMap[t] = motifMap[t] || []).push(i)));
+    const motifs = Object.entries(motifMap).map(([tag, its]) => ({ tag, items: its, n: its.length }))
+      .sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
+
+    const commits = items.reduce((s, i) => s + (i.commits || 0), 0);
+    const prompts = items.reduce((s, i) => s + (i.prompts || 0), 0);
+    const topCommit = items.reduce((b, i) => (!b || (i.commits || 0) > (b.commits || 0) ? i : b), null);
+    const noGit = items.filter(i => !i.commits).length;
+    const named = items.filter(i => i.has_title).length;
+    const scanned = items.filter(i => i.line).length;
+
+    // activity heat: prefer git commits when there are enough, else prompt timestamps
+    const sum = g => (g ? g.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0) : 0);
+    const hc = D.heat && D.heat.commits, hp = D.heat && D.heat.prompts;
+    let heat = null;
+    const pick = sum(hc) >= 100 ? ["commits", hc] : sum(hp) >= 50 ? ["prompts", hp] : sum(hc) > 0 ? ["commits", hc] : sum(hp) > 0 ? ["prompts", hp] : null;
+    if (pick) {
+      const [source, grid] = pick;
+      const byHour = Array.from({ length: 24 }, (_, h) => grid.reduce((s, r) => s + r[h], 0));
+      const byWeekday = grid.map(r => r.reduce((a, b) => a + b, 0));
+      const total = byHour.reduce((a, b) => a + b, 0);
+      const argmax = a => a.indexOf(Math.max(...a)), argmin = a => a.indexOf(Math.min(...a));
+      const night = byHour.slice(0, 5);
+      // a window shorter than a week leaves some weekdays out: those can't be the quietest day
+      const seen = new Set(), start = P((D.meta && (D.meta.since || D.meta.from)) || first);
+      for (let d = start; d <= P(to) && seen.size < 7; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) seen.add((d.getDay() + 6) % 7);
+      const inWindow = seen.size ? [...seen] : [0, 1, 2, 3, 4, 5, 6];
+      const quietWeekday = inWindow.length < 2 ? null : inWindow.reduce((b, w) => (byWeekday[w] < byWeekday[b] || (byWeekday[w] === byWeekday[b] && w < b) ? w : b));
+      heat = {
+        source, grid, byHour, byWeekday, total,
+        max: Math.max(...grid.flat()),
+        peakHour: argmax(byHour), quietHour: argmin(byHour),
+        peakWeekday: argmax(byWeekday), quietWeekday,                   // null when the window covers a single weekday
+        lateNight: night.reduce((a, b) => a + b, 0),          // 0:00-4:59
+        lateNightPeakHour: argmax(night), lateNightPeak: Math.max(...night),
+      };
+    }
+
+    // exponential fit of the cumulative count
+    let fit = null;
+    if (n >= 20 && spanDays >= 90) {
+      const t0 = +P(first), xs = [], ys = [];
+      items.forEach((it, k) => { if (k + 1 >= 3) { xs.push((+P(it.date) - t0) / DAY); ys.push(Math.log(k + 1)); } });
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+      if (sxx > 0) {
+        const b = xs.reduce((s, x, k) => s + (x - mx) * (ys[k] - my), 0) / sxx, a = my - b * mx;
+        const ssr = ys.reduce((s, y, k) => s + (y - (a + b * xs[k])) ** 2, 0), sst = ys.reduce((s, y) => s + (y - my) ** 2, 0);
+        const r2 = sst ? 1 - ssr / sst : 0;
+        if (b > 0 && r2 >= 0.85) {
+          const target = n < 100 ? 100 : n < 1000 ? 1000 : 10000;
+          const tt = (Math.log(target) - a) / b;
+          fit = { a, b, r2, doubling: Math.LN2 / b, t0: first, target, targetDate: ymd(new Date(t0 + tt * DAY)) };
+        }
+      }
+    }
+
+    // a short span reads as a newcomer's first steps, except in a follow-up issue (meta.issue.prev):
+    // there the window is short by design and the size of the work decides. Same rule in render.py gallery().
+    const followUp = !!(D.meta && D.meta.issue && D.meta.issue.prev);
+    const tier = n < 10 || (spanDays < 42 && !followUp) ? "small" : n < 40 ? "medium" : "large";
+    const stage = classified ? "C" : scanned ? "B" : "A";
+    return {
+      n, first, to, spanDays, monthly, peakMonth, byDay,
+      topDay: topDay ? { date: topDay[0], items: topDay[1], n: topDay[1].length } : null,
+      cats, classified, hasStatus, status, fams, inFam, sequel, motifs,
+      commits, prompts, topCommit, noGit, named, scanned, heat, fit, tier, stage,
+      ruins: D.ruins || [], milestones: D.milestones || [],
+    };
+  })();
+
+  const gates = {
+    timeline: agg.n >= 1,
+    monthly: agg.monthly.length >= 3,
+    fit: !!agg.fit,
+    families: agg.fams.length >= 3,
+    sequel: agg.fams.length >= 3 && agg.n >= 20,
+    categories: agg.classified,
+    status: agg.hasStatus,
+    motifs: agg.motifs.length >= 3,
+    heat: !!agg.heat && agg.heat.total >= 30,
+    milestones: agg.milestones.length >= 3,
+    ruins: agg.ruins.length > 0,
+  };
+
+  /* ---------- svg helpers ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tx(parent, x, y, s, cls, attrs) {
+    const t = el("text", Object.assign({ x, y }, cls ? { class: cls } : {}, attrs || {}), parent);
+    t.textContent = s;
+    return t;
+  }
+  function svg(box, w, h) {
+    box.innerHTML = "";
+    return el("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img" }, box);
+  }
+
+  /* ---------- tooltip ---------- */
+  let tipEl = null;
+  function tipNode() {
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.className = "vj-tip";
+      tipEl.hidden = true;
+      tipEl.setAttribute("role", "tooltip");
+      document.body.appendChild(tipEl);
+      addEventListener("scroll", hide, { passive: true });
+    }
+    return tipEl;
+  }
+  function move(e) {
+    const t = tipNode(), pad = 14, r = t.getBoundingClientRect();
+    let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad;
+    t.style.left = Math.max(8, x) + "px";
+    t.style.top = Math.max(8, y) + "px";
+  }
+  function show(e, html) { const t = tipNode(); t.innerHTML = html; t.hidden = false; move(e); }
+  function hide() { if (tipEl) tipEl.hidden = true; }
+  function bind(node, html) {
+    node.addEventListener("pointerenter", e => show(e, typeof html === "function" ? html() : html));
+    node.addEventListener("pointermove", move);
+    node.addEventListener("pointerleave", hide);
+  }
+
+  /* ---------- save as image ----------
+   * render.py --images screenshots the whole page at phone and desktop width and sets window.__VJ_IMG__ =
+   * {phone, wide, name}. Screenshots rather than capturing in the page: html2canvas-style capture loses vertical
+   * text, gradient-clipped text and masks, and inside an artifact it can't fetch the web fonts to embed.
+   * The button saves the image matching the view through the artifact viewer's downloads capability; a saved
+   * file, or a page the viewer doesn't serve, shows the image instead, to long-press or right-click. */
+  const IMG = window.__VJ_IMG__;
+  if (IMG) {
+    const L = lang === "zh"
+      ? { btn: "存图", busy: "准备中…", done: "已保存", phone: "手机", wide: "电脑", close: "关闭", touch: "长按图片保存。", mouse: "右键图片，选「图片另存为」。" }
+      : { btn: "Save image", busy: "Preparing…", done: "Saved", phone: "phone", wide: "desktop", close: "Close", touch: "Long-press the image to save it.", mouse: "Right-click the image and choose Save image as." };
+    const C = window.claude;
+    const viewer = C && typeof C.use === "function" ? C.use("downloads").catch(() => null) : Promise.resolve(null);
+    let shot = null;
+    const closeShot = () => { if (shot && !shot.hidden) { shot.hidden = true; document.documentElement.style.overflow = ""; } };
+    const showShot = url => {
+      if (!shot) {
+        shot = document.createElement("div");
+        shot.className = "vj-shot";
+        shot.id = "vj-shot";
+        shot.setAttribute("role", "dialog");
+        shot.innerHTML = `<div class="vj-shot-bar"><p>${matchMedia("(pointer: coarse)").matches ? L.touch : L.mouse}</p><button type="button">${L.close}</button></div><div class="vj-shot-sc"><img alt=""></div>`;
+        shot.querySelector("button").addEventListener("click", closeShot);
+        addEventListener("keydown", e => { if (e.key === "Escape") closeShot(); });
+        document.body.appendChild(shot);
+      }
+      shot.querySelector("img").src = url;
+      shot.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      shot.querySelector("button").focus();
+    };
+    async function save(btn, label) {
+      const which = innerWidth < 700 ? "phone" : "wide", url = IMG[which];
+      btn.disabled = true;
+      label.textContent = L.busy;
+      try {
+        const dl = await Promise.race([viewer, new Promise(r => setTimeout(r, 3000, null))]);
+        if (dl) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(res.status);
+            await dl.save({ filename: `${IMG.name} · ${L[which]}.png`, data: await res.blob() });
+            label.textContent = L.done;
+            setTimeout(() => { label.textContent = L.btn; }, 2000);
+            return;
+          } catch (e) {
+            if (e && (e.code === "declined" || e.code === "rate_limited")) return;   // the viewer said no: leave it
+          }
+        }
+        showShot(url);
+      } finally {
+        btn.disabled = false;
+        if (label.textContent === L.busy) label.textContent = L.btn;
+      }
+    }
+    const mount = () => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vj-save";
+      btn.id = "vj-save";
+      btn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/></svg><span>${L.btn}</span>`;
+      btn.addEventListener("click", () => save(btn, btn.querySelector("span")));
+      document.body.appendChild(btn);
+    };
+    if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
+  }
+
+  // short layout for text-heavy styles: on by default unless the data is already small;
+  // meta.short = true / false (render.py --short / --full) forces it
+  const short = D.meta && D.meta.short != null ? !!D.meta.short : agg.tier !== "small";
+
+  window.VJ = {
+    data: D, lang, items, agg, gates, short, shot: !!window.__VJ_SHOT__, DAY, WD: WD[lang],
+    P, ymd, fmtDate, fmtMonth, num, esc, i18n, text,
+    el, tx, svg,
+    tip: { bind, show, hide, move },
+  };
+})();
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, P, DAY, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      title: v => v.small ? `${v.roots} 遗址试掘简报` : `${v.roots} 遗址 ${v.years} 年度发掘简报`,
+      docTitle: "考古发掘简报", team: "Claude 考古队", briefNo: v => `简报 · ${v.y} 第 ${v.no} 号`,
+      bannerA: "预览：遗址刚做完地表调查，器类、完整程度和谱系还在清理，稍后补全。", bannerB: v => `预览：已有 ${v.k} / ${v.n} 件器物鉴定完毕，其余仍在清理。`,
+      abstractH: "提要", kwH: "关键词", kwSep: "；", kwBase: "个人作坊遗址", kwStrata: "地层学",
+      absMain: v => `${v.date}，Claude 考古队对 ${v.roots} 做了全面清理。文化堆积始于 ${v.first}，延续 ${v.days} 天，可分 ${v.k} 层。共出土器物 ${v.n} 件`,
+      absWhole: v => `，其中完整器 ${v.w} 件`, absFam: v => `；可归入 ${v.f} 个器物谱系`,
+      absEnd: "。", absSmall: "遗址规模尚小，本次属试掘性质。", absLive: "遗址至今仍在使用，表土层下不断有新器物形成。",
+      absPendNote: "器类与完整程度尚待鉴定。",
+      s1: "遗址概况", s2: "地层堆积", s3: "出土器物登记表", s4: "典型器物", s5: "器物谱系", s6: "待发掘探方", s7: "初步认识",
+      fSite: "地点", fDate: "发掘日期", fSpan: "堆积年代", fArt: "出土器物", fKeep: "保存状况", fDating: "测年依据", fPeak: "鼎盛期",
+      fSiteV: v => `${v.roots} 及其周边`, fSpanV: v => `${v.a}—${v.b}，共 ${v.d} 天`,
+      fArtV: v => `${v.n} 件`, fArtPend: v => `${v.n} 件（器类鉴定中）`,
+      fKeepPend: "待清理（完整程度鉴定中）",
+      fDatingC: v => `文件夹创建时间与 git 提交记录（共 ${v.n} 条）`, fDatingP: v => `文件夹创建时间与会话记录（共 ${v.n} 条输入）`, fDatingF: "文件夹创建时间",
+      fPeakDay: v => `${v.d}，单日出土 ${v.n} 件`, fPeakMon: v => `${v.m}，当月出土 ${v.n} 件`,
+      cnt: v => `${v.n} 件`, unclass: "未定器类", unclassFull: "未定器类（待鉴定）",
+      secIntro: v => `遗址堆积自下而上可分 ${v.k} 层，越往上越新。各层厚度按出土器物数量绘制${v.thick ? `，第${v.thick}层最厚` : ""}。层内器物按出土日期自左向右排列，形状表示器类，线型表示完整程度。`,
+      secIntroA: "器类与完整程度尚在清理，暂以统一的虚线小圈表示，鉴定后会换成对应的形状和线型。",
+      layer: v => `第${v.n}层`, soil: "表土 · 仍在堆积", virgin: "生土 · 未见遗物", sideTitle: "东壁剖面", newTop: "上新下旧", early: "层内：早 → 晚",
+      figCap: v => `图一　${v.roots} 遗址地层剖面图（示意）`, figHint: "移到或点按器物可查看名称与出土日期",
+      secAria: v => `地层剖面图，共 ${v.k} 层堆积，${v.n} 件器物`,
+      empty: "无遗物",
+      tipLayer: v => `第${v.n}层`, tipOn: v => `出土于 ${v.d}`,
+      regIntro: v => `器物按出土日期统一编号，编号格式为「${v.ex}」。完整程度由低到高：${v.st}。`, regIntroA: v => `器物按出土日期统一编号，编号格式为「${v.ex}」。器类和完整程度尚待鉴定。`,
+      thNo: "器物号", thLy: "层位", thDate: "出土日期", thName: "名称", thCat: "器类", thSt: "完整程度", thFam: "所属谱系",
+      pending: "待清理", tblNote: v => `共 ${v.n} 件，表格可上下滚动。`,
+      typIntro: "典型器物", typPick: v => `选取 ${v.n} 件有代表性的器物，按出土顺序排列。选取依据：已上线者、提交记录最多者、谱系始祖。`,
+      typPickA: v => `选取 ${v.n} 件有代表性的器物，按出土顺序排列。鉴定完成前，暂按最早出土和输入最多挑选。`,
+      whyFirst: "最早出土", whyShipped: "已展出", whyCommits: "提交最多", whyFounder: "谱系始祖", whyPrompts: "输入最多",
+      cardMeta: v => `第${v.ly}层 · ${v.d}`, cardCommits: v => `附提交记录 ${v.n} 条`, noLine: "（简介待清理）",
+      famIntro: v => `同类器物前后相承，可排出型式演变序列。以下选取 ${v.n} 个序列最完整的谱系。`,
+      famPend: "谱系要等器物清理完、归好类才能排出来。现在只有出土日期，暂时看不出哪些器物前后相承，待鉴定完成后补排。",
+      famH: v => `${v.f}谱系`, famSpan: v => `${v.a}—${v.b} · ${v.n} 式 · 第${v.l1}${v.l1 === v.l2 ? "" : `至${v.l2}`}层`,
+      shi: v => `${v.r}式`, famSkip: v => `（中间省略 ${v.n} 式）`,
+      famNote: v => `由「${v.a}」起，历 ${v.n} 式演变为「${v.b}」，延续 ${v.d} 天。`,
+      pitIntro: v => `以下 ${v.n} 处只在会话记录目录中留下了名称，地表已不见遗物，暂编为探方，留待日后发掘。`, pitMore: v => `另有 ${v.n} 处未列出。`,
+      c1: v => `这是一处${v.small ? "刚开始发掘的" : "高产的"}个人作坊遗址：共 ${v.n} 件器物，平均每 ${v.per} 天出土一件。`,
+      c1b: v => `堆积最厚的是第${v.l}层，有 ${v.c} 件，占全部器物的 ${v.p}%。`, c1c: v => `第${v.o}层只有 ${v.a} 件，第${v.l}层达 ${v.c} 件，占全部器物的 ${v.p}%，堆积自下而上加厚。`,
+      c2: v => `器物谱系清楚，${v.p}% 的器物能归入 ${v.f} 个谱系。${v.top}谱系器物最多，共 ${v.tn} 式；${v.long}谱系延续最久，共 ${v.ld} 天。`,
+      c3: v => `完整器占 ${v.p}%，其中 ${v.s3} 件已经上线展出；残片 ${v.s0} 件。`,
+      c4: v => `遗址使用的高峰在${v.h}。`,
+      c5: "遗址仍在使用。表土层下持续有新器物形成，建议定期回访。", c5s: "遗址还很年轻，现有堆积不足以下结论，建议过一阵再来复查。",
+      cPend: "器类、完整程度和谱系鉴定完成后，这里会补充更多认识。",
+      hour: h => h === 0 ? "午夜 0 点" : h < 6 ? `凌晨 ${h} 点` : h < 12 ? `早上 ${h} 点` : h === 12 ? "中午 12 点" : h < 18 ? `下午 ${h - 12} 点` : `晚上 ${h - 12} 点`,
+      colo: "发掘：Claude 考古队　绘图：Claude　执笔：Claude", colo2: v => `测年：文件夹创建时间与 git 提交记录或会话记录；数据截至 ${v.to}。器物名称与完整程度为快速调查所得，仅供参考。`,
+    },
+    en: {
+      title: v => v.small ? `Test-pit report: the ${v.roots} site` : `Excavation brief: the ${v.roots} site, ${v.years}`,
+      docTitle: "Excavation brief", team: "Claude Archaeological Team", briefNo: v => `Brief · ${v.y} No. ${v.no}`,
+      bannerA: "Preview: the surface survey is done. Types, completeness and typology are still being cleaned and will appear shortly.", bannerB: v => `Preview: ${v.k} of ${v.n} artifacts identified so far; the rest are still being cleaned.`,
+      abstractH: "Abstract", kwH: "Keywords", kwSep: "; ", kwBase: "personal workshop site", kwStrata: "stratigraphy",
+      absMain: v => `On ${v.date}, the Claude Archaeological Team made a full clearance of ${v.roots}. Deposits begin on ${v.first} and run for ${v.days} days, in ${v.k} layers. ${v.n} artifacts were recovered`,
+      absWhole: v => `, ${v.w} of them complete`, absFam: v => `; they fall into ${v.f} typological sequences`,
+      absEnd: ".", absSmall: " The site is small and this is a test excavation.", absLive: " The site is still in use and new artifacts keep forming under the topsoil.",
+      absPendNote: " Types and completeness are still awaiting identification.",
+      s1: "Site overview", s2: "Stratigraphy", s3: "Artifact register", s4: "Typical artifacts", s5: "Typology", s6: "Unexcavated trenches", s7: "Preliminary conclusions",
+      fSite: "Location", fDate: "Excavated", fSpan: "Date range", fArt: "Artifacts", fKeep: "Preservation", fDating: "Dating basis", fPeak: "Peak",
+      fSiteV: v => `${v.roots} and surroundings`, fSpanV: v => `${v.a}–${v.b}, ${v.d} days`,
+      fArtV: v => `${v.n}`, fArtPend: v => `${v.n} (types being identified)`,
+      fKeepPend: "Awaiting cleaning (completeness being identified)",
+      fDatingC: v => `Folder creation times and git commit records (${v.n} commits)`, fDatingP: v => `Folder creation times and session records (${v.n} prompts)`, fDatingF: "Folder creation times",
+      fPeakDay: v => `${v.d}, ${v.n} artifacts in one day`, fPeakMon: v => `${v.m}, ${v.n} artifacts that month`,
+      cnt: v => `${v.n} artifact${v.n === 1 ? "" : "s"}`, unclass: "Type unknown", unclassFull: "Type unknown (awaiting identification)",
+      secIntro: v => `Deposits run bottom to top in ${v.k} layers; the higher, the newer. Layer thickness follows the number of artifacts${v.thick ? `; layer ${v.thick} is the thickest` : ""}. Within a layer, artifacts run left to right by date. Shape shows type, line style shows completeness.`,
+      secIntroA: "Types and completeness are still being cleaned, so every artifact is drawn as a dotted circle for now. Shapes and line styles appear once identified.",
+      layer: v => `Layer ${v.n}`, soil: "Topsoil · still forming", virgin: "Natural · no finds", sideTitle: "East section", newTop: "newest on top", early: "within layer: early → late",
+      figCap: v => `Fig. 1  Stratigraphic section of the ${v.roots} site (schematic)`, figHint: "Hover or tap an artifact for its name and date",
+      secAria: v => `Stratigraphic section: ${v.k} layers, ${v.n} artifacts`,
+      empty: "no finds",
+      tipLayer: v => `Layer ${v.n}`, tipOn: v => `Found ${v.d}`,
+      regIntro: v => `Artifacts are numbered by date of recovery, in the form "${v.ex}". Completeness, lowest to highest: ${v.st}.`, regIntroA: v => `Artifacts are numbered by date of recovery, in the form "${v.ex}". Types and completeness are awaiting identification.`,
+      thNo: "Cat. no.", thLy: "Layer", thDate: "Date", thName: "Name", thCat: "Type", thSt: "Completeness", thFam: "Sequence",
+      pending: "awaiting cleaning", tblNote: v => `${v.n} in total. The table scrolls.`,
+      typIntro: "Typical artifacts", typPick: v => `${v.n} representative artifacts in order of recovery, picked from shipped items, the most commits and sequence founders.`,
+      typPickA: v => `${v.n} representative artifacts in order of recovery. Until identification is done they are picked by earliest find and most prompts.`,
+      whyFirst: "Earliest find", whyShipped: "Shipped", whyCommits: "Most commits", whyFounder: "Sequence founder", whyPrompts: "Most prompts",
+      cardMeta: v => `Layer ${v.ly} · ${v.d}`, cardCommits: v => `${v.n} commits on record`, noLine: "(description awaiting cleaning)",
+      famIntro: v => `Related artifacts follow one another and form typological sequences. These are the ${v.n} most complete.`,
+      famPend: "Sequences can only be built once artifacts are cleaned and classified. For now there are only dates, so it is not yet clear which artifacts follow which. They will be added after identification.",
+      famH: v => `${v.f} sequence`, famSpan: v => `${v.a}–${v.b} · ${v.n} forms · layer ${v.l1}${v.l1 === v.l2 ? "" : ` to ${v.l2}`}`,
+      shi: v => `${v.r}`, famSkip: v => `(${v.n} forms omitted)`,
+      famNote: v => `From "${v.a}" through ${v.n} forms to "${v.b}", over ${v.d} days.`,
+      pitIntro: v => `These ${v.n} names survive only in session-record directories. Nothing is left on the surface, so they are marked as trenches for later excavation.`, pitMore: v => `${v.n} more not shown.`,
+      c1: v => `A ${v.small ? "freshly opened" : "highly productive"} personal workshop site: ${v.n} artifacts, one every ${v.per} days on average.`,
+      c1b: v => `The thickest deposit is layer ${v.l}, with ${v.c} artifacts, ${v.p}% of the total.`, c1c: v => `Layer ${v.o} has only ${v.a}, while layer ${v.l} has ${v.c}, ${v.p}% of the total: deposits thicken from bottom to top.`,
+      c2: v => `The typology is clear: ${v.p}% of artifacts fall into ${v.f} sequences. "${v.top}" is the largest (${v.tn} forms) and "${v.long}" runs the longest (${v.ld} days).`,
+      c3: v => `${v.p}% of artifacts are complete, ${v.s3} of them already shipped; ${v.s0} are only fragments.`,
+      c4: v => `Use of the site peaks at ${v.h}.`,
+      c5: "The site is still in use. New artifacts keep forming under the topsoil; revisit regularly.", c5s: "The site is young and the deposits are too thin for firm conclusions. Come back for a re-survey later.",
+      cPend: "More conclusions will be added once types, completeness and sequences are identified.",
+      hour: h => h === 0 ? "midnight" : h < 12 ? `${h} am` : h === 12 ? "noon" : `${h - 12} pm`,
+      colo: "Excavation: Claude Archaeological Team   Drawings: Claude   Text: Claude", colo2: v => `Dating: folder creation times with git commits or session records; data as of ${v.to}. Names and completeness come from a quick survey and are indicative only.`,
+    },
+  });
+
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const sep = lang === "zh" ? "、" : ", ";
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const fmtD = s => VJ.fmtDate(s);
+  const dot = s => VJ.fmtDate(s, "dot");
+  const to = P(agg.to), t0 = P(agg.first);
+  const staged = agg.stage === "C";
+  const roots = (meta.roots || []).join(sep) || (lang === "zh" ? "本机" : "this machine");
+  const yFirst = t0.getFullYear(), yTo = to.getFullYear();
+  const years = yFirst === yTo ? String(yTo) : (lang === "zh" ? `${yFirst}—${yTo}` : `${yFirst}–${String(yTo).slice(2)}`);
+  const small = agg.tier === "small";
+  document.title = t("docTitle") + " · " + t("title", { roots, years, small });
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+
+  /* ---------- catalogue numbers: prefix from the first root + report year + running number ---------- */
+  const rootWords = ((meta.roots || [])[0] || "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+  let prefix = rootWords.length > 1 ? rootWords.map(w => w[0]).join("") : (rootWords[0] || "").slice(0, 2);
+  prefix = (prefix.length >= 2 ? prefix.slice(0, 3) : "VJ").toUpperCase();
+  const padN = Math.max(3, String(agg.n).length);
+  const catNo = i => `${prefix}${yTo}:${String(i + 1).padStart(padN, "0")}`;
+
+  /* ---------- layers: equal-length periods over the data's own date range ---------- */
+  const K = agg.spanDays < 70 ? Math.min(4, Math.max(2, Math.ceil(agg.spanDays / 14))) : Math.min(5, Math.max(3, Math.round(agg.spanDays / 70)));
+  const total = agg.spanDays + 1, wDays = total / K;
+  const dayOff = s => Math.round((+P(s) - +t0) / DAY);
+  const addDays = n => new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + n);
+  const layers = [];   // index 0 = oldest
+  for (let k = 0; k < K; k++) {
+    const a = Math.round(k * wDays), b = Math.round((k + 1) * wDays) - 1;
+    layers.push({ k, a, b, start: addDays(a), end: addDays(Math.min(b, agg.spanDays)), items: [] });
+  }
+  const layerOf = it => { const o = dayOff(it.date); for (let k = 0; k < K; k++) if (o <= layers[k].b) return k; return K - 1; };
+  const CIRC = ["①", "②", "③", "④", "⑤"];
+  const lnum = k => (lang === "zh" ? CIRC[K - 1 - k] : String(K - K + (K - k)));   // newest layer = 1
+  const lname = k => t("layer", { n: lnum(k) });
+  const rec = items.map((it, i) => Object.assign({}, it, { no: catNo(i), k: layerOf(it) }));
+  rec.forEach(it => layers[it.k].items.push(it));
+  const rng = L => {
+    const a = L.start, b = L.end;
+    if (a.getFullYear() === b.getFullYear()) return `${dot(a)}–${String(b.getMonth() + 1).padStart(2, "0")}.${String(b.getDate()).padStart(2, "0")}`;
+    return `${dot(a)}–${dot(b)}`;
+  };
+  const thick = layers.reduce((b, L) => (L.items.length > (b ? b.items.length : -1) ? L : b), null);
+
+  /* ---------- symbols: shape = category, line style = completeness ---------- */
+  const INK = "#18221e", PAPER2 = "#f3f6f2", MUTED = "#66736d";
+  const SHAPES = ["circle", "tri", "square", "diamond", "wide"];
+  const catIdx = id => agg.cats.findIndex(c => c.id === id);
+  const catName = id => { const i = catIdx(id); return i < 0 ? "" : agg.cats[i].name; };
+  const stName = s => (s == null ? "" : (data.status_names || [])[s] || "");
+  const NS = "http://www.w3.org/2000/svg";
+  function sym(parent, cat, st, x, y, s) {
+    const ci = cat == null ? -1 : catIdx(cat), un = ci < 0 || !staged;
+    const shape = un ? "circle" : SHAPES[ci % SHAPES.length];
+    let e; const a = {};
+    if (shape === "circle") { e = "circle"; Object.assign(a, { cx: x, cy: y, r: s }); }
+    else if (shape === "tri") { e = "polygon"; a.points = `${x},${y - s * 1.15} ${x - s * 1.1},${y + s * .85} ${x + s * 1.1},${y + s * .85}`; }
+    else if (shape === "square") { e = "rect"; Object.assign(a, { x: x - s * .88, y: y - s * .88, width: s * 1.76, height: s * 1.76 }); }
+    else if (shape === "diamond") { e = "polygon"; a.points = `${x},${y - s * 1.2} ${x + s * 1.2},${y} ${x},${y + s * 1.2} ${x - s * 1.2},${y}`; }
+    else { e = "rect"; Object.assign(a, { x: x - s * 1.3, y: y - s * .5, width: s * 2.6, height: s, rx: 1 }); }
+    const sw = Math.max(1.1, s * .22);
+    if (st === 3) Object.assign(a, { fill: INK, stroke: INK, "stroke-width": sw });
+    else if (st === 2) Object.assign(a, { fill: PAPER2, stroke: INK, "stroke-width": sw });
+    else if (st === 1) Object.assign(a, { fill: PAPER2, stroke: INK, "stroke-width": sw, "stroke-dasharray": `${s * .5} ${s * .38}` });
+    else if (st === 0) Object.assign(a, { fill: "none", stroke: INK, "stroke-width": sw * .9, "stroke-dasharray": `${s * .22} ${s * .55}`, opacity: .85 });
+    else Object.assign(a, { fill: PAPER2, stroke: MUTED, "stroke-width": sw * .9, "stroke-dasharray": `${s * .25} ${s * .5}` });
+    const n = document.createElementNS(NS, e);
+    for (const k in a) n.setAttribute(k, a[k]);
+    parent.appendChild(n);
+    return n;
+  }
+  function icon(cat, st, size, pad) {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+    svg.setAttribute("aria-hidden", "true");
+    sym(svg, cat, st, size / 2, size / 2, (size - pad * 2) / 2.5);
+    return svg;
+  }
+  const itemTip = it => `<span class="m">${esc(it.no)}　${esc(lname(it.k))}</span><br><b>${esc(it.name)}</b><br>${esc(t("tipOn", { d: dot(it.date) }))}` +
+    ([catName(it.cat), stName(it.st)].filter(Boolean).length ? ` · ${[catName(it.cat), stName(it.st)].filter(Boolean).map(esc).join(" · ")}` : "") +
+    (it.line ? `<br>${esc(it.line)}` : "");
+
+  /* ---------- builders ---------- */
+  const ZHN = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+  let secNo = 0;
+  function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function section(title) {
+    const n = ++secNo;
+    app.appendChild(h("h2", "", esc(lang === "zh" ? `${ZHN[n - 1] || n}、${title}` : `${n}. ${title}`)));
+  }
+  const draws = [];
+
+  /* ---------- header ---------- */
+  const header = h("header", "head");
+  const issueNo = (meta.issue && meta.issue.no) || 1;
+  const wholeN = agg.status[2] + agg.status[3];
+  let abs = t("absMain", { date: fmtD(agg.to), roots, first: fmtD(agg.first), days: agg.spanDays, k: K, n: agg.n });
+  if (agg.hasStatus) abs += t("absWhole", { w: wholeN });
+  if (staged && agg.fams.length) abs += t("absFam", { f: agg.fams.length });
+  abs += t("absEnd");
+  abs += small ? t("absSmall") : t("absLive");
+  if (!staged) abs += t("absPendNote");
+  const kwList = agg.motifs.length ? agg.motifs.slice(0, 3).map(m => m.tag) : agg.cats.filter(c => c.n).slice(0, 3).map(c => c.name);
+  const kws = [t("kwBase"), ...kwList, t("kwStrata")];
+  header.innerHTML = `<span class="no">${esc(t("briefNo", { y: yTo, no: issueNo }))}</span><h1>${esc(t("title", { roots, years, small }))}</h1><p class="unit">${esc(t("team"))}</p>` +
+    `<div class="tiyao"><b>${esc(t("abstractH"))}</b>${esc(VJ.text("abstract", abs))}</div><p class="kw"><b>${esc(t("kwH"))}</b>${kws.map(esc).join(t("kwSep"))}</p>`;
+  app.appendChild(header);
+  if (agg.stage !== "C") app.appendChild(h("div", "banner", esc(agg.stage === "A" ? t("bannerA") : t("bannerB", { k: agg.scanned, n: agg.n }))));
+
+  /* ---------- 1 site overview ---------- */
+  {
+    section(t("s1"));
+    const facts = [
+      [t("fSite"), esc(t("fSiteV", { roots }))],
+      [t("fDate"), esc(fmtD(agg.to))],
+      [t("fSpan"), `<span class="mono">${esc(t("fSpanV", { a: dot(agg.first), b: dot(agg.to), d: agg.spanDays }))}</span>`],
+    ];
+    if (staged) {
+      const parts = agg.cats.filter(c => c.n).map(c => `${esc(c.name)} ${c.n}`);
+      facts.push([t("fArt"), `${esc(t("fArtV", { n: agg.n }))}${parts.length ? ` : ${parts.join(sep)}` : ""}`.replace(" : ", lang === "zh" ? "：" : ": ")]);
+    } else facts.push([t("fArt"), `${esc(t("fArtPend", { n: agg.n }))}`]);
+    if (agg.hasStatus) facts.push([t("fKeep"), (data.status_names || []).map((n, i) => `${esc(n)} ${agg.status[i]}`).join(sep)]);
+    else facts.push([t("fKeep"), `<span class="pending">${esc(t("fKeepPend"))}</span>`]);
+    facts.push([t("fDating"), esc(agg.commits ? t("fDatingC", { n: num(agg.commits) }) : agg.prompts ? t("fDatingP", { n: num(agg.prompts) }) : t("fDatingF"))]);
+    if (agg.topDay && agg.topDay.n > 1) facts.push([t("fPeak"), esc(t("fPeakDay", { d: fmtD(agg.topDay.date), n: agg.topDay.n }))]);
+    else if (agg.peakMonth && agg.peakMonth.n > 1) facts.push([t("fPeak"), esc(t("fPeakMon", { m: VJ.fmtMonth(agg.peakMonth.ym), n: agg.peakMonth.n }))]);
+    const dl = h("dl", "facts"); dl.innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("");
+    app.appendChild(dl);
+  }
+
+  /* ---------- 2 stratigraphy ---------- */
+  {
+    section(t("s2"));
+    app.appendChild(h("p", "", esc(t("secIntro", { k: K, thick: thick && thick.items.length > 0 && K > 1 ? lnum(thick.k) : "" })) + (staged ? "" : " " + esc(t("secIntroA")))));
+    const fig = h("figure", "fig");
+    fig.style.margin = "18px 0 0";
+    const box = h("div", "figbox"); fig.appendChild(box);
+    fig.appendChild(h("figcaption", "cap", `${esc(t("figCap", { roots }))}<small><span class="vj-hover-hint">${esc(t("figHint"))}</span></small>`));
+    app.appendChild(fig);
+    const lg = h("div", "legend"); app.appendChild(lg);
+    const add = (svgEl, label) => { const sp = document.createElement("span"); sp.appendChild(svgEl); sp.append(label); lg.appendChild(sp); };
+    if (staged) agg.cats.forEach(c => add(icon(c.id, 2, 18, 2), c.name));
+    else add(icon(null, null, 18, 2), t("unclassFull"));
+    if (agg.hasStatus) { const br = document.createElement("span"); br.className = "sep"; lg.appendChild(br); (data.status_names || []).forEach((n, i) => add(icon(null, i, 18, 2), n)); }
+    draws.push(() => drawSection(box));
+  }
+
+  /* ---------- 3 register ---------- */
+  {
+    section(t("s3"));
+    const ex = catNo(0);
+    app.appendChild(h("p", "", esc(agg.hasStatus ? t("regIntro", { ex, st: (data.status_names || []).join(" < ") }) : t("regIntroA", { ex }))));
+    const wrap = h("div", "tablebox");
+    const pend = `<span class="pending">${esc(t("pending"))}</span>`;
+    wrap.innerHTML = `<table><thead><tr><th>${esc(t("thNo"))}</th><th class="hide-s">${esc(t("thLy"))}</th><th>${esc(t("thDate"))}</th><th>${esc(t("thName"))}</th><th>${esc(t("thCat"))}</th><th>${esc(t("thSt"))}</th><th class="hide-s">${esc(t("thFam"))}</th></tr></thead><tbody>` +
+      rec.map(it => `<tr><td class="no">${esc(it.no)}</td><td class="ly hide-s">${esc(lnum(it.k))}</td><td class="dt">${esc(dot(it.date))}</td><td class="nm">${esc(it.name)}</td>` +
+        `<td class="ct">${staged && catName(it.cat) ? esc(catName(it.cat)) : pend}</td><td class="st">${it.st != null && stName(it.st) ? esc(stName(it.st)) : pend}</td><td class="fm hide-s">${it.fam ? esc(it.fam) : staged ? "—" : pend}</td></tr>`).join("") + `</tbody></table>`;
+    app.appendChild(wrap);
+    app.appendChild(h("p", "tbl-note", esc(t("tblNote", { n: rec.length }))));
+  }
+
+  /* ---------- 4 typical artifacts (museum labels) ---------- */
+  const famsSorted = agg.fams.map(f => ({ name: f.name, items: f.items.map(i => rec.find(r => r.id === i.id)) })).sort((a, b) => b.items.length - a.items.length || a.items[0].date.localeCompare(b.items[0].date));
+  if (rec.length) {
+    const cap = agg.n < 10 ? 3 : agg.n < 25 ? 4 : 6;
+    const used = new Map();
+    const take = (it, why) => { if (!it) return; if (used.has(it.id)) { used.get(it.id).push(why); return; } if (used.size < cap) used.set(it.id, [why]); };
+    const byCommits = rec.filter(i => i.commits > 0).sort((a, b) => b.commits - a.commits || a.date.localeCompare(b.date));
+    const shipped = rec.filter(i => i.st === 3).sort((a, b) => (b.commits || 0) - (a.commits || 0) || (b.prompts || 0) - (a.prompts || 0));
+    const founders = famsSorted.map(f => f.items[0]);
+    const byPrompts = rec.filter(i => i.prompts > 0).sort((a, b) => b.prompts - a.prompts || a.date.localeCompare(b.date));
+    take(rec[0], "whyFirst");
+    const srcs = staged ? [[shipped, "whyShipped"], [byCommits, "whyCommits"], [founders, "whyFounder"]] : [[byCommits, "whyCommits"], [byPrompts, "whyPrompts"]];
+    for (let r = 0; r < 8 && used.size < cap; r++) srcs.forEach(([list, why]) => take(list[r], why));
+    for (let r = 0; r < byPrompts.length && used.size < Math.min(cap, rec.length) && used.size < 3; r++) take(byPrompts[r], "whyPrompts");
+    for (let r = rec.length - 1; r >= 0 && used.size < Math.min(cap, rec.length) && used.size < 3; r--) take(rec[r], "whyPrompts");
+    const picked = rec.filter(i => used.has(i.id));
+    section(t("s4"));
+    app.appendChild(h("p", "", esc(staged ? t("typPick", { n: picked.length }) : t("typPickA", { n: picked.length }))));
+    const cards = h("div", "cards");
+    picked.forEach(it => {
+      const c = h("article", "card", `<span class="tag">${esc(it.no)}</span>`);
+      c.appendChild(icon(it.cat, it.st, 64, 10));
+      const d = h("div");
+      const metaBits = [t("cardMeta", { ly: lnum(it.k), d: dot(it.date) }), staged ? catName(it.cat) : "", stName(it.st), it.commits ? t("cardCommits", { n: it.commits }) : ""].filter(Boolean);
+      d.innerHTML = `<h3>${esc(it.name)}</h3><p class="meta">${metaBits.map(esc).join(" · ")}</p><p class="why">${used.get(it.id).filter((v, i, a) => a.indexOf(v) === i).map(w => esc(t(w))).join(" · ")}</p>` +
+        (it.line ? `<p class="desc">${esc(it.line)}</p>` : `<p class="desc pending">${esc(t("noLine"))}</p>`);
+      c.appendChild(d); cards.appendChild(c);
+    });
+    app.appendChild(cards);
+  }
+
+  /* ---------- 5 typology ---------- */
+  if (!staged || famsSorted.length) {
+    section(t("s5"));
+    if (!staged) app.appendChild(h("div", "pend-box", esc(t("famPend"))));
+    else {
+      const ROM = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ"];
+      const stories = VJ.text("stories", []);
+      const note = {};
+      (Array.isArray(stories) ? stories : []).forEach(s => { if (s && s.title && s.body) note[s.title] = s.body; });
+      const named = famsSorted.filter(f => note[f.name]);
+      const rest = famsSorted.filter(f => !note[f.name]);
+      const pick = named.concat(rest).slice(0, 4);
+      app.appendChild(h("p", "", esc(t("famIntro", { n: pick.length }))));
+      const box = h("div", "types");
+      pick.forEach(f => {
+        const its = f.items, first = its[0], last = its[its.length - 1];
+        const days = Math.round((+P(last.date) - +P(first.date)) / DAY);
+        const div = h("section", "type", `<h3>${esc(t("famH", { f: f.name }))}</h3><p class="span">${esc(t("famSpan", { a: dot(first.date), b: dot(last.date), n: its.length, l1: lnum(first.k), l2: lnum(last.k) }))}</p>`);
+        const ol = h("ol");
+        let shown = its.map((it, k) => ({ it, k }));
+        let skipped = 0;
+        if (its.length > 8) { skipped = its.length - 7; shown = shown.slice(0, 4).concat([null], shown.slice(-3)); }
+        shown.forEach(x => {
+          if (!x) { ol.appendChild(h("li", "gap", esc(t("famSkip", { n: skipped })))); return; }
+          const li = h("li", "", `<span class="rom">${esc(t("shi", { r: ROM[x.k] || x.k + 1 }))}</span>`);
+          li.appendChild(icon(x.it.cat, x.it.st, 22, 3));
+          li.appendChild(h("span", "nm", `${esc(x.it.name)}<small>${esc(x.it.no)} · ${esc(dot(x.it.date))}</small>`));
+          if (x.it.line) li.title = x.it.line;
+          ol.appendChild(li);
+        });
+        div.appendChild(ol);
+        div.appendChild(h("p", "tnote", esc(note[f.name] || t("famNote", { a: first.name, b: last.name, n: its.length, d: days }))));
+        box.appendChild(div);
+      });
+      app.appendChild(box);
+    }
+  }
+
+  /* ---------- 6 unexcavated trenches ---------- */
+  if (gates.ruins) {
+    section(t("s6"));
+    const list = agg.ruins.slice(0, 10);
+    app.appendChild(h("p", "", esc(t("pitIntro", { n: agg.ruins.length }))));
+    app.appendChild(h("div", "pits", list.map((r, i) => `<div class="pit"><b>T${i + 1}</b><code>${esc(r)}</code></div>`).join("")));
+    if (agg.ruins.length > list.length) app.appendChild(h("p", "tbl-note", esc(t("pitMore", { n: agg.ruins.length - list.length }))));
+  }
+
+  /* ---------- 7 conclusions ---------- */
+  {
+    section(t("s7"));
+    const per = agg.n ? (agg.spanDays / agg.n).toFixed(1).replace(/\.0$/, "") : "—";
+    const lis = [t("c1", { n: agg.n, per, small })];
+    const newest = layers[K - 1], oldest = layers[0];
+    if (thick && thick.items.length && K > 1 && agg.n) {
+      if (newest.items.length > oldest.items.length && newest === thick) lis[0] += (lang === "zh" ? "" : " ") + t("c1c", { o: lnum(oldest.k), a: oldest.items.length, l: lnum(newest.k), c: newest.items.length, p: pct(newest.items.length, agg.n) });
+      else lis[0] += (lang === "zh" ? "" : " ") + t("c1b", { l: lnum(thick.k), c: thick.items.length, p: pct(thick.items.length, agg.n) });
+    }
+    if (staged && famsSorted.length) {
+      const span = f => +P(f.items[f.items.length - 1].date) - +P(f.items[0].date);
+      const lg = famsSorted.slice().sort((a, b) => span(b) - span(a))[0];
+      lis.push(t("c2", { p: pct(agg.inFam, agg.n), f: agg.fams.length, top: famsSorted[0].name, tn: famsSorted[0].items.length, long: lg.name, ld: Math.round(span(lg) / DAY) }));
+    }
+    if (agg.hasStatus) lis.push(t("c3", { p: pct(wholeN, agg.n), s3: agg.status[3], s0: agg.status[0] }));
+    if (agg.heat && gates.heat) lis.push(t("c4", { h: t("hour", agg.heat.peakHour) }));
+    if (!staged) lis.push(t("cPend"));
+    lis.push(small ? t("c5s") : t("c5"));
+    const ol = h("ol", "concl");
+    const slot = VJ.text("conclusion", lis);
+    ol.innerHTML = (Array.isArray(slot) ? slot : lis).map(x => `<li>${esc(x)}</li>`).join("");
+    app.appendChild(ol);
+  }
+  app.appendChild(h("div", "colophon", `${esc(t("colo"))}<br>${esc(t("colo2", { to: fmtD(agg.to) }))}`));
+
+  /* ---------- stratigraphic section drawing ---------- */
+  function drawSection(box) {
+    const W = Math.max(300, Math.floor(box.clientWidth)), wide = W >= 720;
+    const Lx = wide ? 104 : 12, Rx = wide ? W - 226 : W - 12;
+    const s = wide ? 6.2 : 5.2, cell = 2 * s + 5, usable = Rx - Lx - 30;
+    const padTop = wide ? 14 : 30, padBot = 12, topSoil = wide ? 26 : 24, natural = wide ? 46 : 34, H0 = 34;
+    const disp = layers.slice().reverse();   // newest on top
+    const hs = disp.map(L => {
+      const c = L.items.length, need = padTop + padBot + cell + Math.ceil(c * cell * cell * 1.7 / usable);
+      return Math.max(wide ? 52 : 44, (wide ? 34 : 30) + c * (wide ? 4.3 : 3.2), need);
+    });
+    const ys = [H0 + topSoil]; hs.forEach(x => ys.push(ys[ys.length - 1] + x));
+    const natBot = ys[ys.length - 1] + natural, H = natBot + 30;
+    const svg = VJ.svg(box, W, H);
+    svg.setAttribute("aria-label", t("secAria", { k: K, n: agg.n }));
+    const el = (tag, a, p) => VJ.el(tag, a, p || svg);
+    const tx = (x, y, str, a, p) => VJ.tx(p || svg, x, y, str, null, a);
+    const defs = el("defs", {});
+    const pats = {
+      dots: '<circle cx="3" cy="3" r=".9" fill="#18221e" opacity=".28"/>',
+      h45: '<path d="M0,8 L8,0" stroke="#18221e" stroke-width=".7" opacity=".22"/>',
+      h135: '<path d="M0,0 L8,8" stroke="#18221e" stroke-width=".7" opacity=".22"/>',
+      cross: '<path d="M0,8 L8,0 M0,0 L8,8" stroke="#18221e" stroke-width=".55" opacity=".18"/>',
+      sparse: '<circle cx="2" cy="2" r=".8" fill="#18221e" opacity=".3"/><circle cx="7" cy="6" r=".6" fill="#18221e" opacity=".25"/>',
+      grass: '<path d="M2,8 L3,2 M5,8 L5,3 M8,8 L9,1" stroke="#18221e" stroke-width=".8" opacity=".5"/>',
+      nat: '<circle cx="5" cy="5" r=".7" fill="#18221e" opacity=".18"/>',
+    };
+    const pid = "arch" + Math.floor(Math.random() * 1e6);
+    for (const k in pats) { const sz = k === "sparse" || k === "nat" || k === "grass" ? 10 : 8; el("pattern", { id: `${pid}-${k}`, width: sz, height: sz, patternUnits: "userSpaceOnUse" }, defs).innerHTML = pats[k]; }
+    const FILLS = ["#dde4da", "#d2d9ca", "#e0dccd", "#cdd6cf", "#d7d1c3"], PATS = ["dots", "h45", "h135", "cross", "sparse"];
+    const wave = (k, x) => 3.2 * Math.sin(x / 47 + k * 1.7) + 2.1 * Math.sin(x / 19 + k * .9);
+    const bY = (k, x) => (k === -1 ? H0 : k === 0 ? ys[0] + 1.6 * Math.sin(x / 31) : ys[k] + wave(k, x));
+    const edge = (k, rev) => {
+      const pts = []; for (let x = Lx; x <= Rx; x += 6) pts.push([x, bY(k, x)]);
+      if (pts[pts.length - 1][0] !== Rx) pts.push([Rx, bY(k, Rx)]);
+      if (rev) pts.reverse();
+      return pts.map(p => p.join(",")).join(" L");
+    };
+    const band = (kTop, kBot, fill, pat) => { const d = `M${edge(kTop)} L${edge(kBot, true)} Z`; el("path", { d, fill }); el("path", { d, fill: `url(#${pid}-${pat})` }); };
+    band(-1, 0, "#c7d2bf", "grass");
+    disp.forEach((L, j) => { const kk = K - 1 - j; band(j, j + 1, FILLS[kk % 5], PATS[kk % 5]); });
+    const nd = `M${edge(K)} L${Rx},${natBot} L${Lx},${natBot} Z`;
+    el("path", { d: nd, fill: "#e9e4d8" }); el("path", { d: nd, fill: `url(#${pid}-nat)` });
+    for (let k = 0; k <= K; k++) el("path", { d: "M" + edge(k), fill: "none", stroke: INK, "stroke-width": k === 0 ? 1.4 : 1.2 });
+    el("path", { d: "M" + edge(-1), fill: "none", stroke: INK, "stroke-width": 1.6 });
+    el("rect", { x: Lx, y: H0, width: Rx - Lx, height: natBot - H0, fill: "none", stroke: INK, "stroke-width": 1.8 });
+    // ruler (wide) : boundary dates
+    if (wide) {
+      el("line", { x1: Lx - 18, x2: Lx - 18, y1: H0, y2: natBot, stroke: INK, "stroke-width": 1 });
+      const tick = (y, str) => { el("line", { x1: Lx - 24, x2: Lx - 12, y1: y, y2: y, stroke: INK, "stroke-width": 1 }); tx(Lx - 28, y + 4, str, { "text-anchor": "end", "font-size": 11, class: "t-mono", fill: "#47544e" }); };
+      tick(ys[0], dot(agg.to));
+      disp.forEach((L, j) => { if (j) tick(ys[j], dot(disp[j - 1].start)); });
+      tick(ys[K], dot(agg.first));
+    }
+    // layer plates
+    disp.forEach((L, j) => {
+      const cy = (ys[j] + ys[j + 1]) / 2, c = L.items.length;
+      if (wide) {
+        const g = el("g", {});
+        el("rect", { x: Rx + 14, y: cy - 22, width: 196, height: 44, fill: PAPER2, stroke: INK, "stroke-width": 1.3 }, g);
+        el("line", { x1: Rx, x2: Rx + 14, y1: cy, y2: cy, stroke: INK, "stroke-width": 1 }, g);
+        tx(Rx + 24, cy - 3, `${lname(L.k)} · ${t("cnt", { n: c })}`, { "font-size": 13, "font-weight": 900 }, g);
+        tx(Rx + 24, cy + 14, rng(L), { "font-size": 11, class: "t-mono", fill: "#47544e" }, g);
+      } else {
+        const g = el("g", {});
+        const label = `${lang === "zh" ? CIRC[K - 1 - L.k] : lnum(L.k)}  ${rng(L)} · ${t("cnt", { n: c })}`;
+        const w = Math.min(Rx - Lx - 12, label.length * 6.3 + 14);
+        el("rect", { x: Lx + 6, y: ys[j] + 8, width: w, height: 18, fill: PAPER2, stroke: INK, "stroke-width": 1.1 }, g);
+        tx(Lx + 12, ys[j] + 21, label, { "font-size": 11, class: "t-mono" }, g);
+      }
+    });
+    if (wide) { tx(Rx + 14, H0 + topSoil / 2 + 4, t("soil"), { "font-size": 11.5, fill: "#47544e" }); tx(Rx + 14, natBot - natural / 2 + 4, t("virgin"), { "font-size": 11.5, fill: "#47544e" }); }
+    else { tx(Lx + 6, H0 + topSoil / 2 + 4, t("soil"), { "font-size": 11, fill: "#47544e" }); tx(Lx + 6, natBot - natural / 2 + 4, t("virgin"), { "font-size": 11, fill: "#47544e" }); }
+    tx(Lx, 20, t("sideTitle"), { "font-size": 13, "font-weight": 700 });
+    tx(Rx, 20, t("newTop"), { "text-anchor": "end", "font-size": 11.5, fill: MUTED });
+    tx(Lx, natBot + 20, t("early"), { "font-size": 11, fill: MUTED });
+    // artifacts: x by date within the layer, y spread inside the band
+    let seed = 20261003 + K;
+    const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let q = Math.imul(seed ^ seed >>> 15, 1 | seed); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; };
+    const placed = [];
+    disp.forEach((L, j) => {
+      const a0 = L.a, span = Math.max(1, L.b - L.a + 1);
+      if (!L.items.length) { tx((Lx + Rx) / 2, (ys[j] + ys[j + 1]) / 2 + (wide ? 4 : 12), t("empty"), { "text-anchor": "middle", "font-size": 11.5, fill: MUTED }); return; }
+      L.items.forEach(it => {
+        const xb = Lx + 22 + ((dayOff(it.date) - a0 + .5) / span) * (Rx - Lx - 44);
+        let best = null, bestD = -1;
+        for (let n = 0; n < 120; n++) {
+          const x = Math.min(Rx - 16, Math.max(Lx + 16, xb + (rnd() - .5) * 26));
+          const yT = bY(j, x) + padTop, yB = bY(j + 1, x) - padBot;
+          const y = yT + rnd() * Math.max(1, yB - yT);
+          let dm = 1e9; for (const p of placed) dm = Math.min(dm, Math.hypot(p[0] - x, p[1] - y));
+          if (dm > bestD) { bestD = dm; best = [x, y]; }
+          if (dm >= cell) break;
+        }
+        placed.push(best);
+        const g = el("g", { tabindex: 0, role: "img", "aria-label": `${it.no} ${it.name}` });
+        sym(g, it.cat, it.st, best[0], best[1], s);
+        el("circle", { cx: best[0], cy: best[1], r: 11, fill: "transparent" }, g);
+        VJ.tip.bind(g, itemTip(it));
+        g.addEventListener("focus", () => { const r = g.getBoundingClientRect(); VJ.tip.show({ clientX: r.right, clientY: r.bottom }, itemTip(it)); });
+        g.addEventListener("blur", () => VJ.tip.hide());
+      });
+    });
+  }
+
+  function drawAll() { draws.forEach(f => f()); }
+  drawAll();
+  let rt, lastW = innerWidth;
+  addEventListener("resize", () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(drawAll, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+})();
+</script>
+</body>
+</html>

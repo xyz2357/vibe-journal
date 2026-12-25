@@ -1,0 +1,22 @@
+{
+  "id": "genealogy",
+  "order": 17,
+  "stage": "C",
+  "name": {
+    "zh": "族谱",
+    "en": "Family register"
+  },
+  "desc": {
+    "zh": "线装族谱：序、族况、各支派世系图（始祖在上，按出生先后分世代）、散居族人与失传支脉。",
+    "en": "A thread-bound clan register: preface, clan overview, a pedigree chart per family, unregistered kin and lost lineages."
+  },
+  "slots": [
+    "preface"
+  ],
+  "fit": [
+    "medium"
+  ],
+  "kind": "report",
+  "density": "text",
+  "art": "ok"
+}

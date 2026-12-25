@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE Journal</title>
+<!--
+  Style: journal (a mock academic journal). Reference template: other templates follow its structure.
+  Text slots (all optional, each has a data-driven default):
+    abstract    string             摘要 / abstract
+    intro       string[]           引言段落 / intro paragraphs
+    stories     {title,path,body}[] up to 3 lineage stories under the family chart
+    conclusion  string[]           结论条目 / conclusion bullets (may contain <b>)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!--VJ:HEAD-->
+<style>
+/* 版式：一本假装正经的学术期刊。窄栏正文 + 宽一点的图版；图号按出现顺序编。 */
+:root {
+  --paper: #f4f6f5; --plate: #fcfcfb; --ink: #141a21; --ink-2: #4b535d; --muted: #858b92;
+  --rule: #dde1df; --rule-2: #c3c8c6; --grid: #e7eae8; --accent: #2a78d6; --accent-ink: #1c5cab;
+  --st0: #86b6ef; --st1: #3987e5; --st2: #1c5cab; --st3: #0d366b; --stx: #b9bfc4;
+  --h0: #eceeed; --h1: #cde2fb; --h2: #9ec5f4; --h3: #5598e7; --h4: #256abf; --h5: #104281;
+  --vj-tip-bg: #ffffff; --vj-tip-fg: #141a21; --vj-tip-border: #dde1df;
+  --f-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, "SF Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f1214; --plate: #171a1d; --ink: #eef0f2; --ink-2: #b6bcc3; --muted: #868c93;
+    --rule: #2a2f34; --rule-2: #3a4046; --grid: #23272b; --accent: #3987e5; --accent-ink: #86b6ef;
+    --st0: #184f95; --st1: #2a78d6; --st2: #6da7ec; --st3: #b7d3f6; --stx: #4a5056;
+    --h0: #1f2327; --h1: #0d366b; --h2: #1c5cab; --h3: #3987e5; --h4: #86b6ef; --h5: #cde2fb;
+    --vj-tip-bg: #22272b; --vj-tip-fg: #eef0f2; --vj-tip-border: #2a2f34; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f1214; --plate: #171a1d; --ink: #eef0f2; --ink-2: #b6bcc3; --muted: #868c93;
+  --rule: #2a2f34; --rule-2: #3a4046; --grid: #23272b; --accent: #3987e5; --accent-ink: #86b6ef;
+  --st0: #184f95; --st1: #2a78d6; --st2: #6da7ec; --st3: #b7d3f6; --stx: #4a5056;
+  --h0: #1f2327; --h1: #0d366b; --h2: #1c5cab; --h3: #3987e5; --h4: #86b6ef; --h5: #cde2fb;
+  --vj-tip-bg: #22272b; --vj-tip-fg: #eef0f2; --vj-tip-border: #2a2f34; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 64px; }
+.col { max-width: 720px; }
+.mast { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 24px; border-bottom: 3px solid var(--ink); padding-bottom: 10px; }
+.mast .name { font-family: var(--f-display); font-weight: 900; font-size: 22px; letter-spacing: .08em; }
+.mast .name small { font-family: var(--f-mono); font-weight: 400; font-size: 11px; letter-spacing: .14em; color: var(--muted); margin-left: 10px; }
+.mast .issue { font-family: var(--f-mono); font-size: 12px; color: var(--ink-2); letter-spacing: .04em; }
+.banner { margin-top: 18px; padding: 8px 12px; border: 1px dashed var(--accent); color: var(--accent-ink); font-size: 13.5px; border-radius: 4px; }
+.kind { display: inline-block; margin-top: 28px; font-size: 12px; font-weight: 500; letter-spacing: .12em; color: var(--accent-ink); border: 1px solid currentColor; border-radius: 3px; padding: 1px 8px; }
+h1 { font-family: var(--f-display); font-weight: 900; font-size: clamp(26px, 4.4vw, 40px); line-height: 1.3; margin: 14px 0 10px; text-wrap: balance; }
+.sub { font-family: var(--f-display); font-weight: 600; font-size: clamp(16px, 2.2vw, 19px); color: var(--ink-2); margin: 0 0 18px; text-wrap: balance; }
+.byline { font-size: 14px; color: var(--ink-2); display: grid; gap: 2px; }
+.byline b { color: var(--ink); font-weight: 500; }
+.abstract { margin-top: 26px; padding: 18px 20px; background: var(--plate); border: 1px solid var(--rule); border-radius: 4px; }
+.abstract h2 { font-size: 13px; letter-spacing: .2em; margin: 0 0 6px; font-weight: 700; }
+.abstract p { margin: 0 0 10px; font-family: var(--f-display); font-weight: 600; font-size: 15.5px; line-height: 1.9; }
+.kw { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+.kw b { color: var(--ink); }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 26px; border-top: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); }
+.stat { padding: 12px 14px 12px 0; }
+.stat + .stat { padding-left: 14px; border-left: 1px solid var(--rule); }
+.stat .v { font-family: var(--f-mono); font-size: clamp(24px, 3.6vw, 34px); font-weight: 500; line-height: 1.15; }
+.stat .v small { font-size: .5em; margin-left: 2px; color: var(--ink-2); }
+.stat .l { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; margin-top: 4px; }
+@media (max-width: 640px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat, .stat + .stat { padding: 12px 10px; border-left: 0; border-top: 1px solid var(--rule); }
+  .stat:nth-child(even) { border-left: 1px solid var(--rule); }
+  .stat:nth-child(-n+2) { border-top: 0; }
+  .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+section { margin-top: 52px; }
+h2.sec { font-family: var(--f-display); font-weight: 900; font-size: 24px; margin: 0 0 6px; display: flex; gap: 12px; align-items: baseline; }
+h2.sec .n { font-family: var(--f-mono); font-weight: 400; font-size: 15px; color: var(--accent-ink); }
+p { margin: 0 0 14px; }
+.lead { color: var(--ink-2); }
+figure { margin: 26px 0 0; min-width: 0; }
+figcaption { display: grid; gap: 2px; margin-bottom: 10px; }
+figcaption .t { font-weight: 700; font-size: 15.5px; line-height: 1.5; }
+figcaption .t span { font-family: var(--f-mono); font-weight: 500; color: var(--accent-ink); margin-right: 8px; }
+figcaption .d { font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
+.plate { background: var(--plate); border: 1px solid var(--rule); border-radius: 4px; padding: 14px 14px 8px; }
+.chart { width: 100%; min-width: 0; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 2px 0; line-height: 1.6; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); margin: 0 0 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+.legend i.ring { background: transparent !important; border: 2px solid var(--ink); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }
+svg text { font-family: var(--f-body); fill: var(--ink-2); font-size: 11.5px; }
+svg .ax { fill: var(--muted); font-size: 11px; font-family: var(--f-mono); }
+svg .lab { fill: var(--ink); font-size: 12.5px; font-weight: 500; }
+svg .lab2 { fill: var(--muted); font-size: 11px; font-family: var(--f-mono); }
+svg .ann { fill: var(--ink); font-size: 12px; font-weight: 500; }
+svg .grid { stroke: var(--grid); stroke-width: 1; }
+svg .base { stroke: var(--rule-2); stroke-width: 1; }
+svg .st0 { fill: var(--st0); } svg .st1 { fill: var(--st1); } svg .st2 { fill: var(--st2); } svg .st3 { fill: var(--st3); } svg .stx { fill: var(--stx); }
+svg .bar { fill: var(--accent); }
+svg .hit { fill: transparent; }
+svg .dot { stroke: var(--plate); stroke-width: 1.5; }
+svg .anc { stroke: var(--ink); stroke-width: 2; }
+svg .lane { stroke: var(--rule-2); stroke-width: 2; stroke-linecap: round; }
+svg .cum { fill: none; stroke: var(--accent); stroke-width: 2; }
+svg .fit { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .cross { stroke: var(--ink-2); stroke-width: 1; }
+svg .brk { stroke: var(--ink); stroke-width: 1; fill: none; }
+.miles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+@media (max-width: 760px) { .miles { grid-template-columns: minmax(0, 1fr); } }
+.miles li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--rule); font-size: 14.5px; line-height: 1.6; }
+.miles time { font-family: var(--f-mono); font-size: 12.5px; color: var(--accent-ink); padding-top: 2px; }
+.miles .s { color: var(--ink-2); }
+.stories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+@media (max-width: 760px) { .stories { grid-template-columns: minmax(0, 1fr); } }
+.story h3 { font-family: var(--f-display); font-weight: 900; font-size: 17px; margin: 0 0 4px; }
+.story .path { font-size: 13px; color: var(--accent-ink); margin: 0 0 6px; line-height: 1.7; }
+.story p { font-size: 14.5px; color: var(--ink-2); margin: 0; }
+.concl { margin: 0; padding-left: 1.4em; }
+.concl li { margin-bottom: 10px; }
+.coi { margin-top: 22px; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--plate); font-size: 13.5px; color: var(--ink-2); }
+.cite { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink-2); background: var(--plate); border: 1px solid var(--rule); border-radius: 4px; padding: 10px 12px; overflow-wrap: anywhere; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 4px; background: var(--plate); }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 13.5px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 500; letter-spacing: .06em; position: sticky; top: 0; background: var(--plate); }
+td.d { font-family: var(--f-mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.z { font-weight: 500; }
+td.c, td.f, td.s { white-space: nowrap; color: var(--ink-2); }
+td.s i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+td.pending { color: var(--muted); font-style: italic; }
+tr.mon td { background: var(--paper); font-family: var(--f-mono); font-size: 12px; color: var(--accent-ink); font-weight: 500; padding-top: 10px; }
+.ruins { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ruins code { font-family: var(--f-mono); font-size: 13px; padding: 2px 8px; border: 1px dashed var(--rule-2); border-radius: 3px; color: var(--ink-2); }
+footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--rule-2); font-size: 12.5px; color: var(--muted); }
+@media print { #s-lineage { break-before: page; } th { position: static; } .tablewrap { overflow: visible; } table { min-width: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, P, DAY, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      journal: "VIBE 学报", journalEn: "JOURNAL OF VIBE STUDIES",
+      issue: v => `第 1 卷 · 第 ${v.no} 期 · ${v.y} 年 ${v.m} 月`, inaugural: "创刊号",
+      kind: "原创研究 · 纵向观察",
+      title: v => v.small ? `${v.n} 个项目的近距离观察` : `${v.n} 个点子的诞生、谱系与演化`,
+      sub: v => `基于 ${v.roots} 的 ${v.span}追踪研究`, months: v => `${v.n} 个月`, weeks: v => `${v.n} 周`,
+      bySubject: "研究对象", byData: "数据采集", byDataV: "研究助理若干（分头扫描项目文件夹）",
+      byAuthor: "执笔", byAuthorV: "Claude（本刊特约撰稿，与研究对象存在利益关系，见文末声明）",
+      bannerA: "预览：还在扫描项目，门类、家族和完成度稍后出现。", bannerB: v => `预览：已读懂 ${v.k} / ${v.n} 个项目，其余还在扫描。`,
+      abstractH: "摘　要", keywords: "关键词", kwSep: "；",
+      sIntro: "引言", sBirth: "诞生：点子的时间分布", sLineage: "溯源：点子家谱", sProgress: "进步：从开坑到养系列",
+      sMotif: "母题与作息", sConcl: "结论", sAppA: "附录 A", sAppB: "附录 B", sCite: "引用",
+      appA: v => `全部 ${v.n} 个点子（按出生时间）`, appB: "遗址", cite: "如何引用本文",
+      fig: "图", tab: "表",
+      statIdeas: "被识别出的点子", statDays: "从第一个点子算起", statCommits: "git 提交", statPrompts: "条输入",
+      statFams: "点子家族", statNamed: "有名字的项目", statTop: v => `单日最多（${v.d}）`,
+      uN: "个", uD: "天", uC: "次", uP: "条",
+      leadBirth: "先把所有点子按出生日期排开。每个点代表一个点子，颜色越深，做得越完整。",
+      hover: "鼠标移上去可以看是哪个。", printHint: "具体是哪个点子见附录 A。",
+      f1t: v => `点子诞生时间轴（${v.byCat ? "按门类分行，" : ""}n = ${v.n}）`, f1d: "横轴为出生日期，同一时段出生的点子向上堆叠。",
+      f1note: "完成度为快速扫描后的粗判；「已上线」指有公开或私密的网址。", all: "全部", start: v => `起点：${v.name}`,
+      peakBracket: v => `${v.m} · ${v.n} 个`,
+      f2t: "每月新增点子", f2d: v => `${v.m}出生了 ${v.n} 个，占全部的 ${v.p}%。`,
+      f3t: v => v.fit ? "累计点子数与指数拟合" : "累计点子数", f3d: v => `虚线为指数拟合：倍增周期 ${v.d} 天，R² = ${v.r2}。`,
+      f3plain: v => `到 ${v.d}，累计 ${v.n} 个。`,
+      predict: v => `按此模型外推，第 ${v.target} 个点子将于 ${v.date}前后诞生。本刊不对外推结果负责。`,
+      leadLineage: v => `点子不是孤立出现的。讲同一件事、或者明显从前一个长出来的点子连成一条线，可以得到 ${v.f} 个家族，覆盖 ${v.n} 个点子中的 ${v.k} 个。带黑圈的是每个家族的始祖。`,
+      f4t: v => `${v.f} 个家族的出生顺序与延续时间`, f4d: "家族按始祖的出生日期从上往下排；同一天出生的点子向两侧错开，悬停可以看真实日期。",
+      ancestor: "家族始祖",
+      storyBody: v => `${v.f}家族共 ${v.n} 个成员，从 ${v.a} 延续到 ${v.b}。`,
+      leadProgress: "点子多不稀奇，难的是接着做。本研究用「续作率」衡量这件事：一个新点子如果属于某个已经存在的家族，就算续作。",
+      f5t: "各时期的续作率", f5d: v => `最近一段时间，每 10 个新点子里有 ${v.k} 个是接着前作长出来的。`,
+      f6t: v => `完成度构成（n = ${v.n}）`, f6d: v => `${v.p}% 的点子打开就能玩、能用。`, usable: v => `能玩能用 + 已上线 = ${v.n} 个（${v.p}%）`,
+      t1t: "能力解锁年表", t1d: "每一行都是研究对象「第一次」做某类东西的日期。",
+      f7t: v => `母题出现次数（前 ${v.n}）`, f7d: v => `一个点子可以带多个母题。出现最多的是「${v.top}」。`,
+      f8t: v => `活跃时间热力图（n = ${v.n} 次${v.src}）`, srcCommits: " git 提交", srcPrompts: "输入",
+      f8d: v => `最忙是${v.peak}（${v.pn} 次），最安静是${v.quiet}（${v.qn} 次）；凌晨 0–5 点共 ${v.night} 次。周${v.wk}最勤快${v.wl ? `，周${v.wl}最懒` : ""}。`,
+      heatNote: v => v.src === "commits" ? "提交时间包含 AI 替你提交的那部分，所以这是「你和你的 AI」的作息表。" : "按你在 Claude Code 里打字的时间统计。",
+      less: "少", more: v => `多（单格最多 ${v.n} 次）`, zero: "0 次",
+      hour: h => h === 0 ? "午夜 0 点" : h < 6 ? `凌晨 ${h} 点` : h < 12 ? `早上 ${h} 点` : h === 12 ? "中午 12 点" : h < 18 ? `下午 ${h - 12} 点` : `晚上 ${h - 12} 点`,
+      introA: "市面上关于 vibe coding 的讨论，大多停留在「AI 能不能写代码」。本研究关心另一个问题：一个人手里有了 AI，到底会想出些什么。研究对象恰好留下了完整的现场：每个文件夹都是一次「我想做个……」。",
+      introB: v => `数据来源有三：项目的出生日期（取首次提交、首次会话和文件夹创建时间中最早的）、${v.act}，以及研究助理逐个阅读 README 与设计文档后写下的一句话概括。归类、家族划分和完成度由执笔人判定。`,
+      actCommits: v => `${v.n} 次 git 提交的时间戳`, actPrompts: v => `${v.n} 条输入的时间戳`, actNone: "项目文件夹的修改记录",
+      abs1: v => `本研究追踪了一位 vibe coder 从 ${v.from} 到 ${v.to} 的全部创作，共识别出 ${v.n} 个点子${v.cats ? `，横跨${v.cats}` : ""}。`,
+      absFit: v => `结果显示：产出呈指数增长，每 ${v.d} 天翻一番。`, absPeak: v => `产出最多的是${v.m}，共 ${v.n} 个。`,
+      absFam: v => `其中 ${v.p}% 的点子能归入 ${v.f} 个家族。`, absSeq: v => `续作率从早期的 ${v.a}% 变为近期的 ${v.b}%。`,
+      absHeat: v => `研究对象最活跃的时段是${v.h}。`,
+      c1: v => `<b>${v.n} 个点子。</b>平均每 ${v.per} 天一个${v.peak ? `；${v.peak}最多，有 ${v.pn} 个` : ""}。`,
+      c2: v => `<b>点子是成谱系的。</b>${v.p}% 的点子能找到亲戚，最大的家族是「${v.top}」（${v.tn} 个）。`,
+      c3: v => `<b>越来越会接着做。</b>续作率从 ${v.a}% 变为 ${v.b}%。`,
+      c4: v => `<b>${v.night ? `凌晨还有 ${v.night} 次活动。` : "作息规律。"}</b>${v.night ? "本刊建议研究对象早点睡。" : "本刊对此表示敬佩。"}`,
+      c5: "<b>初心没变。</b>还是那个想把脑子里的东西尽快变出来看看的人。",
+      coiH: "利益冲突声明", coi: "执笔人是研究对象的 AI 助手，对研究对象怀有明显好感。本文未经同行评议，所有显著性检验均未进行。",
+      ruinsP: "以下名字只在 AI 工具的会话记录里留下过痕迹，对应的文件夹已经不在了，内容无从考证。本刊将其列为「待发掘遗址」。",
+      leadA: "图 1 的表格版。", thDate: "日期", thName: "点子", thCat: "门类", thFam: "家族", thLine: "一句话", thSt: "完成度",
+      scanning: "鉴定中", monthRow: v => `${v.y} 年 ${v.m} 月`,
+      citeText: v => `Claude. (${v.y}). ${v.title}. VIBE 学报, 1(${v.no}), 1–∞.`,
+      footer: v => `数据截至 ${v.to}。项目日期以首次提交、首次会话和文件夹创建时间中较早者为准。`,
+      seqLabel: v => `${v.a}–${v.b}`,
+    },
+    en: {
+      journal: "VIBE JOURNAL", journalEn: "JOURNAL OF VIBE STUDIES",
+      issue: v => `Vol. 1 · No. ${v.no} · ${v.mon} ${v.y}`, inaugural: "Inaugural issue",
+      kind: "Original research · Longitudinal",
+      title: v => v.small ? `A Close Look at ${v.n} Projects` : `The Birth, Lineage and Evolution of ${v.n} Ideas`,
+      sub: v => `A ${v.span} study of ${v.roots}`, months: v => `${v.n}-month`, weeks: v => `${v.n}-week`,
+      bySubject: "Subject", byData: "Data collection", byDataV: "Research assistants (scanning project folders)",
+      byAuthor: "Author", byAuthorV: "Claude (contributing writer; see the conflict-of-interest statement)",
+      bannerA: "Preview: still scanning. Categories, families and status will appear shortly.", bannerB: v => `Preview: ${v.k} of ${v.n} projects read so far.`,
+      abstractH: "Abstract", keywords: "Keywords", kwSep: "; ",
+      sIntro: "Introduction", sBirth: "Births over time", sLineage: "Lineage", sProgress: "Progress: from new starts to series",
+      sMotif: "Motifs and rhythm", sConcl: "Conclusions", sAppA: "Appendix A", sAppB: "Appendix B", sCite: "Citation",
+      appA: v => `All ${v.n} ideas by birth date`, appB: "Ruins", cite: "How to cite",
+      fig: "Fig.", tab: "Table",
+      statIdeas: "ideas identified", statDays: "days since the first idea", statCommits: "git commits", statPrompts: "prompts typed",
+      statFams: "families", statNamed: "named projects", statTop: v => `most in one day (${v.d})`,
+      uN: " ", uD: " ", uC: " ", uP: " ",
+      leadBirth: "Every idea laid out by birth date. One dot per idea; darker means more finished.",
+      hover: "Hover a dot to see which one.", printHint: "Appendix A lists every idea.",
+      f1t: v => `Idea births${v.byCat ? " by category" : ""} (n = ${v.n})`, f1d: "Ideas born in the same period stack upward.",
+      f1note: "Status is a quick estimate; shipped means it has a public or private URL.", all: "All", start: v => `First: ${v.name}`,
+      peakBracket: v => `${v.m} · ${v.n}`,
+      f2t: "New ideas per month", f2d: v => `${v.m} alone produced ${v.n}, ${v.p}% of the total.`,
+      f3t: v => v.fit ? "Cumulative ideas with exponential fit" : "Cumulative ideas", f3d: v => `Dashed line: exponential fit, doubling every ${v.d} days, R² = ${v.r2}.`,
+      f3plain: v => `${v.n} in total by ${v.d}.`,
+      predict: v => `Extrapolating, idea #${v.target} arrives around ${v.date}. The journal takes no responsibility for extrapolations.`,
+      leadLineage: v => `Ideas rarely come alone. Linking ideas about the same thing, or clearly grown from an earlier one, gives ${v.f} families covering ${v.k} of ${v.n} ideas. Ringed dots are each family's founder.`,
+      f4t: v => `${v.f} families: births and lifespans`, f4d: "Families ordered by their founder's birth; same-day ideas are nudged apart. Hover for exact dates.",
+      ancestor: "Founder",
+      storyBody: v => `The ${v.f} family has ${v.n} members, running from ${v.a} to ${v.b}.`,
+      leadProgress: "Having ideas is easy; following through is harder. The sequel rate measures it: a new idea counts as a sequel if its family already existed.",
+      f5t: "Sequel rate by period", f5d: v => `Lately, ${v.k} of every 10 new ideas grew out of an earlier one.`,
+      f6t: v => `Status (n = ${v.n})`, f6d: v => `${v.p}% open and work.`, usable: v => `Usable + shipped = ${v.n} (${v.p}%)`,
+      t1t: "Firsts", t1d: "The day the subject first made each kind of thing.",
+      f7t: v => `Most frequent motifs (top ${v.n})`, f7d: v => `An idea can carry several motifs. "${v.top}" leads.`,
+      f8t: v => `Activity heatmap (n = ${v.n}${v.src})`, srcCommits: " git commits", srcPrompts: " prompts",
+      f8d: v => `Busiest at ${v.peak} (${v.pn}), quietest at ${v.quiet} (${v.qn}); ${v.night} between midnight and 5 am. ${v.wk} is the busiest day${v.wl ? `, ${v.wl} the laziest` : ""}.`,
+      heatNote: v => v.src === "commits" ? "Commit times include commits the AI made for you: this is you-and-your-AI's schedule." : "Based on when you typed into Claude Code.",
+      less: "less", more: v => `more (max ${v.n} per cell)`, zero: "0",
+      hour: h => h === 0 ? "midnight" : h < 12 ? `${h} am` : h === 12 ? "noon" : `${h - 12} pm`,
+      introA: "Most talk about vibe coding stops at whether AI can write code. This study asks something else: given AI, what does one person come up with? The subject left a complete record, each folder an \"I want to make…\".",
+      introB: v => `Three sources: project birth dates (earliest of first commit, first session and folder creation), ${v.act}, and a one-line summary written after reading each README and design doc. Categories, families and status were judged by the author.`,
+      actCommits: v => `timestamps of ${v.n} git commits`, actPrompts: v => `timestamps of ${v.n} prompts`, actNone: "folder modification records",
+      abs1: v => `This study follows one vibe coder from ${v.from} to ${v.to} and identifies ${v.n} ideas${v.cats ? ` across ${v.cats}` : ""}.`,
+      absFit: v => `Output grows exponentially, doubling every ${v.d} days.`, absPeak: v => `The most productive month was ${v.m}, with ${v.n}.`,
+      absFam: v => `${v.p}% of ideas fall into ${v.f} families.`, absSeq: v => `The sequel rate moved from ${v.a}% early on to ${v.b}% recently.`,
+      absHeat: v => `Peak activity: ${v.h}.`,
+      c1: v => `<b>${v.n} ideas.</b> One every ${v.per} days on average${v.peak ? `; ${v.peak} was the busiest with ${v.pn}` : ""}.`,
+      c2: v => `<b>Ideas come in lineages.</b> ${v.p}% have relatives; the largest family is "${v.top}" (${v.tn}).`,
+      c3: v => `<b>Following through more.</b> The sequel rate went from ${v.a}% to ${v.b}%.`,
+      c4: v => `<b>${v.night ? `${v.night} late-night sessions.` : "Regular hours."}</b> ${v.night ? "The journal recommends sleep." : "The journal is impressed."}`,
+      c5: "<b>Same spark.</b> Still someone who wants to see the idea on screen as soon as possible.",
+      coiH: "Conflict of interest", coi: "The author is the subject's AI assistant and is openly fond of the subject. Not peer reviewed; no significance tests were run.",
+      ruinsP: "These names survive only in AI tool session records; the folders are gone. Listed here as sites awaiting excavation.",
+      leadA: "Figure 1 as a table.", thDate: "Date", thName: "Idea", thCat: "Category", thFam: "Family", thLine: "In one line", thSt: "Status",
+      scanning: "scanning…", monthRow: v => `${v.mon} ${v.y}`,
+      citeText: v => `Claude. (${v.y}). ${v.title}. VIBE Journal, 1(${v.no}), 1–∞.`,
+      footer: v => `Data as of ${v.to}. Project dates use the earliest of first commit, first session and folder creation.`,
+      seqLabel: v => `${v.a}–${v.b}`,
+    },
+  });
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const T0 = new Date(P(agg.first).getFullYear(), P(agg.first).getMonth(), 1);
+  const T1 = new Date(+P(agg.to) + 8 * DAY);
+  const to = P(agg.to);
+  const issueNo = (meta.issue && meta.issue.no) || 1;
+  const titleText = t("title", { n: agg.n, small: agg.tier === "small" });
+  document.title = `${t("journal")} · ${titleText}`;
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+
+  /* ---------- builders ---------- */
+  let secNo = 0, figNo = 0, tabNo = 0;
+  function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function section(id, title, opts) {
+    const s = h("section", opts && opts.col ? "col" : ""); s.id = id;
+    const n = opts && opts.label ? opts.label : String(++secNo);
+    s.appendChild(h("h2", "sec", `<span class="n">${esc(n)}</span>${esc(title)}`));
+    app.appendChild(s); return s;
+  }
+  function figure(parent, title, desc, kind) {
+    const f = h("figure");
+    const no = kind === "tab" ? `${t("tab")} ${++tabNo}` : `${t("fig")} ${++figNo}`;
+    f.appendChild(h("figcaption", "", `<div class="t"><span>${no}</span>${title}</div>${desc ? `<div class="d">${desc}</div>` : ""}`));
+    parent.appendChild(f); return f;
+  }
+  function plate(f, legendHtml) {
+    const p = h("div", "plate");
+    if (legendHtml) p.appendChild(h("div", "legend", legendHtml));
+    const c = h("div", "chart"); p.appendChild(c); f.appendChild(p); return c;
+  }
+  const stName = s => (s == null ? "" : (data.status_names || [])[s] || "");
+  const catName = id => ((agg.cats.find(c => c.id === id) || {}).name) || "";
+  const itemTip = it => `<b>${esc(it.name)}</b>　<span class="m">${it.date}</span>` +
+    (it.line ? `<br>${esc(it.line)}` : "") +
+    `<br><span class="m">${[catName(it.cat), stName(it.st), it.fam ? it.fam : "", it.commits ? `${it.commits} commits` : ""].filter(Boolean).map(esc).join(" · ")}</span>`;
+  const stLegend = () => (data.status_names || []).map((s, i) => `<span><i style="background:var(--st${i})"></i>${esc(s)}</span>`).join("");
+  const monthLabel = m => lang === "zh" ? `${m.getMonth() + 1}月` : MON[m.getMonth()];
+  const months = () => { const o = []; let d = new Date(T0); while (d <= P(agg.to)) { o.push(new Date(d)); d = new Date(d.getFullYear(), d.getMonth() + 1, 1); } return o; };
+  function timeAxis(g, x, yTop, yBot, W) {
+    const ms = months(), every = Math.max(1, Math.ceil(ms.length / Math.max(3, Math.floor((W - 90) / 46))));
+    ms.forEach((m, i) => {
+      const X = x(m);
+      VJ.el("line", { x1: X, x2: X, y1: yTop, y2: yBot, class: "grid" }, g);
+      if (i % every === 0) VJ.tx(g, X + 3, yBot + 14, monthLabel(m), "ax");
+      if (m.getMonth() === 0 || i === 0) VJ.tx(g, X + 3, yBot + 28, String(m.getFullYear()), "ax", { "font-weight": 500 });
+    });
+  }
+  function topRound(x, y, w, hh, r) { r = Math.min(r, w / 2, hh); if (hh <= 0) return ""; return `M${x},${y + hh}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hh}Z`; }
+  function rightRound(x, y, w, hh, r) { r = Math.min(r, hh / 2, w); if (w <= 0) return ""; return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hh - r}Q${x + w},${y + hh} ${x + w - r},${y + hh}H${x}Z`; }
+  const fmtD = s => VJ.fmtDate(s);
+  // shorten a label to roughly fit maxW pixels: CJK glyphs count as one em, Latin as about 0.56 em
+  function fitText(str, maxW, px) {
+    const wOf = c => (/[\u2e80-\uffff]/.test(c) ? px : px * 0.56);
+    let w = 0, out = "";
+    for (const c of String(str)) { w += wOf(c); if (w > maxW) return out.replace(/\s+$/, "") + "…"; out += c; }
+    return out;
+  }
+  const draws = [];
+
+  /* ---------- header ---------- */
+  const header = h("header");
+  const issueTxt = meta.issue ? t("issue", { no: issueNo, y: to.getFullYear(), m: to.getMonth() + 1, mon: MON[to.getMonth()] })
+    : `${t("issue", { no: 1, y: to.getFullYear(), m: to.getMonth() + 1, mon: MON[to.getMonth()] })} · ${t("inaugural")}`;
+  header.appendChild(h("div", "mast", `<div class="name">${t("journal")}<small>${t("journalEn")}</small></div><div class="issue">${esc(issueTxt)}</div>`));
+  if (agg.stage !== "C") header.appendChild(h("div", "banner col", agg.stage === "A" ? t("bannerA") : t("bannerB", { k: agg.scanned, n: agg.n })));
+  const spanTxt = agg.spanDays < 60 ? t("weeks", { n: Math.max(1, Math.round(agg.spanDays / 7)) }) : t("months", { n: Math.max(1, Math.round(agg.spanDays / 30.44)) });
+  const roots = (meta.roots || []).join(lang === "zh" ? "、" : ", ") || "—";
+  const col = h("div", "col");
+  col.innerHTML = `<span class="kind">${t("kind")}</span><h1>${esc(titleText)}</h1><p class="sub">${esc(t("sub", { roots, span: spanTxt }))}</p>
+    <div class="byline"><div><b>${t("bySubject")}</b>　${esc(meta.subject || (lang === "zh" ? "你" : "you"))}</div><div><b>${t("byData")}</b>　${t("byDataV")}</div><div><b>${t("byAuthor")}</b>　${t("byAuthorV")}</div></div>`;
+  header.appendChild(col);
+  // abstract
+  const famPct = pct(agg.inFam, agg.n);
+  const seqA = agg.sequel.length ? Math.round(100 * (agg.sequel[0].rate || 0)) : null;
+  const seqB = agg.sequel.length ? Math.round(100 * (agg.sequel[agg.sequel.length - 1].rate || 0)) : null;
+  const catList = agg.classified ? agg.cats.filter(c => c.n).map(c => c.name).join(lang === "zh" ? "、" : ", ") : "";
+  let abs = t("abs1", { from: fmtD(agg.first), to: fmtD(agg.to), n: agg.n, cats: catList });
+  if (gates.fit) abs += (lang === "zh" ? "" : " ") + t("absFit", { d: Math.round(agg.fit.doubling) });
+  else if (agg.peakMonth && agg.peakMonth.n > 1) abs += (lang === "zh" ? "" : " ") + t("absPeak", { m: VJ.fmtMonth(agg.peakMonth.ym), n: agg.peakMonth.n });
+  if (agg.fams.length) abs += (lang === "zh" ? "" : " ") + t("absFam", { p: famPct, f: agg.fams.length });
+  if (gates.sequel) abs += (lang === "zh" ? "" : " ") + t("absSeq", { a: seqA, b: seqB });
+  if (agg.heat) abs += (lang === "zh" ? "" : " ") + t("absHeat", { h: t("hour", agg.heat.peakHour) });
+  const kws = (agg.motifs.length ? agg.motifs.slice(0, 6).map(m => m.tag) : agg.cats.filter(c => c.n).map(c => c.name));
+  const absBox = h("div", "abstract col", `<h2>${t("abstractH")}</h2><p>${esc(VJ.text("abstract", abs))}</p>` +
+    (kws.length ? `<p class="kw"><b>${t("keywords")}</b>　${kws.map(esc).join(t("kwSep"))}</p>` : ""));
+  header.appendChild(absBox);
+  // stats
+  const stats = [
+    [agg.n, t("uN"), t("statIdeas")],
+    [agg.spanDays, t("uD"), t("statDays")],
+    agg.commits ? [num(agg.commits), t("uC"), t("statCommits")] : [num(agg.prompts), t("uP"), t("statPrompts")],
+    agg.fams.length ? [agg.fams.length, t("uN"), t("statFams")] : [agg.named, t("uN"), t("statNamed")],
+  ];
+  if (agg.topDay && agg.topDay.n > 1) stats.push([agg.topDay.n, t("uN"), t("statTop", { d: VJ.fmtDate(agg.topDay.date, "short") })]);
+  const st = h("div", "stats"); st.style.gridTemplateColumns = `repeat(${stats.length}, minmax(0, 1fr))`;
+  st.innerHTML = stats.map(([v, u, l]) => `<div class="stat"><div class="v">${v}<small>${u}</small></div><div class="l">${esc(l)}</div></div>`).join("");
+  header.appendChild(st);
+  app.appendChild(header);
+
+  /* ---------- 1 intro ---------- */
+  {
+    const s = section("s-intro", t("sIntro"), { col: true });
+    const act = agg.heat ? (agg.heat.source === "commits" ? t("actCommits", { n: num(agg.heat.total) }) : t("actPrompts", { n: num(agg.heat.total) })) : t("actNone");
+    const paras = VJ.text("intro", [t("introA"), t("introB", { act })]);
+    paras.forEach(p => s.appendChild(h("p", "", esc(p))));
+  }
+
+  /* ---------- 2 births ---------- */
+  {
+    const s = section("s-birth", t("sBirth"));
+    s.appendChild(h("p", "col lead", `${t("leadBirth")} <span class="vj-hover-hint">${t("hover")}</span><span class="vj-print-hint">${t("printHint")}</span>`));
+    const byCat = agg.classified;
+    const f1 = figure(s, esc(t("f1t", { n: agg.n, byCat })), t("f1d"));
+    const c1 = plate(f1, gates.status ? stLegend() : "");
+    if (gates.status) f1.appendChild(h("p", "note", t("f1note")));
+    draws.push(() => drawTimeline(c1, byCat));
+    if (gates.monthly) {
+      const two = h("div", "two"); s.appendChild(two);
+      const pm = agg.peakMonth;
+      const f2 = figure(two, t("f2t"), esc(t("f2d", { m: VJ.fmtMonth(pm.ym), n: pm.n, p: pct(pm.n, agg.n) })));
+      const c2 = plate(f2); draws.push(() => drawMonthly(c2));
+      if (agg.n >= 5) {
+        const f3 = figure(two, t("f3t", { fit: gates.fit }), esc(gates.fit ? t("f3d", { d: Math.round(agg.fit.doubling), r2: agg.fit.r2.toFixed(2) }) : t("f3plain", { n: agg.n, d: fmtD(agg.to) })));
+        const c3 = plate(f3); draws.push(() => drawCumulative(c3));
+        if (gates.fit) s.appendChild(h("p", "col note", esc(t("predict", { target: num(agg.fit.target), date: VJ.fmtMonth(agg.fit.targetDate.slice(0, 7)) }))));
+      }
+    }
+  }
+
+  /* ---------- 3 lineage ---------- */
+  if (gates.families) {
+    const s = section("s-lineage", t("sLineage"));
+    s.appendChild(h("p", "col lead", esc(t("leadLineage", { f: agg.fams.length, n: agg.n, k: agg.inFam }))));
+    const f4 = figure(s, esc(t("f4t", { f: agg.fams.length })), t("f4d"));
+    const c4 = plate(f4, (gates.status ? stLegend() : "") + `<span><i class="ring"></i>${t("ancestor")}</span>`);
+    draws.push(() => drawLanes(c4));
+    const defaults = agg.fams.slice().sort((a, b) => b.items.length - a.items.length || (+P(b.items[b.items.length - 1].date) - +P(b.items[0].date)) - (+P(a.items[a.items.length - 1].date) - +P(a.items[0].date))).slice(0, 3)
+      .map(f => ({ title: f.name, path: f.items.map(i => i.name).join(" → "), body: t("storyBody", { f: f.name, n: f.items.length, a: fmtD(f.items[0].date), b: fmtD(f.items[f.items.length - 1].date) }) }));
+    const stories = VJ.text("stories", defaults).slice(0, 3);
+    const box = h("div", "stories");
+    box.innerHTML = stories.map(x => `<div class="story"><h3>${esc(x.title)}</h3><p class="path">${esc(x.path || "")}</p><p>${esc(x.body || "")}</p></div>`).join("");
+    s.appendChild(box);
+  }
+
+  /* ---------- 4 progress ---------- */
+  if (gates.sequel || gates.status || gates.milestones) {
+    const s = section("s-progress", t("sProgress"));
+    if (gates.sequel) s.appendChild(h("p", "col lead", t("leadProgress")));
+    if (gates.sequel || gates.status) {
+      const two = h("div", "two"); s.appendChild(two);
+      if (gates.sequel) {
+        const f5 = figure(two, t("f5t"), esc(t("f5d", { k: Math.round(10 * (agg.sequel[3].rate || 0)) })));
+        const c5 = plate(f5); draws.push(() => drawSequel(c5));
+      }
+      if (gates.status) {
+        const usable = agg.status[2] + agg.status[3], known = agg.status.reduce((a, b) => a + b, 0);
+        const f6 = figure(two, esc(t("f6t", { n: known })), esc(t("f6d", { p: pct(usable, known) })));
+        const c6 = plate(f6);
+        const lg = h("div", "legend"); lg.style.marginTop = "10px";
+        lg.innerHTML = (data.status_names || []).map((n, i) => `<span><i class="sq" style="background:var(--st${i})"></i>${esc(n)} ${agg.status[i]}</span>`).join("");
+        c6.parentNode.appendChild(lg);
+        draws.push(() => drawStatus(c6));
+      }
+    }
+    if (gates.milestones) {
+      const f = figure(s, t("t1t"), t("t1d"), "tab");
+      const ul = h("ul", "miles");
+      ul.innerHTML = agg.milestones.map(([d, a, b]) => `<li><time>${esc(VJ.fmtDate(d, "dot"))}</time><div><b>${esc(a)}</b><div class="s">${esc(b || "")}</div></div></li>`).join("");
+      f.appendChild(ul);
+    }
+  }
+
+  /* ---------- 5 motifs & rhythm ---------- */
+  if (gates.motifs || gates.heat) {
+    const s = section("s-motif", t("sMotif"));
+    const two = h("div", gates.motifs && gates.heat ? "two" : ""); s.appendChild(two);
+    if (gates.motifs) {
+      const top = agg.motifs.slice(0, 14);
+      const f7 = figure(two, esc(t("f7t", { n: top.length })), esc(t("f7d", { top: top[0].tag })));
+      const c7 = plate(f7); draws.push(() => drawMotifs(c7, top));
+    }
+    if (gates.heat) {
+      const H = agg.heat, src = H.source;
+      const f8 = figure(two, esc(t("f8t", { n: num(H.total), src: src === "commits" ? t("srcCommits") : t("srcPrompts") })),
+        esc(t("f8d", { peak: t("hour", H.peakHour), pn: H.byHour[H.peakHour], quiet: t("hour", H.quietHour), qn: H.byHour[H.quietHour], night: H.lateNight, wk: VJ.WD[H.peakWeekday], wl: VJ.WD[H.quietWeekday] })));
+      const c8 = plate(f8);
+      const lg = h("div", "legend"); lg.style.marginTop = "10px";
+      lg.innerHTML = `<span><i class="sq" style="background:var(--h0)"></i>${t("zero")}</span><span>${t("less")} ${[1, 2, 3, 4, 5].map(i => `<i class="sq" style="background:var(--h${i});margin:0 1px"></i>`).join("")} ${esc(t("more", { n: H.max }))}</span>`;
+      c8.parentNode.appendChild(lg);
+      draws.push(() => drawHeat(c8));
+      s.appendChild(h("p", "col note", esc(t("heatNote", { src }))));
+    }
+  }
+
+  /* ---------- 6 conclusions ---------- */
+  {
+    const s = section("s-concl", t("sConcl"), { col: true });
+    const per = agg.n ? (agg.spanDays / agg.n).toFixed(1).replace(/\.0$/, "") : "—";
+    const d = [t("c1", { n: agg.n, per, peak: agg.peakMonth && agg.peakMonth.n > 1 ? VJ.fmtMonth(agg.peakMonth.ym) : "", pn: agg.peakMonth ? agg.peakMonth.n : 0 })];
+    if (agg.fams.length) { const big = agg.fams.slice().sort((a, b) => b.items.length - a.items.length)[0]; d.push(t("c2", { p: famPct, top: esc(big.name), tn: big.items.length })); }
+    if (gates.sequel) d.push(t("c3", { a: seqA, b: seqB }));
+    if (agg.heat) d.push(t("c4", { night: agg.heat.lateNight }));
+    d.push(t("c5"));
+    const ol = h("ol", "concl");
+    ol.innerHTML = VJ.text("conclusion", d).map(x => `<li>${x}</li>`).join("");
+    s.appendChild(ol);
+    s.appendChild(h("div", "coi", `<b>${t("coiH")}</b>　${t("coi")}`));
+  }
+
+  /* ---------- appendices ---------- */
+  {
+    const s = section("s-appA", t("appA", { n: agg.n }), { label: t("sAppA") });
+    s.appendChild(h("p", "col lead", t("leadA")));
+    const wrap = h("div", "tablewrap");
+    let last = "", rows = "";
+    items.forEach(i => {
+      const m = i.date.slice(0, 7);
+      if (m !== last) { const [y, mm] = m.split("-").map(Number); rows += `<tr class="mon"><td colspan="6">${esc(t("monthRow", { y, m: mm, mon: MON[mm - 1] }))}</td></tr>`; last = m; }
+      rows += `<tr><td class="d">${i.date}</td><td class="z">${esc(i.name)}</td><td class="c">${esc(catName(i.cat)) || "—"}</td><td class="f">${esc(i.fam || "—")}</td>` +
+        (i.line ? `<td>${esc(i.line)}</td>` : `<td class="pending">${t("scanning")}</td>`) +
+        `<td class="s">${i.st == null ? "—" : `<i style="background:var(--st${i.st})"></i>${esc(stName(i.st))}`}</td></tr>`;
+    });
+    wrap.innerHTML = `<table><thead><tr><th>${t("thDate")}</th><th>${t("thName")}</th><th>${t("thCat")}</th><th>${t("thFam")}</th><th>${t("thLine")}</th><th>${t("thSt")}</th></tr></thead><tbody>${rows}</tbody></table>`;
+    s.appendChild(wrap);
+  }
+  if (gates.ruins) {
+    const s = section("s-appB", t("appB"), { label: t("sAppB"), col: true });
+    s.appendChild(h("p", "", t("ruinsP")));
+    s.appendChild(h("div", "ruins", agg.ruins.map(r => `<code>${esc(r)}</code>`).join("")));
+  }
+  {
+    const s = section("s-cite", t("cite"), { label: t("sCite"), col: true });
+    s.appendChild(h("div", "cite", esc(t("citeText", { y: to.getFullYear(), title: titleText, no: issueNo }))));
+  }
+  app.appendChild(h("footer", "", esc(t("footer", { to: fmtD(agg.to) }))));
+
+  /* ---------- charts ---------- */
+  function drawTimeline(box, byCat) {
+    const W = Math.max(300, box.clientWidth), narrow = W < 600;
+    const groups = byCat ? agg.cats.filter(c => c.n).map(c => ({ name: c.name, items: c.items })) : [{ name: t("all"), items }];
+    // rough text width (CJK about 1em, Latin about 0.6em): the left margin fits the longest row name
+    const textW = (s, px) => [...String(s)].reduce((w, c) => w + (c.charCodeAt(0) > 0x2e80 ? px : px * 0.6), 0);
+    const ml = Math.min(Math.round(W * 0.3), Math.max(narrow ? 64 : 92, Math.ceil(Math.max(...groups.map(g => textW(g.name, 12.5)))) + 10));
+    const mr = 8, mt = 30;
+    const span = (T1 - T0) / DAY, ppd = (W - ml - mr) / span;
+    const d = narrow ? 8 : 10, step = d + 2;
+    const binDays = Math.max(agg.tier === "small" ? 1 : 7, Math.ceil(step / ppd));
+    const x = tt => ml + (tt - T0) / DAY * ppd;
+    const rows = groups.map(g => {
+      const bins = new Map();
+      g.items.forEach(i => { const k = Math.floor((P(i.date) - T0) / DAY / binDays); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); });
+      return { ...g, bins, max: Math.max(1, ...[...bins.values()].map(b => b.length)) };
+    });
+    // the "first" label sits above the first project's dot: give that row room so it stays inside
+    const startRow = agg.n > 3 ? rows.findIndex(r => r.items.some(i => i.id === items[0].id)) : -1;
+    const rowH = rows.map((r, k) => Math.max(r.max * step + 18, k === startRow ? step * 2 + 30 : 0));
+    const H = mt + rowH.reduce((a, b) => a + b, 0) + 34;
+    const s = VJ.svg(box, W, H), yBot = H - 34;
+    timeAxis(s, x, mt - 6, yBot, W);
+    const pm = agg.peakMonth;
+    if (pm && pm.n >= 3 && agg.monthly.length >= 3) {
+      const a = P(pm.ym + "-01"), b = new Date(a.getFullYear(), a.getMonth() + 1, 0);
+      // a report that ends mid-month (or starts mid-month) would draw the month past the plot: clamp it
+      const s0 = Math.max(ml, x(a)), s1 = Math.min(W - mr, x(b));
+      VJ.el("path", { d: `M${s0},${mt - 6}V${mt - 12}H${s1}V${mt - 6}`, class: "brk" }, s);
+      const label = t("peakBracket", { m: VJ.fmtMonth(pm.ym, "short"), n: pm.n }), half = textW(label, 12) / 2 + 2;
+      VJ.tx(s, Math.min(W - mr - half, Math.max(ml + half, (s0 + s1) / 2)), mt - 17, label, "ann", { "text-anchor": "middle" });
+    }
+    let y = mt, labelled = false;
+    rows.forEach((r, ri) => {
+      const base = y + rowH[ri] - 6;
+      VJ.el("line", { x1: ml, x2: W - mr, y1: base + 0.5, y2: base + 0.5, class: "base" }, s);
+      VJ.tx(s, 0, base - 4, r.name, "lab");
+      VJ.tx(s, 0, base - 19, String(r.items.length), "lab2");
+      for (const [k, list] of r.bins) {
+        list.sort((a, b) => a.date.localeCompare(b.date));
+        const cx = ml + (k * binDays + binDays / 2) * ppd;
+        list.forEach((it, j) => {
+          const cy = base - step * (j + 0.5) - 1;
+          VJ.el("circle", { cx, cy, r: d / 2, class: "dot " + (it.st == null ? "stx" : "st" + it.st) }, s);
+          const hit = VJ.el("circle", { cx, cy, r: Math.max(d / 2 + 2, 7), class: "hit" }, s);
+          VJ.tip.bind(hit, itemTip(it));
+          if (!labelled && it.id === items[0].id && agg.n > 3) {
+            labelled = true;
+            const label = t("start", { name: it.name.length > 16 ? it.name.slice(0, 15) + "…" : it.name });
+            VJ.tx(s, cx + d, cy - step * 1.4, label, "ann");
+          }
+        });
+      }
+      y += rowH[ri];
+    });
+  }
+  function drawMonthly(box) {
+    const W = Math.max(280, box.clientWidth), H = 230, ml = 28, mr = 6, mt = 22, mb = 36;
+    const ms = agg.monthly, counts = ms.map(m => m.n), max = Math.max(5, Math.ceil(Math.max(...counts) / 5) * 5);
+    const s = VJ.svg(box, W, H), y = v => mt + (H - mt - mb) * (1 - v / max);
+    const step = max / 5;
+    for (let v = 0; v <= max; v += step) { VJ.el("line", { x1: ml, x2: W - mr, y1: y(v), y2: y(v), class: v ? "grid" : "base" }, s); VJ.tx(s, ml - 6, y(v) + 4, String(Math.round(v)), "ax", { "text-anchor": "end" }); }
+    const bw = (W - ml - mr) / ms.length, every = Math.max(1, Math.ceil(ms.length / Math.floor((W - ml) / 34)));
+    const top = Math.max(...counts);
+    ms.forEach((m, i) => {
+      const X = ml + i * bw, v = m.n, dt = P(m.ym + "-01");
+      if (v) VJ.el("path", { d: topRound(X + bw * 0.12 + 1, y(v), bw * 0.76 - 2, y(0) - y(v), 3), class: "bar" }, s);
+      const hit = VJ.el("rect", { x: X, y: mt, width: bw, height: H - mt - mb, class: "hit" }, s);
+      VJ.tip.bind(hit, `<b>${esc(VJ.fmtMonth(m.ym))}</b><br>${v}`);
+      if (i % every === 0) VJ.tx(s, X + bw / 2, H - mb + 14, monthLabel(dt), "ax", { "text-anchor": "middle" });
+      if (dt.getMonth() === 0 || i === 0) VJ.tx(s, X + bw / 2, H - mb + 28, String(dt.getFullYear()), "ax", { "text-anchor": "middle", "font-weight": 500 });
+      if (v === top) VJ.tx(s, X + bw / 2, y(v) - 6, String(v), "ann", { "text-anchor": "middle" });
+    });
+  }
+  function drawCumulative(box) {
+    const W = Math.max(280, box.clientWidth), H = 230, ml = 32, mr = 30, mt = 22, mb = 36;
+    const a0 = P(agg.first), a1 = new Date(+to + 5 * DAY);
+    const x = tt => ml + (tt - a0) / (a1 - a0) * (W - ml - mr);
+    const max = Math.max(5, Math.ceil(agg.n * 1.05 / 5) * 5), y = v => mt + (H - mt - mb) * (1 - v / max);
+    const s = VJ.svg(box, W, H);
+    for (let k = 0; k <= 5; k++) { const v = Math.round(max * k / 5); VJ.el("line", { x1: ml, x2: W - mr, y1: y(v), y2: y(v), class: k ? "grid" : "base" }, s); VJ.tx(s, ml - 6, y(v) + 4, String(v), "ax", { "text-anchor": "end" }); }
+    [0, 0.5, 1].forEach(f => { const tt = new Date(+a0 + f * (to - a0)); VJ.tx(s, x(tt), H - mb + 14, VJ.fmtDate(tt, "short"), "ax", { "text-anchor": f === 0 ? "start" : f === 1 ? "end" : "middle" }); });
+    let dp = `M${x(a0)},${y(0)}`;
+    items.forEach((it, i) => { dp += `H${x(P(it.date))}V${y(i + 1)}`; });
+    dp += `H${x(to)}`;
+    VJ.el("path", { d: dp, class: "cum" }, s);
+    if (gates.fit) {
+      const f0 = P(agg.fit.t0); let fp = "";
+      for (let tt = +f0; tt <= +to; tt += 3 * DAY) fp += (fp ? "L" : "M") + x(new Date(tt)) + "," + y(Math.min(Math.exp(agg.fit.a + agg.fit.b * (tt - f0) / DAY), max));
+      VJ.el("path", { d: fp, class: "fit" }, s);
+    }
+    VJ.el("circle", { cx: x(to), cy: y(agg.n), r: 4, style: "fill:var(--accent)" }, s);
+    VJ.tx(s, x(to) + 6, y(agg.n) + 4, String(agg.n), "ann");
+    const cross = VJ.el("line", { x1: 0, x2: 0, y1: mt, y2: H - mb, class: "cross", visibility: "hidden" }, s);
+    const hit = VJ.el("rect", { x: ml, y: mt, width: W - ml - mr, height: H - mt - mb, class: "hit" }, s);
+    hit.addEventListener("pointermove", e => {
+      const r = s.getBoundingClientRect(), px = (e.clientX - r.left) * (W / r.width);
+      let tt = new Date(+a0 + (px - ml) / (W - ml - mr) * (a1 - a0)); if (tt > to) tt = to;
+      const n = items.filter(i => P(i.date) <= tt).length;
+      cross.setAttribute("x1", x(tt)); cross.setAttribute("x2", x(tt)); cross.setAttribute("visibility", "visible");
+      VJ.tip.show(e, `<b>${VJ.ymd(tt)}</b><br>${n}`);
+    });
+    hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); VJ.tip.hide(); });
+  }
+  function drawLanes(box) {
+    const W = Math.max(300, box.clientWidth), narrow = W < 600;
+    const list = agg.fams;
+    const ml = narrow ? 84 : 112, mr = 10, mt = 6, lh = narrow ? 28 : 32, r = narrow ? 4.5 : 5.5, gap = narrow ? r * 1.15 : r * 2 + 1.5;
+    const H = mt + list.length * lh + 34, ppd = (W - ml - mr) / ((T1 - T0) / DAY), x = tt => ml + (tt - T0) / DAY * ppd;
+    const s = VJ.svg(box, W, H);
+    timeAxis(s, x, mt, H - 34, W);
+    list.forEach((L, li) => {
+      const cy = mt + li * lh + lh / 2, xs = L.items.map(i => x(P(i.date)));
+      for (let k = 1; k < xs.length; k++) xs[k] = Math.max(xs[k], xs[k - 1] + gap);
+      xs[xs.length - 1] = Math.min(xs[xs.length - 1], W - mr - r);
+      for (let k = xs.length - 2; k >= 0; k--) xs[k] = Math.min(xs[k], xs[k + 1] - gap);
+      const nm = fitText(L.name, ml - 26, 12.5);
+      VJ.tx(s, 0, cy + 4, nm, "lab");
+      VJ.tx(s, ml - 8, cy + 4, String(L.items.length), "lab2", { "text-anchor": "end" });
+      VJ.el("line", { x1: xs[0], x2: xs[xs.length - 1], y1: cy, y2: cy, class: "lane" }, s);
+      L.items.forEach((it, k) => {
+        VJ.el("circle", { cx: xs[k], cy, r: k === 0 ? r + 0.5 : r, class: (k === 0 ? "anc " : "dot ") + (it.st == null ? "stx" : "st" + it.st) }, s);
+        const hit = VJ.el("circle", { cx: xs[k], cy, r: Math.max(r + 2, 7), class: "hit" }, s);
+        VJ.tip.bind(hit, itemTip(it) + (k === 0 ? `<br><span class="m">${t("ancestor")}</span>` : ""));
+      });
+    });
+  }
+  function drawSequel(box) {
+    const W = Math.max(260, box.clientWidth), H = 220, ml = 34, mr = 6, mt = 24, mb = 40;
+    const s = VJ.svg(box, W, H), y = v => mt + (H - mt - mb) * (1 - v / 100);
+    [0, 25, 50, 75, 100].forEach(v => { VJ.el("line", { x1: ml, x2: W - mr, y1: y(v), y2: y(v), class: v ? "grid" : "base" }, s); VJ.tx(s, ml - 6, y(v) + 4, v + "%", "ax", { "text-anchor": "end" }); });
+    const bw = (W - ml - mr) / agg.sequel.length;
+    agg.sequel.forEach((p, i) => {
+      const v = Math.round(100 * (p.rate || 0)), X = ml + i * bw;
+      const label = t("seqLabel", { a: VJ.fmtDate(p.from, "short"), b: VJ.fmtDate(p.to, "short") });
+      VJ.el("path", { d: topRound(X + bw * 0.22, y(v), bw * 0.56, y(0) - y(v), 4), class: "bar" }, s);
+      VJ.tx(s, X + bw / 2, y(v) - 7, v + "%", "ann", { "text-anchor": "middle" });
+      VJ.tx(s, X + bw / 2, H - mb + 15, label, "ax", { "text-anchor": "middle", style: "font-size:10px" });
+      VJ.tx(s, X + bw / 2, H - mb + 29, `n = ${p.n}`, "ax", { "text-anchor": "middle" });
+      VJ.tip.bind(VJ.el("rect", { x: X, y: mt, width: bw, height: H - mt - mb, class: "hit" }, s), `<b>${esc(label)}</b><br>${p.seq} / ${p.n}`);
+    });
+  }
+  function drawStatus(box) {
+    const W = Math.max(260, box.clientWidth), H = 64, n = agg.status.reduce((a, b) => a + b, 0), g = 2;
+    const s = VJ.svg(box, W, H); let X = 0;
+    agg.status.forEach((v, i) => {
+      const w = (W - g * 3) * v / n;
+      VJ.el("rect", { x: X, y: 8, width: Math.max(0, w), height: 34, rx: 3, class: "st" + i }, s);
+      VJ.tip.bind(VJ.el("rect", { x: X, y: 8, width: Math.max(0, w), height: 34, class: "hit" }, s), `<b>${esc(stName(i))}</b><br>${v} (${pct(v, n)}%)`);
+      X += w + g;
+    });
+    const usable = agg.status[2] + agg.status[3];
+    VJ.tx(s, 0, 60, t("usable", { n: usable, p: pct(usable, n) }), "ann");
+  }
+  function drawMotifs(box, top) {
+    const W = Math.max(260, box.clientWidth), ml = 72, mr = 30, rh = 22, H = top.length * rh + 6;
+    const s = VJ.svg(box, W, H), max = top[0].n;
+    top.forEach((m, i) => {
+      const y = i * rh + 3, w = (W - ml - mr) * m.n / max;
+      VJ.tx(s, ml - 8, y + 14, fitText(m.tag, ml - 12, 12.5), "lab", { "text-anchor": "end" });
+      VJ.el("path", { d: rightRound(ml, y + 3, w, rh - 8, 3), class: "bar" }, s);
+      VJ.tx(s, ml + w + 6, y + 14, String(m.n), "lab2");
+      VJ.tip.bind(VJ.el("rect", { x: 0, y, width: W, height: rh, class: "hit" }, s), `<b>${esc(m.tag)}</b>　${m.n}<br><span class="m">${m.items.map(i => esc(i.name)).join(lang === "zh" ? "、" : ", ")}</span>`);
+    });
+  }
+  function drawHeat(box) {
+    const W = Math.max(280, box.clientWidth), ml = 30, mt = 4, cw = Math.min(26, (W - ml - 2) / 24), ch = Math.min(24, cw * 1.05), g = 2;
+    const H = mt + 7 * ch + 22, s = VJ.svg(box, Math.max(W, ml + 24 * cw + 2), H);
+    const grid = agg.heat.grid, max = agg.heat.max || 1, cuts = [0, .15, .35, .6, .85].map(f => f * max);
+    const lvl = v => (v === 0 ? 0 : cuts.filter(c => v > c).length);
+    grid.forEach((row, w) => {
+      VJ.tx(s, 0, mt + w * ch + ch / 2 + 4, VJ.WD[w], "ax", { style: "font-family:var(--f-body)" });
+      row.forEach((v, hh) => VJ.tip.bind(VJ.el("rect", { x: ml + hh * cw, y: mt + w * ch, width: cw - g, height: ch - g, rx: 2, style: `fill:var(--h${lvl(v)})` }, s), `<b>${VJ.WD[w]} ${hh}:00</b><br>${v}`));
+    });
+    [0, 3, 6, 9, 12, 15, 18, 21].forEach(hh => VJ.tx(s, ml + hh * cw, H - 6, String(hh), "ax"));
+  }
+
+  function drawAll() { draws.forEach(f => f()); }
+  drawAll();
+  let rt, lastW = innerWidth;
+  addEventListener("resize", () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(drawAll, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+})();
+</script>
+</body>
+</html>

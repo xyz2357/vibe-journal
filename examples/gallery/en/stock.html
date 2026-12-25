@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE Index</title>
+<!--
+  Style: stock (a dark trading terminal for your own VIBE index).
+  Text slots (all optional, each has a data-driven default):
+    note     string | string[]   analyst research note under the rating (plain text, one paragraph per entry)
+    ticker   string[]            extra news lines placed at the front of the news ticker
+  Up/down colours: Chinese report = red up / green down (A-share), English = green up / red down.
+  The reader can flip it with the switch in the header; arrows and +/- signs always carry the direction too.
+-->
+<style>
+/* vibe-journal shared styles, inlined by render.py before each template's own <style>.
+   Templates override the --vj-tip-* variables to match their look. */
+.vj-tip {
+  position: fixed; z-index: 50; pointer-events: none; max-width: 280px;
+  background: var(--vj-tip-bg, #fff); color: var(--vj-tip-fg, #15191e);
+  border: 1px solid var(--vj-tip-border, rgba(0, 0, 0, .12)); border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18); padding: 8px 10px;
+  font: 13px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.vj-tip b { font-weight: 700; }
+.vj-tip .m { opacity: .7; font-size: 12px; }
+[hidden] { display: none !important; }
+/* hints that differ between screen and print (render.py --pdf) */
+.vj-print-hint { display: none; }
+@media print { .vj-hover-hint { display: none !important; } .vj-print-hint { display: inline !important; } }
+/* save-as-image button and the image it opens (render.py --images). Id selectors so the templates' own
+   button / svg / img rules don't reach them; one dark look that reads on every template. */
+#vj-save {
+  position: fixed; z-index: 60; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; width: auto; height: auto; padding: 8px 13px 8px 11px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0; text-transform: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); cursor: pointer; opacity: .9;
+}
+#vj-save:hover { opacity: 1; background: rgba(22, 24, 28, .94); color: #fff; }
+#vj-save:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-save:disabled { cursor: progress; opacity: .75; }
+#vj-save svg { display: block; width: 15px; height: 15px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#vj-shot {
+  position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; background: #0e1012; color: #eef0f2;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#vj-shot .vj-shot-bar { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; }
+#vj-shot .vj-shot-bar p { flex: 1; min-width: 0; margin: 0; }
+#vj-shot button {
+  flex: none; margin: 0; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+#vj-shot button:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-shot .vj-shot-sc { flex: 1; min-height: 0; overflow: auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#vj-shot img { display: block; width: 100%; max-width: 1200px; height: auto; margin: 0 auto; outline: 1px solid rgba(255, 255, 255, .22); }
+#vj-back {
+  position: fixed; z-index: 60; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 9px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0;
+  text-decoration: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); opacity: .9;
+}
+#vj-back:hover { opacity: 1; }
+#vj-back:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+@media print { #vj-save, #vj-back, #vj-shot { display: none !important; } }
+
+</style>
+<style>
+:root {
+  --bg: #080b0e; --panel: #10151a; --panel-2: #151b21; --ink: #e4e8ec; --ink-2: #aab3bd; --muted: #7b8691;
+  --line: #222b33; --line-2: #2e3944; --grid: #1a2128; --amber: #f0b429; --blue: #4aa3ff; --flat: #98a2ad;
+  --up: #26c281; --dn: #f0475b; --up-bg: rgba(38, 194, 129, .14); --dn-bg: rgba(240, 71, 91, .14);
+  --vj-tip-bg: #1b232b; --vj-tip-fg: #e4e8ec; --vj-tip-border: #2e3944; color-scheme: dark;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", "SF Mono", Consolas, "Courier New", monospace;
+}
+:root[data-scheme="cn"] { --up: #f0475b; --dn: #26c281; --up-bg: rgba(240, 71, 91, .14); --dn-bg: rgba(38, 194, 129, .14); }
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; overflow-x: hidden; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 14px 16px 56px; }
+.num, .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.up { color: var(--up); } .dn { color: var(--dn); } .fl { color: var(--flat); }
+.bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.bar-top b { color: var(--amber); letter-spacing: .12em; font-family: var(--f-mono); }
+.live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-right: 6px; }
+.scheme { display: inline-flex; align-items: center; gap: 8px; }
+.scheme .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 4px; overflow: hidden; }
+.scheme button { font: inherit; font-size: 12px; background: transparent; color: var(--ink-2); border: 0; padding: 3px 10px; cursor: pointer; }
+.scheme button[aria-pressed="true"] { background: var(--line-2); color: var(--ink); font-weight: 700; }
+.scheme button:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+.banner { margin-top: 12px; padding: 7px 12px; border: 1px dashed var(--amber); color: var(--amber); font-size: 13px; border-radius: 4px; }
+.tape { overflow: hidden; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; white-space: nowrap; }
+.tape + .tape { border-top: 0; }
+.tape .lab { float: left; padding: 5px 10px; background: var(--amber); color: #1a1300; font-weight: 700; font-size: 12px; letter-spacing: .06em; position: relative; z-index: 1; }
+.tape .mv { display: flex; width: max-content; animation: slide var(--dur, 60s) linear infinite; }
+.tape .mv > div { display: flex; flex: none; }
+.tape .it { padding: 5px 18px; border-right: 1px solid var(--line); }
+.tape .it .a { margin-right: 6px; color: var(--ink-2); }
+@keyframes slide { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .tape .mv { animation: none; width: auto; flex-wrap: wrap; }
+  .tape .mv > div { flex-wrap: wrap; }
+  .tape .mv > div[aria-hidden] { display: none; }
+  .tape { white-space: normal; }
+  .tape .it { border-right: 0; padding: 3px 14px; }
+}
+.quote { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr); gap: 14px; margin-top: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.card h2 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--amber); letter-spacing: .1em; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.card h2 small { color: var(--muted); font-weight: 400; letter-spacing: 0; font-size: 12px; text-align: right; }
+.sym { font-size: 13px; color: var(--ink-2); }
+.sym b { color: var(--ink); font-family: var(--f-mono); letter-spacing: .08em; }
+.big { font-family: var(--f-mono); font-size: clamp(44px, 9vw, 68px); font-weight: 700; line-height: 1.05; margin-top: 6px; }
+.chg { font-family: var(--f-mono); font-size: 17px; margin-top: 4px; }
+.chg .tag { font-family: var(--f-body); font-size: 12px; color: var(--muted); margin-left: 8px; }
+.cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.cell { background: var(--panel); padding: 8px 12px; min-width: 0; }
+.cell .l { font-size: 12px; color: var(--muted); }
+.cell .v { font-family: var(--f-mono); font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+.cell .v small { font-size: 12px; color: var(--ink-2); font-family: var(--f-body); margin-left: 4px; }
+.cell .s { font-size: 11.5px; color: var(--muted); }
+section { margin-top: 18px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--ink-2); margin: 0 0 8px; }
+.legend i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; }
+.chart { width: 100%; overflow-x: auto; overflow-y: hidden; }
+.chart svg { display: block; max-width: none; }
+.note { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.6; }
+svg text { fill: var(--ink-2); font-size: 11px; font-family: var(--f-mono); }
+svg .grid { stroke: var(--grid); stroke-width: 1; }
+svg .axis { stroke: var(--line-2); stroke-width: 1; }
+svg .hit { fill: transparent; }
+svg .hit:hover { fill: rgba(255, 255, 255, .06); }
+svg .cu { fill: var(--up); stroke: var(--up); } svg .cd { fill: var(--dn); stroke: var(--dn); } svg .cf { fill: var(--flat); stroke: var(--flat); }
+svg .wk { stroke-width: 1.4; }
+svg .ma { fill: none; stroke: var(--amber); stroke-width: 1.4; }
+svg .area { fill: var(--blue); opacity: .16; } svg .ln { fill: none; stroke: var(--blue); stroke-width: 2; }
+svg .flag { fill: var(--amber); font-weight: 700; font-size: 11px; font-family: var(--f-body); }
+svg .lastline { stroke: var(--amber); stroke-dasharray: 3 3; stroke-width: 1; }
+svg .lastlab { fill: #1a1300; font-size: 11px; font-weight: 700; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 6px 10px; border-bottom: 1px solid var(--line-2); white-space: nowrap; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th.r, td.r { text-align: right; }
+td.code { font-family: var(--f-mono); color: var(--muted); font-size: 12px; white-space: nowrap; }
+td.nm { font-weight: 500; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.px { font-family: var(--f-mono); white-space: nowrap; position: relative; }
+td.px .b { position: absolute; left: 0; top: 4px; bottom: 4px; background: var(--line); z-index: 0; border-radius: 0 3px 3px 0; opacity: .7; }
+td.px span { position: relative; z-index: 1; padding-left: 8px; }
+td.ch { white-space: nowrap; font-family: var(--f-mono); font-size: 12.5px; }
+td.sec, td.rt { white-space: nowrap; color: var(--ink-2); font-size: 13px; }
+td.pend { color: var(--muted); font-style: italic; }
+tbody tr:hover td { background: var(--panel-2); }
+.more { margin-top: 10px; font: inherit; font-size: 12.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--line-2); border-radius: 4px; padding: 4px 14px; cursor: pointer; }
+.more:hover { color: var(--ink); border-color: var(--muted); }
+.more:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 3px; font-family: var(--f-body); font-weight: 700; }
+.pill.up { background: var(--up-bg); } .pill.dn { background: var(--dn-bg); } .pill.fl { background: var(--line); }
+.rating { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.rating .r { font-size: 30px; font-weight: 700; line-height: 1.2; }
+.meter { display: inline-flex; gap: 3px; }
+.meter i { width: 22px; height: 8px; background: var(--line-2); border-radius: 1px; }
+.meter i.on { background: var(--amber); }
+.fac { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.fac li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; color: var(--ink-2); }
+.fac li b { font-family: var(--f-mono); }
+.rnote p { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; line-height: 1.8; }
+.rnote p:first-child { color: var(--ink); }
+.limit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.limit span { font-size: 13px; padding: 3px 10px; border: 1px solid var(--up); background: var(--up-bg); border-radius: 3px; }
+.empty { color: var(--muted); font-size: 13.5px; padding: 6px 0; }
+.ruins { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ruins code { font-family: var(--f-mono); font-size: 12px; padding: 1px 8px; border: 1px dashed var(--line-2); color: var(--muted); text-decoration: line-through; border-radius: 3px; }
+footer { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+@media (max-width: 760px) {
+  .quote, .two { grid-template-columns: minmax(0, 1fr); }
+  .cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hide-s { display: none; }
+  td.nm { max-width: 120px; }
+  th, td { padding-inline: 6px; }
+  .wrap { padding-inline: 12px; }
+}
+@media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>window.__VJ__={"version":1,"lang":"en","meta":{"subject":"you","from":"2026-01-19","to":"2026-09-30","roots":["side-projects","Desktop","code"],"issue":null,"sample":true},"categories":[{"id":"game","name":"Games"},{"id":"tool","name":"Tools"},{"id":"lab","name":"AI experiments"},{"id":"visual","name":"3D & visuals"},{"id":"words","name":"Writing"}],"status_names":["Idea","Prototype","Usable","Shipped"],"items":[{"id":"p001","name":"Schedule Bot","has_title":true,"date":"2026-01-19","last":"2026-01-31","commits":0,"files":58,"prompts":11,"sessions":2,"where":"code","line":"Say it in chat and it lands in your calendar","cat":"tool","st":2,"fam":"AI helpers","tags":["AI"],"carried":null},{"id":"p002","name":"Dice Dungeon","has_title":true,"date":"2026-01-26","last":"2026-01-27","commits":0,"files":16,"prompts":18,"sessions":1,"where":"side-projects","line":"Every dungeon tile is a die","cat":"game","st":2,"fam":"Card roguelites","tags":["roguelite","dice"],"carried":null},{"id":"p003","name":"Spell Generator","has_title":false,"date":"2026-02-02","last":"2026-02-10","commits":0,"files":308,"prompts":36,"sessions":3,"where":"side-projects","line":"Writes prompts for image models","cat":"lab","st":0,"fam":null,"tags":["AI","generative"],"carried":null},{"id":"p004","name":"Asteroid Miner","has_title":true,"date":"2026-02-03","last":"2026-03-23","commits":0,"files":64,"prompts":16,"sessions":3,"where":"side-projects","line":"Mine and dodge, five minutes a run","cat":"game","st":2,"fam":"Space","tags":["space","roguelite"],"carried":null},{"id":"p005","name":"Orbital Courier","has_title":true,"date":"2026-02-05","last":"2026-02-07","commits":0,"files":13,"prompts":16,"sessions":5,"where":"side-projects","line":"Deliver parcels with gravity slingshots","cat":"game","st":2,"fam":"Space","tags":["space","physics"],"carried":null},{"id":"p006","name":"Weather Diary","has_title":true,"date":"2026-02-09","last":"2026-02-12","commits":0,"files":19,"prompts":19,"sessions":0,"where":"side-projects","line":"One line a day, tagged with the weather","cat":"tool","st":2,"fam":"Weather","tags":["weather","habits"],"carried":null},{"id":"p007","name":"QR Art","has_title":true,"date":"2026-02-10","last":"2026-03-23","commits":0,"files":141,"prompts":6,"sessions":0,"where":"side-projects","line":"Pixel art that still scans","cat":"visual","st":2,"fam":null,"tags":["generative"],"carried":null},{"id":"p008","name":"Typing Racer","has_title":true,"date":"2026-02-19","last":"2026-03-20","commits":27,"files":16,"prompts":25,"sessions":1,"where":"side-projects","line":"Type accurately to drive faster","cat":"game","st":2,"fam":null,"tags":["racing"],"carried":null},{"id":"p009","name":"Cat Café Tycoon","has_title":true,"date":"2026-03-04","last":"2026-04-16","commits":151,"files":48,"prompts":20,"sessions":0,"where":"side-projects","line":"Run a cat café where the cats pick the customers","cat":"game","st":2,"fam":"Cat café","tags":["sim","cats"],"carried":null},{"id":"p010","name":"Cloud Album","has_title":true,"date":"2026-03-04","last":"2026-03-08","commits":0,"files":8,"prompts":15,"sessions":1,"where":"side-projects","line":"Snap a cloud, learn its type","cat":"visual","st":2,"fam":"Weather","tags":["weather","generative"],"carried":null},{"id":"p011","name":"Star Chart Maker","has_title":true,"date":"2026-03-07","last":"2026-03-30","commits":0,"files":26,"prompts":33,"sessions":3,"where":"code","line":"Type a birthday, get your own star chart","cat":"visual","st":3,"fam":"Space","tags":["space","generative"],"carried":null},{"id":"p012","name":"Voxel Lighthouse","has_title":true,"date":"2026-03-15","last":"2026-03-16","commits":9,"files":59,"prompts":15,"sessions":5,"where":"side-projects","line":"A turning lighthouse with night fog","cat":"visual","st":2,"fam":"Voxel dioramas","tags":["3D"],"carried":null},{"id":"p013","name":"Weekly Report Bot","has_title":true,"date":"2026-03-18","last":"2026-03-18","commits":0,"files":52,"prompts":29,"sessions":3,"where":"side-projects","line":"Turns a week of commits into a report","cat":"words","st":2,"fam":"Writing helpers","tags":["writing","AI"],"carried":null},{"id":"p014","name":"Voxel Noodle Shop","has_title":true,"date":"2026-03-29","last":"2026-05-24","commits":0,"files":48,"prompts":65,"sessions":5,"where":"Desktop","line":"Steam rises from the pots","cat":"visual","st":2,"fam":"Voxel dioramas","tags":["3D","cooking"],"carried":null},{"id":"p015","name":"Font Fitting Room","has_title":true,"date":"2026-04-07","last":"2026-04-12","commits":0,"files":11,"prompts":10,"sessions":0,"where":"Desktop","line":"See one sentence in twenty fonts","cat":"tool","st":2,"fam":null,"tags":["design"],"carried":null},{"id":"p016","name":"Reading Tracker","has_title":true,"date":"2026-04-12","last":"2026-05-31","commits":11,"files":7,"prompts":20,"sessions":3,"where":"side-projects","line":"Charts your e-reader time","cat":"tool","st":2,"fam":null,"tags":["reading","data"],"carried":null},{"id":"p017","name":"Cat Jigsaw","has_title":true,"date":"2026-04-19","last":"2026-04-21","commits":0,"files":11,"prompts":43,"sessions":1,"where":"side-projects","line":"Finish the jigsaw and the cat stretches","cat":"game","st":2,"fam":"Cat café","tags":["puzzle","cats"],"carried":null},{"id":"p018","name":"Caffeine Spire","has_title":true,"date":"2026-05-02","last":"2026-05-02","commits":19,"files":33,"prompts":4,"sessions":3,"where":"side-projects","line":"Coffee is mana; too much and your hand shakes","cat":"game","st":2,"fam":"Card roguelites","tags":["roguelite","cards"],"carried":null},{"id":"p019","name":"Postman Deck","has_title":true,"date":"2026-05-03","last":"2026-05-14","commits":39,"files":42,"prompts":21,"sessions":2,"where":"side-projects","line":"Your delivery route is your card order","cat":"game","st":1,"fam":"Card roguelites","tags":["roguelite","cards"],"carried":null},{"id":"p020","name":"Page Summarizer","has_title":true,"date":"2026-05-06","last":"2026-06-04","commits":53,"files":12,"prompts":10,"sessions":2,"where":"side-projects","line":"One-click summaries in the browser","cat":"tool","st":3,"fam":"AI helpers","tags":["AI","reading"],"carried":null},{"id":"p021","name":"Wet Market Run","has_title":true,"date":"2026-05-08","last":"2026-05-08","commits":0,"files":106,"prompts":41,"sessions":4,"where":"side-projects","line":"Haggling is combat","cat":"game","st":2,"fam":"Card roguelites","tags":["roguelite","cooking"],"carried":null},{"id":"p022","name":"Packing List","has_title":true,"date":"2026-05-10","last":"2026-06-25","commits":0,"files":100,"prompts":2,"sessions":4,"where":"side-projects","line":"Lists from the destination's weather","cat":"tool","st":2,"fam":null,"tags":["habits"],"carried":null},{"id":"p023","name":"Book Note Cards","has_title":true,"date":"2026-05-12","last":"2026-05-27","commits":0,"files":21,"prompts":7,"sessions":0,"where":"side-projects","line":"Highlights become cards","cat":"words","st":2,"fam":"Writing helpers","tags":["writing","reading"],"carried":null},{"id":"p024","name":"Fridge Stock","has_title":true,"date":"2026-05-24","last":"2026-05-24","commits":0,"files":14,"prompts":20,"sessions":5,"where":"code","line":"Eat what expires first","cat":"tool","st":1,"fam":null,"tags":["cooking"],"carried":null},{"id":"p025","name":"Work Report Automation","has_title":true,"date":"2026-05-25","last":"2026-05-29","commits":0,"files":19,"prompts":5,"sessions":4,"where":"side-projects","line":"Fills in the company report system","cat":"tool","st":2,"fam":null,"tags":["AI"],"carried":null},{"id":"p026","name":"Bead Patterns","has_title":true,"date":"2026-06-01","last":"2026-07-21","commits":0,"files":42,"prompts":33,"sessions":0,"where":"code","line":"Photos to fuse-bead patterns","cat":"visual","st":3,"fam":null,"tags":["generative"],"carried":null},{"id":"p027","name":"Cat Café Stories 2","has_title":true,"date":"2026-06-08","last":"2026-07-21","commits":6,"files":26,"prompts":61,"sessions":1,"where":"side-projects","line":"Every cat keeps a diary","cat":"game","st":1,"fam":"Cat café","tags":["sim","cats","story"],"carried":null},{"id":"p028","name":"Meeting Minutes","has_title":true,"date":"2026-06-08","last":"2026-06-08","commits":7,"files":14,"prompts":5,"sessions":1,"where":"side-projects","line":"Recordings to minutes, speakers split","cat":"tool","st":1,"fam":"AI helpers","tags":["AI"],"carried":null},{"id":"p029","name":"Meme Search","has_title":true,"date":"2026-06-10","last":"2026-06-17","commits":0,"files":32,"prompts":11,"sessions":0,"where":"Desktop","line":"Search memes with a sentence","cat":"lab","st":2,"fam":null,"tags":["AI","images"],"carried":null},{"id":"p030","name":"Jump Rope Counter","has_title":true,"date":"2026-06-15","last":"2026-06-24","commits":23,"files":30,"prompts":62,"sessions":4,"where":"side-projects","line":"Counts jumps from the webcam","cat":"tool","st":2,"fam":null,"tags":["sport"],"carried":null},{"id":"p031","name":"Poem Painter","has_title":true,"date":"2026-06-27","last":"2026-07-04","commits":8,"files":18,"prompts":114,"sessions":1,"where":"side-projects","line":"Illustrations for classical poems","cat":"lab","st":1,"fam":null,"tags":["poetry","generative"],"carried":null},{"id":"p032","name":"Hanzi Tetris","has_title":true,"date":"2026-07-01","last":"2026-07-13","commits":0,"files":11,"prompts":12,"sessions":0,"where":"side-projects","line":"Rows clear when radicals form a character","cat":"game","st":2,"fam":null,"tags":["puzzle","language"],"carried":null},{"id":"p033","name":"Rain Machine","has_title":true,"date":"2026-07-03","last":"2026-07-05","commits":10,"files":29,"prompts":13,"sessions":2,"where":"side-projects","line":"Plays rain from your city's live weather","cat":"tool","st":3,"fam":"Weather","tags":["weather","music"],"carried":null},{"id":"p034","name":"Space Radio","has_title":true,"date":"2026-07-06","last":"2026-07-11","commits":0,"files":10,"prompts":24,"sessions":3,"where":"side-projects","line":"NASA audio cut into white noise","cat":"tool","st":1,"fam":"Space","tags":["space","music"],"carried":null},{"id":"p035","name":"Snowy Station","has_title":true,"date":"2026-07-12","last":"2026-07-18","commits":8,"files":81,"prompts":101,"sessions":4,"where":"Desktop","line":"A train pulls in as snow settles","cat":"visual","st":2,"fam":"Voxel dioramas","tags":["3D"],"carried":null},{"id":"p036","name":"Keyboard Sounds","has_title":false,"date":"2026-07-12","last":"2026-08-22","commits":10,"files":106,"prompts":50,"sessions":1,"where":"side-projects","line":"Compare twenty switch sounds","cat":"lab","st":1,"fam":null,"tags":["music"],"carried":null},{"id":"p037","name":"Random Route","has_title":false,"date":"2026-07-13","last":"2026-07-20","commits":0,"files":37,"prompts":36,"sessions":2,"where":"side-projects","line":"A random walking route for weekends","cat":"tool","st":0,"fam":null,"tags":["maps"],"carried":null},{"id":"p038","name":"Family Ledger AI","has_title":true,"date":"2026-07-14","last":"2026-07-29","commits":17,"files":34,"prompts":13,"sessions":1,"where":"side-projects","line":"Snap receipts to log spending","cat":"tool","st":0,"fam":"AI helpers","tags":["AI","data"],"carried":null},{"id":"p039","name":"Birthday Countdown","has_title":true,"date":"2026-07-23","last":"2026-08-24","commits":0,"files":138,"prompts":14,"sessions":4,"where":"code","line":"Reminds you a week before friends' birthdays","cat":"tool","st":3,"fam":null,"tags":["habits"],"carried":null},{"id":"p040","name":"Poem Chain","has_title":true,"date":"2026-07-25","last":"2026-07-26","commits":6,"files":7,"prompts":9,"sessions":0,"where":"side-projects","line":"Play poem chain with an AI","cat":"words","st":3,"fam":"Writing helpers","tags":["writing","poetry"],"carried":null},{"id":"p041","name":"City Noise Map","has_title":false,"date":"2026-07-28","last":"2026-08-24","commits":0,"files":76,"prompts":10,"sessions":2,"where":"side-projects","line":"Crowdsourced decibel map","cat":"lab","st":1,"fam":null,"tags":["data"],"carried":null},{"id":"p042","name":"Plant Reminder","has_title":true,"date":"2026-08-03","last":"2026-09-19","commits":0,"files":20,"prompts":74,"sessions":1,"where":"side-projects","line":"Watering days by plant species","cat":"tool","st":2,"fam":null,"tags":["habits"],"carried":null},{"id":"p043","name":"Zero-G Kitchen","has_title":true,"date":"2026-08-06","last":"2026-08-26","commits":7,"files":9,"prompts":54,"sessions":5,"where":"side-projects","line":"Cook on a space station; the soup floats away","cat":"game","st":0,"fam":"Space","tags":["space","cooking"],"carried":null},{"id":"p044","name":"Mini Piano","has_title":true,"date":"2026-08-12","last":"2026-09-29","commits":0,"files":28,"prompts":18,"sessions":0,"where":"side-projects","line":"Keyboard piano with auto chords","cat":"game","st":2,"fam":null,"tags":["music"],"carried":null},{"id":"p045","name":"Café Desk Cat","has_title":true,"date":"2026-08-24","last":"2026-09-30","commits":0,"files":54,"prompts":48,"sessions":2,"where":"side-projects","line":"A cat on your taskbar that nags you to stand up","cat":"tool","st":3,"fam":"Cat café","tags":["cats","desk pet"],"carried":null},{"id":"p046","name":"Receipt Sorter","has_title":false,"date":"2026-08-28","last":"2026-09-04","commits":11,"files":24,"prompts":41,"sessions":5,"where":"side-projects","line":"Photo-file your expense receipts","cat":"tool","st":1,"fam":null,"tags":["data"],"carried":null},{"id":"p047","name":"Pomodoro Garden","has_title":true,"date":"2026-08-30","last":"2026-09-14","commits":0,"files":13,"prompts":74,"sessions":5,"where":"code","line":"Each focus session grows a flower","cat":"tool","st":3,"fam":null,"tags":["habits"],"carried":null},{"id":"p048","name":"Dice Dungeon 2","has_title":true,"date":"2026-09-05","last":"2026-09-30","commits":6,"files":21,"prompts":27,"sessions":0,"where":"Desktop","line":"The dice evolve","cat":"game","st":1,"fam":"Card roguelites","tags":["roguelite","dice"],"carried":null},{"id":"p049","name":"Old Letters","has_title":true,"date":"2026-09-08","last":"2026-09-13","commits":8,"files":10,"prompts":10,"sessions":2,"where":"side-projects","line":"Rewrite old letters as fiction","cat":"words","st":1,"fam":"Writing helpers","tags":["writing","story"],"carried":null},{"id":"p050","name":"Family Tree Viewer","has_title":true,"date":"2026-09-21","last":"2026-09-23","commits":0,"files":110,"prompts":10,"sessions":0,"where":"side-projects","line":"Turns a family spreadsheet into a tree","cat":"visual","st":1,"fam":null,"tags":["data"],"carried":null},{"id":"p051","name":"Night Market Tycoon","has_title":true,"date":"2026-09-26","last":"2026-09-29","commits":0,"files":12,"prompts":15,"sessions":3,"where":"side-projects","line":"A street-stall deckbuilder, one night per run","cat":"game","st":0,"fam":"Card roguelites","tags":["roguelite","sim"],"carried":null},{"id":"p052","name":"Paper Lanterns","has_title":true,"date":"2026-09-26","last":"2026-09-26","commits":0,"files":9,"prompts":86,"sessions":1,"where":"side-projects","line":"Paint your own lanterns","cat":"visual","st":1,"fam":"Voxel dioramas","tags":["3D","festival"],"carried":null}],"heat":{"commits":[[1,1,1,1,1,0,0,1,0,2,4,3,4,5,5,3,5,6,5,5,4,3,5,4],[1,1,2,1,1,1,1,1,1,4,3,4,4,3,3,4,6,4,5,3,4,4,3,4],[1,2,2,2,1,1,1,0,1,4,4,3,4,4,6,5,4,3,6,5,3,5,4,3],[1,2,2,1,1,0,1,1,1,4,3,4,3,3,5,3,4,4,5,3,2,5,3,5],[2,1,1,1,1,1,1,1,1,3,3,4,2,4,6,5,5,3,4,4,2,4,4,3],[1,1,1,1,0,0,0,0,0,3,2,2,2,3,3,3,3,4,3,2,3,2,3,3],[1,1,1,1,0,0,0,0,0,2,3,2,3,2,3,4,4,3,3,2,3,2,3,3]],"prompts":[[5,5,8,7,2,2,1,2,2,9,9,10,10,15,21,11,10,21,21,18,12,18,18,10],[8,8,7,7,2,2,2,1,2,9,13,7,14,18,21,21,21,17,10,16,10,11,15,13],[6,9,7,6,2,3,2,2,2,8,11,13,8,20,21,20,20,10,17,17,8,11,11,13],[6,6,8,4,1,1,1,1,3,14,7,11,9,13,14,18,17,14,12,11,9,14,15,12],[4,5,6,7,2,2,2,2,2,9,11,12,10,18,15,13,16,18,10,12,12,17,18,12],[6,6,4,4,1,2,2,2,2,8,9,8,5,12,7,8,14,7,7,6,12,7,6,12],[3,6,5,6,2,1,2,1,2,7,9,5,9,15,7,10,12,14,9,7,7,10,11,8]]},"milestones":[["2026-01-19","First idea","Schedule Bot"],["2026-01-19","First series begins","Schedule Bot"],["2026-01-26","First game","Dice Dungeon"],["2026-03-07","First launch","Star Chart Maker"],["2026-03-15","First 3D piece","Voxel Lighthouse"]],"ruins":["old-bot","test2"],"texts":{}};</script>
+<script>
+/* vibe-journal shared runtime. render.py inlines this file into every template.
+ * Reads window.__VJ__ (see references/schema.md) and exposes window.VJ:
+ *   VJ.data, VJ.lang, VJ.items          raw data
+ *   VJ.agg                              derived numbers (computed once)
+ *   VJ.short                            text-heavy styles use their short layout (see below)
+ *   VJ.shot                             the page is being captured whole (render.py --images / --pdf): no paging, everything at once
+ *   VJ.gates                            which sections have enough data to show
+ *   VJ.i18n(dict) -> t(key, vars)       per-template strings, dict = {zh:{...}, en:{...}}
+ *   VJ.text(slot, fallback)             model-written prose with a data-driven fallback
+ *   VJ.P, VJ.ymd, VJ.fmtDate, VJ.fmtMonth, VJ.num   date and number helpers
+ *   VJ.tip.bind(el, html), VJ.tip.show(e, html), VJ.tip.hide()
+ *   VJ.svg(box, w, h), VJ.el(tag, attrs, parent), VJ.tx(parent, x, y, s, cls, attrs), VJ.esc(s)
+ */
+(function () {
+  "use strict";
+  const D = window.__VJ__ || { lang: "zh", meta: {}, items: [], categories: [], status_names: [], heat: {}, milestones: [], ruins: [], texts: {} };
+  const lang = D.lang === "en" ? "en" : "zh";
+  const DAY = 864e5;
+
+  /* ---------- dates and numbers ---------- */
+  const P = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+  const ymd = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WD = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
+  function fmtDate(s, style) {
+    const t = typeof s === "string" ? P(s) : s;
+    const y = t.getFullYear(), m = t.getMonth() + 1, d = t.getDate();
+    if (style === "short") return lang === "zh" ? `${m}月${d}日` : `${MON_EN[m - 1]} ${d}`;
+    if (style === "dot") return `${y}.${String(m).padStart(2, "0")}.${String(d).padStart(2, "0")}`;
+    return lang === "zh" ? `${y} 年 ${m} 月 ${d} 日` : `${MON_EN[m - 1]} ${d}, ${y}`;
+  }
+  function fmtMonth(ym, style) {
+    const [y, m] = ym.split("-").map(Number);
+    if (style === "short") return lang === "zh" ? `${m}月` : MON_EN[m - 1];
+    return lang === "zh" ? `${y} 年 ${m} 月` : `${MON_EN[m - 1]} ${y}`;
+  }
+  const num = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- i18n ---------- */
+  function i18n(dict) {
+    const table = (dict && (dict[lang] || dict.zh)) || {};
+    return (key, vars) => {
+      let s = table[key];
+      if (s == null) s = (dict.zh && dict.zh[key]) || key;
+      if (typeof s === "function") return s(vars == null ? {} : vars);
+      return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : `{${k}}`));
+    };
+  }
+  const text = (slot, fallback) => {
+    const v = D.texts && D.texts[slot];
+    return v == null || v === "" || (Array.isArray(v) && !v.length) ? fallback : v;
+  };
+
+  /* ---------- aggregates ---------- */
+  const items = (D.items || []).slice().sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const agg = (() => {
+    const n = items.length;
+    const first = n ? items[0].date : (D.meta && D.meta.to) || ymd(new Date());
+    const to = (D.meta && D.meta.to) || (n ? items.reduce((m, i) => (i.last > m ? i.last : m), items[n - 1].date) : first);
+    const spanDays = Math.max(1, Math.round((P(to) - P(first)) / DAY));
+
+    const monthly = [];
+    if (n) {
+      let d = new Date(P(first).getFullYear(), P(first).getMonth(), 1);
+      const end = P(to);
+      while (d <= end) {
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        monthly.push({ ym, items: items.filter(i => i.date.startsWith(ym)) });
+        d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      }
+      monthly.forEach(m => (m.n = m.items.length));
+    }
+    const peakMonth = monthly.reduce((b, m) => (!b || m.n > b.n ? m : b), null);
+
+    // births per day; projects carried into a dated report (item.carried) were not born on its first day
+    const byDay = {};
+    items.filter(i => !i.carried).forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
+    const topDay = Object.entries(byDay).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+
+    const catIds = (D.categories || []).map(c => c.id);
+    const cats = (D.categories || []).map(c => ({ id: c.id, name: c.name, items: items.filter(i => i.cat === c.id) }));
+    cats.forEach(c => (c.n = c.items.length));
+    const classified = items.some(i => i.cat != null && catIds.includes(i.cat));
+
+    const hasStatus = items.some(i => i.st != null);
+    const status = [0, 0, 0, 0];
+    items.forEach(i => { if (i.st != null) status[i.st]++; });
+
+    const famMap = {};
+    items.forEach(i => { if (i.fam) (famMap[i.fam] = famMap[i.fam] || []).push(i); });
+    const fams = Object.entries(famMap)
+      .map(([name, its]) => ({ name, items: its }))
+      .filter(f => f.items.length >= 2)
+      .sort((a, b) => a.items[0].date.localeCompare(b.items[0].date) || b.items.length - a.items.length);
+    const inFam = fams.reduce((s, f) => s + f.items.length, 0);
+    const famNames = new Set(fams.map(f => f.name));
+
+    // sequel rate over four equal time slices
+    const sequel = [];
+    if (n && fams.length) {
+      const t0 = +P(first), t1 = +P(to) + DAY, w = (t1 - t0) / 4, seen = new Set();
+      for (let k = 0; k < 4; k++) sequel.push({ from: ymd(new Date(t0 + k * w)), to: ymd(new Date(t0 + (k + 1) * w - DAY)), n: 0, seq: 0 });
+      items.forEach(i => {
+        const k = Math.min(3, Math.floor((+P(i.date) - t0) / w));
+        sequel[k].n++;
+        if (i.fam && famNames.has(i.fam)) { if (seen.has(i.fam)) sequel[k].seq++; seen.add(i.fam); }
+      });
+      sequel.forEach(s => (s.rate = s.n ? s.seq / s.n : null));
+    }
+
+    const motifMap = {};
+    items.forEach(i => (i.tags || []).forEach(t => (motifMap[t] = motifMap[t] || []).push(i)));
+    const motifs = Object.entries(motifMap).map(([tag, its]) => ({ tag, items: its, n: its.length }))
+      .sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
+
+    const commits = items.reduce((s, i) => s + (i.commits || 0), 0);
+    const prompts = items.reduce((s, i) => s + (i.prompts || 0), 0);
+    const topCommit = items.reduce((b, i) => (!b || (i.commits || 0) > (b.commits || 0) ? i : b), null);
+    const noGit = items.filter(i => !i.commits).length;
+    const named = items.filter(i => i.has_title).length;
+    const scanned = items.filter(i => i.line).length;
+
+    // activity heat: prefer git commits when there are enough, else prompt timestamps
+    const sum = g => (g ? g.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0) : 0);
+    const hc = D.heat && D.heat.commits, hp = D.heat && D.heat.prompts;
+    let heat = null;
+    const pick = sum(hc) >= 100 ? ["commits", hc] : sum(hp) >= 50 ? ["prompts", hp] : sum(hc) > 0 ? ["commits", hc] : sum(hp) > 0 ? ["prompts", hp] : null;
+    if (pick) {
+      const [source, grid] = pick;
+      const byHour = Array.from({ length: 24 }, (_, h) => grid.reduce((s, r) => s + r[h], 0));
+      const byWeekday = grid.map(r => r.reduce((a, b) => a + b, 0));
+      const total = byHour.reduce((a, b) => a + b, 0);
+      const argmax = a => a.indexOf(Math.max(...a)), argmin = a => a.indexOf(Math.min(...a));
+      const night = byHour.slice(0, 5);
+      // a window shorter than a week leaves some weekdays out: those can't be the quietest day
+      const seen = new Set(), start = P((D.meta && (D.meta.since || D.meta.from)) || first);
+      for (let d = start; d <= P(to) && seen.size < 7; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) seen.add((d.getDay() + 6) % 7);
+      const inWindow = seen.size ? [...seen] : [0, 1, 2, 3, 4, 5, 6];
+      const quietWeekday = inWindow.length < 2 ? null : inWindow.reduce((b, w) => (byWeekday[w] < byWeekday[b] || (byWeekday[w] === byWeekday[b] && w < b) ? w : b));
+      heat = {
+        source, grid, byHour, byWeekday, total,
+        max: Math.max(...grid.flat()),
+        peakHour: argmax(byHour), quietHour: argmin(byHour),
+        peakWeekday: argmax(byWeekday), quietWeekday,                   // null when the window covers a single weekday
+        lateNight: night.reduce((a, b) => a + b, 0),          // 0:00-4:59
+        lateNightPeakHour: argmax(night), lateNightPeak: Math.max(...night),
+      };
+    }
+
+    // exponential fit of the cumulative count
+    let fit = null;
+    if (n >= 20 && spanDays >= 90) {
+      const t0 = +P(first), xs = [], ys = [];
+      items.forEach((it, k) => { if (k + 1 >= 3) { xs.push((+P(it.date) - t0) / DAY); ys.push(Math.log(k + 1)); } });
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+      if (sxx > 0) {
+        const b = xs.reduce((s, x, k) => s + (x - mx) * (ys[k] - my), 0) / sxx, a = my - b * mx;
+        const ssr = ys.reduce((s, y, k) => s + (y - (a + b * xs[k])) ** 2, 0), sst = ys.reduce((s, y) => s + (y - my) ** 2, 0);
+        const r2 = sst ? 1 - ssr / sst : 0;
+        if (b > 0 && r2 >= 0.85) {
+          const target = n < 100 ? 100 : n < 1000 ? 1000 : 10000;
+          const tt = (Math.log(target) - a) / b;
+          fit = { a, b, r2, doubling: Math.LN2 / b, t0: first, target, targetDate: ymd(new Date(t0 + tt * DAY)) };
+        }
+      }
+    }
+
+    // a short span reads as a newcomer's first steps, except in a follow-up issue (meta.issue.prev):
+    // there the window is short by design and the size of the work decides. Same rule in render.py gallery().
+    const followUp = !!(D.meta && D.meta.issue && D.meta.issue.prev);
+    const tier = n < 10 || (spanDays < 42 && !followUp) ? "small" : n < 40 ? "medium" : "large";
+    const stage = classified ? "C" : scanned ? "B" : "A";
+    return {
+      n, first, to, spanDays, monthly, peakMonth, byDay,
+      topDay: topDay ? { date: topDay[0], items: topDay[1], n: topDay[1].length } : null,
+      cats, classified, hasStatus, status, fams, inFam, sequel, motifs,
+      commits, prompts, topCommit, noGit, named, scanned, heat, fit, tier, stage,
+      ruins: D.ruins || [], milestones: D.milestones || [],
+    };
+  })();
+
+  const gates = {
+    timeline: agg.n >= 1,
+    monthly: agg.monthly.length >= 3,
+    fit: !!agg.fit,
+    families: agg.fams.length >= 3,
+    sequel: agg.fams.length >= 3 && agg.n >= 20,
+    categories: agg.classified,
+    status: agg.hasStatus,
+    motifs: agg.motifs.length >= 3,
+    heat: !!agg.heat && agg.heat.total >= 30,
+    milestones: agg.milestones.length >= 3,
+    ruins: agg.ruins.length > 0,
+  };
+
+  /* ---------- svg helpers ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tx(parent, x, y, s, cls, attrs) {
+    const t = el("text", Object.assign({ x, y }, cls ? { class: cls } : {}, attrs || {}), parent);
+    t.textContent = s;
+    return t;
+  }
+  function svg(box, w, h) {
+    box.innerHTML = "";
+    return el("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img" }, box);
+  }
+
+  /* ---------- tooltip ---------- */
+  let tipEl = null;
+  function tipNode() {
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.className = "vj-tip";
+      tipEl.hidden = true;
+      tipEl.setAttribute("role", "tooltip");
+      document.body.appendChild(tipEl);
+      addEventListener("scroll", hide, { passive: true });
+    }
+    return tipEl;
+  }
+  function move(e) {
+    const t = tipNode(), pad = 14, r = t.getBoundingClientRect();
+    let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad;
+    t.style.left = Math.max(8, x) + "px";
+    t.style.top = Math.max(8, y) + "px";
+  }
+  function show(e, html) { const t = tipNode(); t.innerHTML = html; t.hidden = false; move(e); }
+  function hide() { if (tipEl) tipEl.hidden = true; }
+  function bind(node, html) {
+    node.addEventListener("pointerenter", e => show(e, typeof html === "function" ? html() : html));
+    node.addEventListener("pointermove", move);
+    node.addEventListener("pointerleave", hide);
+  }
+
+  /* ---------- save as image ----------
+   * render.py --images screenshots the whole page at phone and desktop width and sets window.__VJ_IMG__ =
+   * {phone, wide, name}. Screenshots rather than capturing in the page: html2canvas-style capture loses vertical
+   * text, gradient-clipped text and masks, and inside an artifact it can't fetch the web fonts to embed.
+   * The button saves the image matching the view through the artifact viewer's downloads capability; a saved
+   * file, or a page the viewer doesn't serve, shows the image instead, to long-press or right-click. */
+  const IMG = window.__VJ_IMG__;
+  if (IMG) {
+    const L = lang === "zh"
+      ? { btn: "存图", busy: "准备中…", done: "已保存", phone: "手机", wide: "电脑", close: "关闭", touch: "长按图片保存。", mouse: "右键图片，选「图片另存为」。" }
+      : { btn: "Save image", busy: "Preparing…", done: "Saved", phone: "phone", wide: "desktop", close: "Close", touch: "Long-press the image to save it.", mouse: "Right-click the image and choose Save image as." };
+    const C = window.claude;
+    const viewer = C && typeof C.use === "function" ? C.use("downloads").catch(() => null) : Promise.resolve(null);
+    let shot = null;
+    const closeShot = () => { if (shot && !shot.hidden) { shot.hidden = true; document.documentElement.style.overflow = ""; } };
+    const showShot = url => {
+      if (!shot) {
+        shot = document.createElement("div");
+        shot.className = "vj-shot";
+        shot.id = "vj-shot";
+        shot.setAttribute("role", "dialog");
+        shot.innerHTML = `<div class="vj-shot-bar"><p>${matchMedia("(pointer: coarse)").matches ? L.touch : L.mouse}</p><button type="button">${L.close}</button></div><div class="vj-shot-sc"><img alt=""></div>`;
+        shot.querySelector("button").addEventListener("click", closeShot);
+        addEventListener("keydown", e => { if (e.key === "Escape") closeShot(); });
+        document.body.appendChild(shot);
+      }
+      shot.querySelector("img").src = url;
+      shot.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      shot.querySelector("button").focus();
+    };
+    async function save(btn, label) {
+      const which = innerWidth < 700 ? "phone" : "wide", url = IMG[which];
+      btn.disabled = true;
+      label.textContent = L.busy;
+      try {
+        const dl = await Promise.race([viewer, new Promise(r => setTimeout(r, 3000, null))]);
+        if (dl) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(res.status);
+            await dl.save({ filename: `${IMG.name} · ${L[which]}.png`, data: await res.blob() });
+            label.textContent = L.done;
+            setTimeout(() => { label.textContent = L.btn; }, 2000);
+            return;
+          } catch (e) {
+            if (e && (e.code === "declined" || e.code === "rate_limited")) return;   // the viewer said no: leave it
+          }
+        }
+        showShot(url);
+      } finally {
+        btn.disabled = false;
+        if (label.textContent === L.busy) label.textContent = L.btn;
+      }
+    }
+    const mount = () => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vj-save";
+      btn.id = "vj-save";
+      btn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/></svg><span>${L.btn}</span>`;
+      btn.addEventListener("click", () => save(btn, btn.querySelector("span")));
+      document.body.appendChild(btn);
+    };
+    if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
+  }
+
+  // short layout for text-heavy styles: on by default unless the data is already small;
+  // meta.short = true / false (render.py --short / --full) forces it
+  const short = D.meta && D.meta.short != null ? !!D.meta.short : agg.tier !== "small";
+
+  window.VJ = {
+    data: D, lang, items, agg, gates, short, shot: !!window.__VJ_SHOT__, DAY, WD: WD[lang],
+    P, ymd, fmtDate, fmtMonth, num, esc, i18n, text,
+    el, tx, svg,
+    tip: { bind, show, hide, move },
+  };
+})();
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, P, DAY, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      title: "VIBE 指数", market: "VIBE 交易所", open: "交易中", asOf: v => `截至 ${v.d}`,
+      scheme: "涨跌配色", cn: "红涨绿跌", us: "绿涨红跌", schemeNote: "A 股习惯：红涨绿跌",
+      bannerA: "预览：还在扫描项目，板块、评级和完成度稍后出现。", bannerB: v => `预览：已读懂 ${v.k} / ${v.n} 个项目，其余还在扫描。`,
+      tapeQ: "自选", tapeN: "快讯",
+      idxName: "VIBE 综合指数", idxNote: "指数点位 = 累计项目数", wkAdd: v => `近 7 天新上市 ${v.n} 只`, wkNone: "近 7 天无新股", pctTag: "近 7 天",
+      cList: "首次上市", cPeak: "活跃数峰值", cPeakS: v => `${v.d}`, cActive: "近 30 天活跃", cActiveS: v => `占全部 ${v.p}%`,
+      cVol: "总成交量", cLimit: "涨停日", cLimitS: v => `单日上市 ${v.n} 只`, cLimitNone: "—", cLimitNoneS: "没有哪天一口气开过两个",
+      cDorm: "休眠", cDormS: "超过 45 天没动",
+      uN: "只", unitCommits: "次提交", unitPrompts: "条输入", unitFiles: "个文件", unitBorn: "只",
+      kT: "VIBE 指数 · K 线", kSubWeek: "周 K", kSubDay: "日 K",
+      kLegend: "每根 K 线 = 一个周期。实体 = 周期内「活跃项目数」的开盘到收盘；上下影线 = 最高和最低；黄线 = 4 期均线。",
+      kLegendDay: "每根 K 线 = 一天。实体 = 当天「活跃项目数」的开盘到收盘；上下影线 = 最高和最低。",
+      kNote: "活跃项目 = 出生日到最后活动日之间，这个项目还算「在跑」。成交量柱 = 当期新上市项目的",
+      vBy: v => `${v.u}`, volAxis: "量",
+      kUp: "上涨", kDown: "下跌", kFlat: "持平", limitUp: "涨停", limitUpTag: v => `涨停 · ${v.n} 只`,
+      ttOpen: "开", ttClose: "收", ttHigh: "高", ttLow: "低", ttChg: "涨跌", ttBorn: "新上市", ttVol: "成交量", ttNone: "无新股", ttMore: v => `等 ${v.n} 只`,
+      iT: "指数点位走势", iD: "累计项目数，每个周期收盘",
+      sT: "板块", sSub: "按门类归并", sH0: "板块", sH1: "个股数", sH2: "占比", sH3: "龙头", sH4: "活跃", sH5: "涨跌", sPend: "板块还没划分。项目分类完成之后，这里会出现各门类的行情。",
+      sLead: "龙头", sAct: v => `${v.a}/${v.n} 活跃`,
+      wT: "自选股", wSub: "按现价（成交量）排序", wH0: "代码", wH1: "名称", wH2: "现价", wH3: "涨跌", wH4: "最后成交", wH5: "板块", wH6: "评级",
+      wMore: v => `展开全部 ${v.n} 只`, wLess: "收起", wNote: v => `现价 = ${v.u}。涨跌 = 相对 ${v.d} 的最近活跃：14 天内 ▲，15–45 天 —，更久 ▼。`,
+      today: "今日", dAgo: v => `${v.n} 天前`, pendingRt: "评级中", pendRtTip: "完成度还没判定",
+      rt3: "强烈买入", rt2: "买入", rt1: "持有", rt0: "观望",
+      aT: "分析师评级", aSub: "模拟研报 · 仅供娱乐", aIpo: "新股上市 · 暂不评级", aPrelim: "（初步，完成度未知）",
+      f1: v => `活跃度：近 30 天有 ${v.a} 只在动（${v.p}%）`, f2: v => `上市节奏：后半段上市 ${v.b} 只，前半段 ${v.a} 只`,
+      f3: v => `完成度：能玩能用以上 ${v.k} 只（${v.p}%）`, f3p: "完成度：待判定",
+      fT: v => `目标：第 ${v.n} 只个股，${v.m}前后`,
+      noteIpo: v => `本指数刚刚上市，只有 ${v.n} 只个股、${v.s} 天的走势，样本太小，不给评级，先观察。`,
+      noteHead: v => `<b>【投资要点】</b>${v.r}。`,
+      note1: v => `供给端：累计上市 ${v.n} 只个股${v.peak ? `，${v.peak}是供给高峰（${v.pn} 只）` : ""}。`,
+      note2: v => `需求端：近 30 天仍有 ${v.a} 只活跃，${v.d} 只已休眠${v.vol ? `；成交量居首的是「${v.top}」（${v.vol} ${v.u}）` : ""}。`,
+      note3: "风险提示：个股可能无预警转入休眠，指数每个周期都可能回撤。以上均为模拟，不构成任何投资建议。",
+      noteA: "板块与完成度数据还没到，本研报只用了上市节奏和活跃度。",
+      rT: "研究报告", nT: "涨停板", nSub: v => `${v.d} · 单日上市 ${v.n} 只`,
+      ruinsT: "退市整理区", ruinsP: v => `${v.n} 只个股已退市：文件夹没了，只在 AI 的会话记录里留过名。`,
+        news_ipo: v => `开盘：「${v.name}」首发上市，VIBE 指数从 0 起步`, news_peak: v => `${v.m}单月上市 ${v.n} 只，创指数单月新高`,
+        news_limit: v => `${v.d} 涨停：单日上市 ${v.n} 只`, news_vol: v => `「${v.name}」成交量居首，累计 ${v.n} ${v.u}`,
+        news_night: v => `夜盘异动：凌晨 0–5 点出现 ${v.n} 次交易`, news_ruin: v => `${v.n} 只个股退市，仅存于会话记录`,
+        news_fit: v => `分析师预计第 ${v.n} 只个股将在 ${v.m}前后上市`, news_ms: v => `${v.d}　${v.a}${v.b ? `：${v.b}` : ""}`,
+      disclaimer: v => `行情截至 ${v.d}，全部数据来自你的项目文件夹；评级、研报与「涨停」都是玩笑，不构成投资建议。`,
+    },
+    en: {
+      title: "VIBE Index", market: "VIBE Exchange", open: "Open", asOf: v => `As of ${v.d}`,
+      scheme: "Colours", cn: "Red up / green down", us: "Green up / red down", schemeNote: "US convention: green up",
+      bannerA: "Preview: still scanning. Sectors, ratings and status will appear shortly.", bannerB: v => `Preview: ${v.k} of ${v.n} projects read so far.`,
+      tapeQ: "WATCH", tapeN: "NEWS",
+      idxName: "VIBE Composite", idxNote: "Index level = cumulative projects", wkAdd: v => `${v.n} new listing${v.n === 1 ? "" : "s"} in the last 7 days`, wkNone: "No new listings in 7 days", pctTag: "7d",
+      cList: "First listed", cPeak: "Peak live", cPeakS: v => `${v.d}`, cActive: "Active, 30 days", cActiveS: v => `${v.p}% of all`,
+      cVol: "Total volume", cLimit: "Limit-up day", cLimitS: v => `${v.n} listings in one day`, cLimitNone: "—", cLimitNoneS: "never started two in one day",
+      cDorm: "Dormant", cDormS: "idle for 45+ days",
+      uN: "", unitCommits: "commits", unitPrompts: "prompts", unitFiles: "files", unitBorn: "listings",
+      kT: "VIBE Index · candlesticks", kSubWeek: "weekly", kSubDay: "daily",
+      kLegend: "One candle per period. Body = open to close of the number of live projects; wicks = high and low; amber line = 4-period average.",
+      kLegendDay: "One candle per day. Body = open to close of the number of live projects; wicks = high and low.",
+      kNote: "A project is live from its birth date to its last activity. Volume bars = the new listings' ",
+      vBy: v => `${v.u}`, volAxis: "Vol",
+      kUp: "Up", kDown: "Down", kFlat: "Flat", limitUp: "LIMIT UP", limitUpTag: v => `LIMIT UP · ${v.n}`,
+      ttOpen: "O", ttClose: "C", ttHigh: "H", ttLow: "L", ttChg: "Chg", ttBorn: "Listed", ttVol: "Volume", ttNone: "no new listings", ttMore: v => `+${v.n} more`,
+      iT: "Index level", iD: "Cumulative projects, at each period's close",
+      sT: "Sectors", sSub: "grouped by category", sH0: "Sector", sH1: "Names", sH2: "Share", sH3: "Leader", sH4: "Active", sH5: "Chg", sPend: "Sectors not assigned yet. Once projects are classified, each category's quote shows up here.",
+      sLead: "Leader", sAct: v => `${v.a}/${v.n} active`,
+      wT: "Watchlist", wSub: "sorted by price (volume)", wH0: "Code", wH1: "Name", wH2: "Price", wH3: "Chg", wH4: "Last trade", wH5: "Sector", wH6: "Rating",
+      wMore: v => `Show all ${v.n}`, wLess: "Collapse", wNote: v => `Price = ${v.u}. Chg = recent activity relative to ${v.d}: ▲ within 14 days, — 15–45 days, ▼ older.`,
+      today: "today", dAgo: v => `${v.n}d ago`, pendingRt: "pending", pendRtTip: "Status not judged yet",
+      rt3: "Strong Buy", rt2: "Buy", rt1: "Hold", rt0: "Speculative",
+      aT: "Analyst rating", aSub: "mock research · for fun", aIpo: "Newly listed · not rated", aPrelim: "(preliminary, status unknown)",
+      f1: v => `Activity: ${v.a} names moving in the last 30 days (${v.p}%)`, f2: v => `Listing pace: ${v.b} in the second half vs ${v.a} in the first`,
+      f3: v => `Delivery: ${v.k} usable or shipped (${v.p}%)`, f3p: "Delivery: pending",
+      fT: v => `Target: name #${v.n}, around ${v.m}`,
+      noteIpo: v => `The index just listed: ${v.n} names and ${v.s} days of trading. Too small a sample to rate. Watching.`,
+      noteHead: v => `<b>Key points.</b> ${v.r}.`,
+      note1: v => `Supply: ${v.n} names listed to date${v.peak ? `; ${v.peak} was peak supply (${v.pn})` : ""}.`,
+      note2: v => `Demand: ${v.a} names still active in the last 30 days, ${v.d} dormant${v.vol ? `; "${v.top}" leads on volume (${v.vol} ${v.u})` : ""}.`,
+      note3: "Risks: names can go dormant without warning and the index can draw down in any period. All of this is simulated and is not investment advice.",
+      noteA: "Sector and status data have not arrived; this note only uses listing pace and activity.",
+      rT: "Research note", nT: "Limit-up board", nSub: v => `${v.d} · ${v.n} listings in one day`,
+      ruinsT: "Delisted", ruinsP: v => `${v.n} names delisted: the folders are gone and the names survive only in AI session records.`,
+        news_ipo: v => `Open: "${v.name}" lists first; the VIBE index starts from 0`, news_peak: v => `${v.m} lists ${v.n} names in one month, a record`,
+        news_limit: v => `${v.d} limit up: ${v.n} listings in one day`, news_vol: v => `"${v.name}" leads on volume with ${v.n} ${v.u}`,
+        news_night: v => `After-hours action: ${v.n} trades between midnight and 5 am`, news_ruin: v => `${v.n} names delisted, surviving only in session records`,
+        news_fit: v => `Analysts expect name #${v.n} to list around ${v.m}`, news_ms: v => `${v.d}  ${v.a}${v.b ? `: ${v.b}` : ""}`,
+      disclaimer: v => `Quotes as of ${v.d}; all figures come from your project folders. Ratings, research and "limit-up" are jokes, not investment advice.`,
+    },
+  });
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const sep = lang === "zh" ? "、" : ", ";
+  document.title = `${t("title")} · ${agg.n}`;
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+  const root = document.documentElement;
+  let scheme = lang === "zh" ? "cn" : "us";
+  root.dataset.scheme = scheme;
+
+  /* ---------- derived series ---------- */
+  const P0 = P(agg.first);
+  const dayAt = k => new Date(P0.getFullYear(), P0.getMonth(), P0.getDate() + k);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const dIdx = s => Math.round((P(s) - P0) / DAY);
+  const nDays = Math.max(1, dIdx(agg.to) + 1);
+  const born = new Array(nDays).fill(0), bornItems = Array.from({ length: nDays }, () => []);
+  const diff = new Array(nDays + 1).fill(0);
+  items.forEach(it => {
+    const a = clamp(dIdx(it.date), 0, nDays - 1), b = clamp(dIdx(it.last && it.last > it.date ? it.last : it.date), a, nDays - 1);
+    born[a]++; bornItems[a].push(it); diff[a]++; diff[b + 1]--;
+  });
+  const live = []; { let c = 0; for (let k = 0; k < nDays; k++) { c += diff[k]; live.push(c); } }
+  // volume metric: commits when any exist, else prompts, else count of births
+  const vKey = agg.commits > 0 ? "commits" : agg.prompts > 0 ? "prompts" : "born";
+  const vUnit = t(vKey === "commits" ? "unitCommits" : vKey === "prompts" ? "unitPrompts" : "unitBorn");
+  const vOf = it => (vKey === "born" ? 1 : it[vKey] || 0);
+  const pKey = agg.commits > 0 ? "commits" : agg.prompts > 0 ? "prompts" : "files";
+  const pUnit = t(pKey === "commits" ? "unitCommits" : pKey === "prompts" ? "unitPrompts" : "unitFiles");
+  const pOf = it => it[pKey] || 0;
+  const unit = agg.spanDays < 28 ? 1 : 7;
+  const N = Math.ceil(nDays / unit);
+  const cs = []; {
+    let prev = 0, cum = 0;
+    for (let k = 0; k < N; k++) {
+      const s = k * unit, e = Math.min(nDays - 1, s + unit - 1);
+      let hi = prev, lo = prev, bn = 0, vol = 0; const its = [];
+      for (let d = s; d <= e; d++) { hi = Math.max(hi, live[d]); lo = Math.min(lo, live[d]); bn += born[d]; bornItems[d].forEach(i => { vol += vOf(i); its.push(i); }); }
+      cum += bn;
+      const c = { k, s, e, o: prev, c: live[e], h: hi, l: lo, born: bn, vol, its, cum };
+      cs.push(c); prev = c.c;
+    }
+  }
+  const dir = c => (c.c > c.o ? "u" : c.c < c.o ? "d" : "f");
+  const cls = d => ({ u: "up", d: "dn", f: "fl" }[d]);
+  const arrow = d => ({ u: "▲", d: "▼", f: "—" }[d]);
+  const signed = v => (v > 0 ? "+" + v : v < 0 ? "−" + Math.abs(v) : "0");
+  const dToLast = it => Math.round((P(agg.to) - P(it.last && it.last > it.date ? it.last : it.date)) / DAY);
+  const chgOf = it => { const d = dToLast(it); return d <= 14 ? "u" : d <= 45 ? "f" : "d"; };
+  const active30 = items.filter(i => dToLast(i) <= 30).length;
+  const dormant = items.filter(i => dToLast(i) > 45).length;
+  const maxLive = Math.max(0, ...live), maxLiveDay = maxLive ? live.indexOf(maxLive) : 0;
+  const bornLast7 = items.filter(i => dIdx(i.date) >= nDays - 7).length;
+  const volTotal = items.reduce((s, i) => s + vOf(i), 0);
+  const fD = s => VJ.fmtDate(s);
+  const stName = s => (s == null ? "" : (data.status_names || [])[s] || "");
+  const catName = id => ((agg.cats.find(c => c.id === id) || {}).name) || "";
+  const topP = items.reduce((b, i) => (!b || pOf(i) > pOf(b) ? i : b), null);
+  const limit = agg.topDay && agg.topDay.n >= 2 ? agg.topDay : null;
+  const ratingOf = it => (it.st == null ? null : it.st >= 3 ? 3 : it.st === 2 ? 2 : it.st === 1 ? 1 : 0);
+  const rtName = r => t("rt" + r);
+  const rtCls = r => (r >= 2 ? "up" : r === 1 ? "fl" : "dn");
+
+  /* ---------- top bar ---------- */
+  const bar = h("div", "bar-top");
+  bar.innerHTML = `<span><span class="live"></span><b>VIBE</b> · ${esc(t("market"))} · ${esc(t("open"))} · ${esc(t("asOf", { d: VJ.fmtDate(agg.to, "dot") }))}${meta.subject ? " · " + esc(meta.subject) : ""}</span>`;
+  const sch = h("span", "scheme"); sch.innerHTML = `<span>${esc(t("scheme"))}</span><span class="seg"><button type="button" data-s="cn">${esc(t("cn"))}</button><button type="button" data-s="us">${esc(t("us"))}</button></span>`;
+  function setScheme(s) { scheme = s; root.dataset.scheme = s; sch.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === s))); }
+  sch.querySelectorAll("button").forEach(b => b.addEventListener("click", () => setScheme(b.dataset.s)));
+  setScheme(scheme);
+  bar.appendChild(sch);
+  app.appendChild(bar);
+  if (agg.stage !== "C") app.appendChild(h("div", "banner", esc(agg.stage === "A" ? t("bannerA") : t("bannerB", { k: agg.scanned, n: agg.n }))));
+
+  /* ---------- tapes ---------- */
+  function tape(label, itemsHtml, speed) {
+    const d = h("div", "tape");
+    const row = itemsHtml.map(x => `<span class="it">${x}</span>`).join("");
+    d.innerHTML = `<span class="lab">${esc(label)}</span><div class="mv" style="--dur:${speed}s"><div>${row}</div><div aria-hidden="true">${row}</div></div>`;
+    return d;
+  }
+  const byPrice = items.slice().sort((a, b) => pOf(b) - pOf(a) || b.date.localeCompare(a.date));
+  const tapeQ = byPrice.slice(0, 14).map(it => { const c = chgOf(it); return `<span class="a">${esc(it.id)}</span><b>${esc(it.name)}</b> <span class="num ${cls(c)}">${num(pOf(it))} ${arrow(c)}</span>`; });
+  const tq = tape(t("tapeQ"), tapeQ, Math.max(30, tapeQ.length * 5));
+  tq.style.marginTop = "10px";
+  app.appendChild(tq);
+
+  /* ---------- news ---------- */
+  const news = [];
+  VJ.text("ticker", []).forEach(x => news.push(String(x)));
+  if (items[0]) news.push(t("news_ipo", { name: items[0].name }));
+  agg.milestones.forEach(m => news.push(t("news_ms", { d: VJ.fmtDate(m[0], "short"), a: m[1], b: m[2] })));
+  if (agg.peakMonth && agg.peakMonth.n > 1) news.push(t("news_peak", { m: VJ.fmtMonth(agg.peakMonth.ym), n: agg.peakMonth.n }));
+  if (limit) news.push(t("news_limit", { d: VJ.fmtDate(limit.date, "short"), n: limit.n }));
+  if (agg.topCommit && agg.topCommit.commits > 0) news.push(t("news_vol", { name: agg.topCommit.name, n: num(agg.topCommit.commits), u: t("unitCommits") }));
+  else if (topP && pOf(topP) > 0) news.push(t("news_vol", { name: topP.name, n: num(pOf(topP)), u: pUnit }));
+  if (agg.heat && agg.heat.lateNight > 0) news.push(t("news_night", { n: agg.heat.lateNight }));
+  if (agg.ruins.length) news.push(t("news_ruin", { n: agg.ruins.length }));
+  if (gates.fit) news.push(t("news_fit", { n: num(agg.fit.target), m: VJ.fmtMonth(agg.fit.targetDate.slice(0, 7)) }));
+  const tn = tape(t("tapeN"), news.map(esc), Math.max(40, news.length * 9));
+  app.appendChild(tn);
+
+  /* ---------- quote header ---------- */
+  {
+    const wkc = bornLast7 > 0 ? "u" : "f";
+    const base = agg.n - bornLast7;
+    const pc = base > 0 && bornLast7 > 0 ? ` (${signed(Math.round(1000 * bornLast7 / base) / 10)}%)` : "";
+    const q = h("div", "quote");
+    const left = h("div", "card");
+    left.innerHTML = `<div class="sym"><b>VIBE.IDX</b> · ${esc(t("idxName"))}</div>
+      <div class="big ${cls(wkc)}">${num(agg.n)}</div>
+      <div class="chg ${cls(wkc)}">${arrow(wkc)} ${signed(bornLast7)}${pc}<span class="tag">${esc(bornLast7 > 0 ? t("wkAdd", { n: bornLast7 }) : t("wkNone"))}</span></div>
+      <p class="note">${esc(t("idxNote"))}</p>`;
+    const cells = [
+      [t("cList"), VJ.fmtDate(agg.first, "dot"), "", ""],
+      [t("cPeak"), num(maxLive), t("uN"), t("cPeakS", { d: VJ.fmtDate(dayAt(maxLiveDay), "short") })],
+      [t("cActive"), num(active30), t("uN"), t("cActiveS", { p: pct(active30, agg.n) })],
+      [t("cVol"), num(volTotal), vUnit, ""],
+      limit ? [t("cLimit"), VJ.fmtDate(limit.date, "dot"), "", t("cLimitS", { n: limit.n })] : [t("cLimit"), t("cLimitNone"), "", t("cLimitNoneS")],
+      [t("cDorm"), num(dormant), t("uN"), t("cDormS")],
+    ];
+    const right = h("div", "cells");
+    right.innerHTML = cells.map(([l, v, u, s]) => `<div class="cell"><div class="l">${esc(l)}</div><div class="v">${esc(v)}${u ? `<small>${esc(u)}</small>` : ""}</div><div class="s">${esc(s)}</div></div>`).join("");
+    q.appendChild(left); q.appendChild(right);
+    app.appendChild(q);
+  }
+
+  /* ---------- K line ---------- */
+  const draws = [];
+  function card(title, sub) {
+    const s = h("section"); const c = h("div", "card");
+    c.innerHTML = `<h2><span>${esc(title)}</span><small>${esc(sub || "")}</small></h2>`;
+    s.appendChild(c); app.appendChild(s); return c;
+  }
+  {
+    const c = card(t("kT"), unit === 7 ? t("kSubWeek") : t("kSubDay"));
+    c.appendChild(h("div", "legend",
+      `<span class="up"><i style="background:currentColor"></i>${t("kUp")} ▲</span><span class="dn"><i style="background:currentColor"></i>${t("kDown")} ▼</span><span class="fl"><i style="background:currentColor"></i>${t("kFlat")} —</span><span style="color:var(--amber)"><i style="background:currentColor"></i>MA4</span>`));
+    const box = h("div", "chart"); c.appendChild(box);
+    c.appendChild(h("p", "note", esc(unit === 7 ? t("kLegend") : t("kLegendDay")) + "<br>" + esc(t("kNote") + vUnit) + (lang === "zh" ? "。" : ".")));
+    draws.push(() => drawK(box));
+  }
+  {
+    const c = card(t("iT"), t("iD"));
+    const box = h("div", "chart"); c.appendChild(box);
+    draws.push(() => drawIndex(box));
+  }
+
+  /* ---------- sectors + rating ---------- */
+  const two = h("div", "two"); two.style.marginTop = "18px"; app.appendChild(two);
+  {
+    const c = h("div", "card");
+    c.innerHTML = `<h2><span>${esc(t("sT"))}</span><small>${esc(t("sSub"))}</small></h2>`;
+    if (gates.categories) {
+      const rows = agg.cats.filter(x => x.n).map(x => {
+        const lead = x.items.reduce((b, i) => (!b || pOf(i) > pOf(b) ? i : b), null);
+        const a = x.items.filter(i => dToLast(i) <= 30).length;
+        const d = a * 2 >= x.n ? "u" : a === 0 ? "d" : "f";
+        return `<tr><td class="nm">${esc(x.name)}</td><td class="r num">${x.n}</td><td class="r num hide-s">${pct(x.n, agg.n)}%</td><td class="nm hide-s">${esc(lead ? lead.name : "—")}</td><td class="ch ${cls(d)}">${arrow(d)} ${esc(t("sAct", { a, n: x.n }))}</td></tr>`;
+      }).join("");
+      const H = [0,1,2,3,4].map(i => t("sH" + i));
+      c.insertAdjacentHTML("beforeend", `<div class="tablewrap"><table><thead><tr><th>${esc(H[0])}</th><th class="r">${esc(H[1])}</th><th class="r hide-s">${esc(H[2])}</th><th class="hide-s">${esc(H[3])}</th><th>${esc(H[4])}</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+      const un = items.filter(i => !i.cat).length;
+      if (un) c.appendChild(h("p", "note", lang === "zh" ? `另有 ${un} 只尚未归入板块。` : `${un} more not assigned to a sector yet.`));
+    } else c.appendChild(h("div", "empty", esc(t("sPend"))));
+    two.appendChild(c);
+  }
+  {
+    const c = h("div", "card");
+    c.innerHTML = `<h2><span>${esc(t("aT"))}</span><small>${esc(t("aSub"))}</small></h2>`;
+    const small = agg.tier === "small";
+    const half = Math.floor(nDays / 2);
+    const listed = items.filter(i => !i.carried);          // projects carried into a dated report were not listed in it
+    const bA = listed.filter(i => dIdx(i.date) < half).length, bB = listed.length - bA;
+    const facs = [];
+    facs.push({ ok: agg.n ? active30 / agg.n >= 0.25 : false, txt: t("f1", { a: active30, p: pct(active30, agg.n) }) });
+    if (agg.n >= 10) facs.push({ ok: bB >= bA, txt: t("f2", { a: bA, b: bB }) });
+    if (gates.status) { const k = agg.status[2] + agg.status[3], kn = agg.status.reduce((a, b) => a + b, 0); facs.push({ ok: kn ? k / kn >= 0.25 : false, txt: t("f3", { k, p: pct(k, kn) }) }); }
+    else facs.push({ ok: null, txt: t("f3p") });
+    const judged = facs.filter(f => f.ok !== null), good = judged.filter(f => f.ok).length;
+    const ratio = judged.length ? good / judged.length : 0;
+    const score = small ? -1 : ratio >= 0.99 ? 3 : ratio >= 0.6 ? 2 : ratio >= 0.3 ? 1 : 0;
+    const label = small ? t("aIpo") : rtName(score) + (gates.status ? "" : t("aPrelim"));
+    const rc = small ? "fl" : rtCls(score);
+    c.insertAdjacentHTML("beforeend", `<div class="rating"><span class="r ${rc}">${esc(label)}</span><span class="meter" aria-hidden="true">${[0, 1, 2, 3].map(i => `<i class="${!small && i <= score ? "on" : ""}"></i>`).join("")}</span></div>`);
+    c.insertAdjacentHTML("beforeend", `<ul class="fac">${facs.map(f => `<li><b class="${f.ok === null ? "fl" : f.ok ? "up" : "dn"}">${f.ok === null ? "…" : f.ok ? "✓" : "✗"}</b><span>${esc(f.txt)}</span></li>`).join("")}${gates.fit ? `<li><b class="fl">◎</b><span>${esc(t("fT", { n: num(agg.fit.target), m: VJ.fmtMonth(agg.fit.targetDate.slice(0, 7)) }))}</span></li>` : ""}</ul>`);
+    two.appendChild(c);
+
+    // research note
+    const rn = card(t("rT"), t("aSub"));
+    rn.classList.add("rnote");
+    let defNote;
+    if (small) defNote = [t("noteIpo", { n: agg.n, s: agg.spanDays })];
+    else {
+      const pm = agg.peakMonth && agg.peakMonth.n > 1 ? agg.peakMonth : null;
+      defNote = [t("noteHead", { r: label.replace(/[（(].*$/, "") }), t("note1", { n: agg.n, peak: pm ? VJ.fmtMonth(pm.ym) : "", pn: pm ? pm.n : 0 }),
+        t("note2", { a: active30, d: dormant, vol: topP && pOf(topP) > 0 ? num(pOf(topP)) : "", top: topP ? topP.name : "", u: pUnit })];
+      if (!gates.status || !gates.categories) defNote.push(t("noteA"));
+      defNote.push(t("note3"));
+    }
+    let nt = VJ.text("note", defNote); if (!Array.isArray(nt)) nt = [nt];
+    const custom = nt !== defNote;
+    rn.insertAdjacentHTML("beforeend", nt.map(x => `<p>${custom ? esc(x) : (/^<b>/.test(x) ? x : esc(x))}</p>`).join(""));
+  }
+
+  /* ---------- limit-up board ---------- */
+  if (limit) {
+    const c = card(t("nT"), t("nSub", { d: VJ.fmtDate(limit.date, "dot"), n: limit.n }));
+    c.appendChild(h("div", "limit", limit.items.map(i => `<span class="up">▲ ${esc(i.name)}</span>`).join("")));
+  }
+
+  /* ---------- watchlist ---------- */
+  {
+    const c = card(t("wT"), t("wSub"));
+    const wrap = h("div", "tablewrap"); c.appendChild(wrap);
+    const maxP = Math.max(1, ...items.map(pOf));
+    const H = [0,1,2,3,4,5,6].map(i => t("wH" + i)), LIM = 15;
+    const rowHtml = (it, i) => {
+      const ch = chgOf(it), d = dToLast(it), r = ratingOf(it);
+      const lastTxt = d === 0 ? t("today") : t("dAgo", { n: d });
+      return `<tr data-i="${i}"${i >= LIM && !VJ.shot ? " hidden" : ""}><td class="code hide-s">${esc(it.id)}</td><td class="nm">${esc(it.name)}</td>` +
+        `<td class="px r"><i class="b" style="width:${Math.round(100 * pOf(it) / maxP)}%"></i><span>${num(pOf(it))}</span></td>` +
+        `<td class="ch ${cls(ch)}">${arrow(ch)} ${esc(lastTxt)}</td><td class="code hide-s">${esc(it.last || it.date)}</td>` +
+        `<td class="sec hide-s">${it.cat ? esc(catName(it.cat)) : `<span class="pend">—</span>`}</td>` +
+        (r == null ? `<td class="rt pend" title="${esc(t("pendRtTip"))}">${esc(t("pendingRt"))}</td>` : `<td class="rt"><span class="pill ${rtCls(r)}">${esc(rtName(r))}</span></td>`) + `</tr>`;
+    };
+    wrap.innerHTML = `<table><thead><tr><th class="hide-s">${esc(H[0])}</th><th>${esc(H[1])}</th><th class="r">${esc(H[2])}</th><th>${esc(H[3])}</th><th class="hide-s">${esc(H[4])}</th><th class="hide-s">${esc(H[5])}</th><th>${esc(H[6])}</th></tr></thead><tbody>${byPrice.map(rowHtml).join("")}</tbody></table>`;
+    // tooltips with the one-line summary
+    wrap.querySelectorAll("tbody tr").forEach(tr => {
+      const it = byPrice[+tr.dataset.i];
+      VJ.tip.bind(tr, `<b>${esc(it.name)}</b>　<span class="m">${esc(it.date)} → ${esc(it.last || it.date)}</span>` + (it.line ? `<br>${esc(it.line)}` : "") +
+        `<br><span class="m">${[it.cat ? catName(it.cat) : "", it.st != null ? stName(it.st) : "", it.fam || "", `${num(pOf(it))} ${pUnit}`].filter(Boolean).map(esc).join(" · ")}</span>`);
+    });
+    if (byPrice.length > LIM && !VJ.shot) {   // a long image lists every stock
+      const btn = h("button", "more"); btn.type = "button"; let open = false;
+      const sync = () => { btn.textContent = open ? t("wLess") : t("wMore", { n: byPrice.length }); wrap.querySelectorAll("tbody tr").forEach(tr => { tr.hidden = !open && +tr.dataset.i >= LIM; }); };
+      btn.addEventListener("click", () => { open = !open; sync(); });
+      sync(); c.appendChild(btn);
+    }
+    c.appendChild(h("p", "note", esc(t("wNote", { u: pUnit, d: VJ.fmtDate(agg.to, "short") }))));
+  }
+
+  /* ---------- delisted ---------- */
+  if (gates.ruins) {
+    const c = card(t("ruinsT"), "");
+    c.appendChild(h("p", "note", esc(t("ruinsP", { n: agg.ruins.length }))));
+    c.appendChild(h("div", "ruins", agg.ruins.map(r => `<code>${esc(r)}</code>`).join("")));
+  }
+  app.appendChild(h("footer", "", esc(t("disclaimer", { d: fD(agg.to) }))));
+
+  /* ---------- charts ---------- */
+  function niceStep(max, ticks) {
+    const raw = Math.max(1, max) / ticks, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const f = raw / mag; return Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag);
+  }
+  function geom(box) {
+    const W = Math.max(280, box.clientWidth), ml = 34, mr = 54;
+    const pitch = clamp((W - ml - mr) / N, 8, 46);
+    return { W, ml, mr, pitch, SW: Math.max(W, Math.ceil(ml + mr + pitch * N)) };
+  }
+  const cx = (g, k) => g.ml + g.pitch * (k + 0.5);
+  function xlabels(s, g, yb) {
+    const every = Math.max(1, Math.ceil(52 / g.pitch));
+    cs.forEach((c, i) => { if (i % every === 0) VJ.tx(s, cx(g, i), yb, VJ.fmtDate(dayAt(c.s), "short"), "", { "text-anchor": cx(g, i) < 30 ? "start" : "middle", x: cx(g, i) < 30 ? 4 : cx(g, i) }); });
+  }
+  function toEnd(box, g) { if (g.SW > g.W) box.scrollLeft = box.scrollWidth; }
+  function ttDate(c) {
+    const a = dayAt(c.s), b = dayAt(c.e);
+    return c.s === c.e ? VJ.fmtDate(a, "dot") : `${VJ.fmtDate(a, "dot")} – ${VJ.fmtDate(b, "dot")}`;
+  }
+  function drawK(box) {
+    const g = geom(box), narrow = g.W < 520, PH = narrow ? 190 : 250, VH = narrow ? 46 : 60, mt = 22, gap = 20, bt = 24;
+    const H = mt + PH + gap + VH + bt;
+    const s = VJ.svg(box, g.SW, H);
+    const hiMax = Math.max(1, ...cs.map(c => c.h)), step = niceStep(hiMax * 1.15, narrow ? 4 : 5), top = Math.ceil(hiMax * 1.15 / step) * step;
+    const y = v => mt + PH * (1 - v / top), vmax = Math.max(1, ...cs.map(c => c.vol)), yv = v => mt + PH + gap + VH * (1 - v / vmax);
+    for (let v = 0; v <= top + 0.001; v += step) {
+      VJ.el("line", { x1: g.ml, x2: g.SW - g.mr, y1: y(v), y2: y(v), class: v ? "grid" : "axis" }, s);
+      VJ.tx(s, g.SW - g.mr + 6, y(v) + 4, String(v), "");
+    }
+    VJ.el("line", { x1: g.ml, x2: g.SW - g.mr, y1: yv(0), y2: yv(0), class: "axis" }, s);
+    VJ.tx(s, 0, mt + PH + gap + 10, t("volAxis"), "");
+    const bw = Math.max(3, Math.min(26, g.pitch * 0.62));
+    // moving average of closes
+    if (cs.length >= 6) {
+      const pts = cs.map((c, i) => { const w = cs.slice(Math.max(0, i - 3), i + 1); return [cx(g, i), y(w.reduce((a, b) => a + b.c, 0) / w.length)]; });
+      VJ.el("path", { d: "M" + pts.map(p => p.join(",")).join("L"), class: "ma" }, s);
+    }
+    const limK = limit ? Math.floor(clamp(dIdx(limit.date), 0, nDays - 1) / unit) : -1;
+    cs.forEach((c, i) => {
+      const d = dir(c), X = cx(g, i), kls = "c" + d;
+      VJ.el("line", { x1: X, x2: X, y1: y(c.h), y2: y(c.l), class: kls + " wk" }, s);
+      const y1 = y(Math.max(c.o, c.c)), y2 = y(Math.min(c.o, c.c));
+      VJ.el("rect", { x: X - bw / 2, y: y1, width: bw, height: Math.max(2, y2 - y1), class: kls }, s);
+      VJ.el("rect", { x: X - bw / 2, y: yv(c.vol), width: bw, height: Math.max(c.vol ? 1 : 0, yv(0) - yv(c.vol)), class: kls, opacity: .75 }, s);
+      if (i === limK) {
+        const fy = Math.max(12, y(c.h) - 8);
+        VJ.tx(s, X, fy, "▲ " + t("limitUp"), "flag", { "text-anchor": X > g.SW - g.mr - 50 ? "end" : "middle" });
+      }
+      const brn = c.its.length ? c.its.slice(0, 4).map(x => esc(x.name)).join(sep) + (c.its.length > 4 ? sep + esc(t("ttMore", { n: c.its.length - 4 })) : "") : esc(t("ttNone"));
+      VJ.tip.bind(VJ.el("rect", { x: X - g.pitch / 2, y: mt, width: g.pitch, height: PH + gap + VH, class: "hit" }, s),
+        `<b>${ttDate(c)}</b><br><span class="${cls(d)}">${arrow(d)} ${t("ttChg")} ${signed(c.c - c.o)}</span><br>${t("ttOpen")} ${c.o}　${t("ttClose")} ${c.c}　${t("ttHigh")} ${c.h}　${t("ttLow")} ${c.l}` +
+        `<br>${t("ttBorn")} ${c.born}${c.born ? "：" : "　"}${brn}<br>${t("ttVol")} ${num(c.vol)} ${esc(vUnit)}` + (i === limK ? `<br><b style="color:#f0b429">${esc(t("limitUpTag", { n: limit.n }))}</b>` : ""));
+    });
+    const last = cs[cs.length - 1], ly = y(last.c);
+    VJ.el("line", { x1: g.ml, x2: g.SW - g.mr, y1: ly, y2: ly, class: "lastline" }, s);
+    VJ.el("rect", { x: g.SW - g.mr + 1, y: ly - 8, width: 34, height: 16, rx: 2, fill: "#f0b429" }, s);
+    VJ.tx(s, g.SW - g.mr + 6, ly + 4, String(last.c), "lastlab");
+    xlabels(s, g, H - 6);
+    toEnd(box, g);
+  }
+  function drawIndex(box) {
+    const g = geom(box), H = g.W < 520 ? 150 : 190, mt = 12, mb = 24;
+    const s = VJ.svg(box, g.SW, H);
+    const max = Math.max(1, agg.n), step = niceStep(max, 4), top = Math.ceil(max / step) * step;
+    const y = v => mt + (H - mt - mb) * (1 - v / top);
+    for (let v = 0; v <= top + 0.001; v += step) {
+      VJ.el("line", { x1: g.ml, x2: g.SW - g.mr, y1: y(v), y2: y(v), class: v ? "grid" : "axis" }, s);
+      if (Math.abs(y(v) - y(agg.n) + 4) > 14 && Math.abs(y(v) - y(agg.n) + 8) > 14) VJ.tx(s, g.SW - g.mr + 6, y(v) + 4, String(v), "");
+    }
+    const pts = [[g.ml, y(0)]].concat(cs.map((c, i) => [cx(g, i), y(c.cum)]));
+    VJ.el("path", { d: "M" + pts.map(p => p.join(",")).join("L") + `L${pts[pts.length - 1][0]},${y(0)}L${g.ml},${y(0)}Z`, class: "area" }, s);
+    VJ.el("path", { d: "M" + pts.map(p => p.join(",")).join("L"), class: "ln" }, s);
+    cs.forEach((c, i) => {
+      const X = cx(g, i);
+      VJ.tip.bind(VJ.el("rect", { x: X - g.pitch / 2, y: mt, width: g.pitch, height: H - mt - mb, class: "hit" }, s),
+        `<b>${ttDate(c)}</b><br>${t("idxName")} ${c.cum}${c.born ? `　<span class="up">▲ ${signed(c.born)}</span>` : ""}`);
+    });
+    const lp = pts[pts.length - 1];
+    VJ.el("circle", { cx: lp[0], cy: lp[1], r: 3.5, fill: "#4aa3ff" }, s);
+    VJ.tx(s, g.SW - g.mr + 6, lp[1] - 8, String(agg.n), "", { fill: "#4aa3ff", "font-weight": 700 });
+    xlabels(s, g, H - 6);
+    toEnd(box, g);
+  }
+  const drawAll = () => draws.forEach(f => f());
+  drawAll();
+  let rt, lastW = innerWidth;
+  addEventListener("resize", () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(drawAll, 120); });
+})();
+</script>
+</body>
+</html>

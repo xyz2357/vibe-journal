@@ -1,0 +1,25 @@
+{
+  "id": "archaeology",
+  "order": 6,
+  "stage": "A",
+  "name": {
+    "zh": "考古简报",
+    "en": "Excavation brief"
+  },
+  "desc": {
+    "zh": "发掘简报：地层剖面、器物登记表、典型器物、器物谱系、待发掘探方。",
+    "en": "An excavation brief: stratigraphic section, artifact register, museum labels, typology sequences, unexcavated trenches."
+  },
+  "slots": [
+    "abstract",
+    "stories",
+    "conclusion"
+  ],
+  "fit": [
+    "medium",
+    "large"
+  ],
+  "kind": "report",
+  "density": "mixed",
+  "art": "ok"
+}

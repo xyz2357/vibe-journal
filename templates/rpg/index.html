@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Character Sheet</title>
+<!--
+  Style: rpg (a fantasy character sheet on parchment; light = parchment, dark = candle-lit dungeon).
+  Text slots (all optional, each has a data-driven default):
+    backstory   string   角色背景故事 / backstory paragraph under the header
+    class_name  string   职业名 / class title, e.g. "游戏锻造师"; default derived from the dominant category
+
+  Derivations (everything comes from VJ at runtime):
+    class   dominant category (most projects). Known ids game/tool/lab/visual/words get fixed class names,
+            other ids become "<category> Adept"; unclassified => generic "Adventurer".
+    level   max(1, floor(sqrt(n) * 2)), n = project count. Level L needs n >= L^2 / 4.
+            Small tier (n < 10 or span < 42 days) is shown as Lv.1 "just left the village".
+    XP      total = git commits (or prompts when there is no git). The bar shows progress to the next level
+            in projects (small tier: the smaller of n/10 and days/42).
+    attributes  categories in display order -> STR/INT/DEX/WIS/CHA, value = project count.
+    HP      share of the 7x24 weekly grid that has any activity; SAN = 100% minus the share of activity
+            between 0:00 and 5:00.
+    rarity  percentile of a shipped project's commits (prompts, then sessions, if no commits) among all
+            projects: >=90% legendary, >=75 epic, >=50 rare, >=25 uncommon, else common.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<!--VJ:HEAD-->
+<style>
+:root {
+  --bg: #e9dcba; --bg2: #dfd0a8; --panel: #f7efd8; --panel2: #efe3c2; --ink: #2b2118; --ink2: #5a4a38; --muted: #7d6c55;
+  --line: #8a6d3b; --line2: #c4aa72; --gold: #9a6b00; --crimson: #8c2f1b;
+  --hp: #b3392b; --mp: #2f5f9e; --xp: #4f7a2a; --san: #6a4a9a; --track: #d8c79b;
+  --r0: #5f5446; --r1: #2f7a3a; --r2: #1f5fa8; --r3: #7b3fa8; --r4: #a85a00;
+  --vj-tip-bg: #fff8e4; --vj-tip-fg: #2b2118; --vj-tip-border: #8a6d3b;
+  --f-disp: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: Consolas, "SF Mono", "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14110d; --bg2: #1b1711; --panel: #231d16; --panel2: #2c241a; --ink: #f1e6cd; --ink2: #cbbb9c; --muted: #9a8a6e;
+    --line: #a9863f; --line2: #4a3d28; --gold: #e0b04a; --crimson: #e2765a;
+    --hp: #d9533f; --mp: #5b95dd; --xp: #86b84f; --san: #a98ae0; --track: #3a3022;
+    --r0: #b7ab98; --r1: #6fd07c; --r2: #6aa9f0; --r3: #c08bf0; --r4: #f0a94a;
+    --vj-tip-bg: #2c241a; --vj-tip-fg: #f1e6cd; --vj-tip-border: #a9863f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14110d; --bg2: #1b1711; --panel: #231d16; --panel2: #2c241a; --ink: #f1e6cd; --ink2: #cbbb9c; --muted: #9a8a6e;
+  --line: #a9863f; --line2: #4a3d28; --gold: #e0b04a; --crimson: #e2765a;
+  --hp: #d9533f; --mp: #5b95dd; --xp: #86b84f; --san: #a98ae0; --track: #3a3022;
+  --r0: #b7ab98; --r1: #6fd07c; --r2: #6aa9f0; --r3: #c08bf0; --r4: #f0a94a;
+  --vj-tip-bg: #2c241a; --vj-tip-fg: #f1e6cd; --vj-tip-border: #a9863f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.65; background: var(--bg); background-image: radial-gradient(var(--bg2) 1px, transparent 1.2px); background-size: 14px 14px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 16px 16px 56px; }
+.banner { margin: 0 0 14px; padding: 8px 12px; border: 2px dashed var(--gold); color: var(--ink); background: var(--panel); font-size: 13.5px; border-radius: 4px; }
+.panel { position: relative; background: var(--panel); border: 2px solid var(--line); border-radius: 6px; padding: 16px 16px 14px; box-shadow: inset 0 0 0 3px var(--panel), inset 0 0 0 4px var(--line2); min-width: 0; }
+.panel + .panel, .grid + .panel, .panel + .grid, .grid + .grid { margin-top: 16px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+h2 { font-family: var(--f-disp); font-weight: 900; font-size: 18px; margin: 0 0 10px; color: var(--crimson); letter-spacing: .06em; display: flex; align-items: center; gap: 8px; }
+h2::before { content: ""; width: 9px; height: 9px; background: var(--gold); transform: rotate(45deg); flex: none; }
+h2 small { font-family: var(--f-body); font-weight: 500; font-size: 12px; color: var(--muted); letter-spacing: 0; margin-left: auto; }
+.lead { font-size: 13.5px; color: var(--ink2); margin: 0 0 10px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+.unid { border: 2px dashed var(--line2); border-radius: 4px; padding: 14px; text-align: center; color: var(--muted); font-size: 13.5px; background: var(--panel2); }
+.unid b { display: block; font-family: var(--f-disp); font-size: 22px; letter-spacing: .2em; color: var(--ink2); }
+/* hero */
+.hero { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; }
+@media (max-width: 520px) { .hero { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; } }
+.avatar { aspect-ratio: 1; border: 3px double var(--line); border-radius: 6px; background: var(--panel2); display: grid; place-items: center; font-family: var(--f-disp); font-weight: 900; font-size: 44px; color: var(--crimson); }
+@media (max-width: 520px) { .avatar { font-size: 30px; } }
+.hero h1 { font-family: var(--f-disp); font-weight: 900; font-size: clamp(24px, 5vw, 36px); line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.cls { margin: 2px 0 8px; font-size: 15px; color: var(--ink2); }
+.cls b { color: var(--gold); font-family: var(--f-disp); font-size: 17px; }
+.lv { display: inline-block; font-family: var(--f-mono); font-weight: 700; padding: 0 8px; margin-right: 8px; border: 2px solid var(--gold); color: var(--gold); border-radius: 4px; font-size: 14px; }
+.bar { position: relative; height: 16px; background: var(--track); border: 1.5px solid var(--line); border-radius: 3px; overflow: hidden; }
+.bar > i { position: absolute; inset: 0 auto 0 0; display: block; }
+.bar.hp > i { background: var(--hp); } .bar.mp > i { background: var(--mp); } .bar.xp > i { background: var(--xp); } .bar.san > i { background: var(--san); }
+.bar > i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(0,0,0,.18) 9px 10px); }
+@media (prefers-reduced-motion: no-preference) { .bar > i { animation: fill .9s ease-out both; } @keyframes fill { from { width: 0 !important; } } }
+.barrow { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 4px 10px; align-items: center; margin: 8px 0 0; }
+.barrow .k { font-family: var(--f-mono); font-weight: 700; font-size: 13px; }
+.barrow .d { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink2); margin-top: -2px; }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+@media (max-width: 640px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.stat { border: 1.5px solid var(--line2); background: var(--panel2); border-radius: 4px; padding: 6px 8px; min-width: 0; }
+.stat .v { font-family: var(--f-mono); font-size: 20px; font-weight: 700; line-height: 1.2; }
+.stat .l { font-size: 12px; color: var(--ink2); line-height: 1.4; }
+.story { font-family: var(--f-disp); font-weight: 600; font-size: 15.5px; line-height: 1.95; margin: 0; }
+/* attributes */
+.attrs { display: grid; gap: 6px; margin-top: 6px; }
+.attr { display: grid; grid-template-columns: 118px minmax(0, 1fr) 30px; gap: 8px; align-items: center; font-size: 13px; }
+.attr .k { font-weight: 700; } .attr .k small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attr .v { font-family: var(--f-mono); font-weight: 700; text-align: right; }
+.attr .bar { height: 12px; } .attr .bar > i { background: var(--gold); }
+.chart { width: 100%; min-width: 0; } .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font-family: var(--f-body); fill: var(--ink2); font-size: 12px; }
+svg .lab { fill: var(--ink); font-weight: 700; } svg .num { fill: var(--ink); font-family: var(--f-mono); font-size: 11px; font-weight: 700; }
+svg .ring { fill: none; stroke: var(--line2); stroke-width: 1; } svg .spoke { stroke: var(--line2); stroke-width: 1; }
+svg .shape { fill: var(--gold); fill-opacity: .3; stroke: var(--gold); stroke-width: 2.5; stroke-linejoin: round; }
+svg .vtx { fill: var(--crimson); stroke: var(--panel); stroke-width: 1.5; }
+svg .edge { stroke: var(--line); stroke-linecap: round; }
+svg .node { fill: var(--panel2); stroke: var(--line); stroke-width: 2; }
+svg .hit { fill: transparent; }
+/* equipment */
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.slot { border-color: var(--rc, var(--line2)); border-style: solid; border-width: 2px; background: var(--panel2); border-radius: 4px; padding: 8px 10px; min-width: 0; }
+.slot.r0 { --rc: var(--r0); border-width: 1.5px; } .slot.r1 { --rc: var(--r1); border-width: 2px; } .slot.r2 { --rc: var(--r2); border-width: 3px; border-style: double; }
+.slot.r3 { --rc: var(--r3); border-width: 4px; border-style: double; } .slot.r4 { --rc: var(--r4); border-width: 5px; border-style: double; box-shadow: 0 0 10px -2px var(--r4); }
+.slot.empty { border: 2px dashed var(--line2); background: transparent; color: var(--muted); }
+.slot .sn { font-size: 11.5px; color: var(--muted); letter-spacing: .08em; }
+.slot .nm { font-family: var(--f-disp); font-weight: 900; font-size: 15px; line-height: 1.35; margin: 1px 0 3px; overflow-wrap: anywhere; }
+.slot .rar { font-size: 12px; font-weight: 700; color: var(--rc); }
+.slot .rar b { letter-spacing: 1px; font-family: var(--f-mono); }
+.slot .mt { font-size: 12px; color: var(--ink2); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1.5px dashed var(--line); background: var(--panel2); border-radius: 4px; padding: 2px 9px; font-size: 13px; max-width: 100%; overflow-wrap: anywhere; }
+.chip small { color: var(--muted); font-family: var(--f-mono); margin-left: 6px; font-size: 11px; }
+/* quests */
+.quests { list-style: none; margin: 0; padding: 0; }
+.quests li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; padding: 7px 0; border-top: 1px solid var(--line2); font-size: 14px; line-height: 1.55; }
+.quests li:first-child { border-top: 0; }
+.quests .mk { font-family: var(--f-mono); font-weight: 700; color: var(--xp); }
+.quests li.open .mk { color: var(--crimson); }
+.quests time { font-family: var(--f-mono); font-size: 12px; color: var(--gold); margin-right: 8px; }
+.quests .s { color: var(--ink2); font-size: 13px; }
+.quests h3 { font-size: 12.5px; letter-spacing: .12em; color: var(--muted); margin: 14px 0 4px; font-weight: 700; }
+.save { display: grid; gap: 2px; }
+.save .nm { font-family: var(--f-disp); font-weight: 900; font-size: 20px; overflow-wrap: anywhere; }
+.save .mt { font-size: 13px; color: var(--ink2); }
+.party { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.mate { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 10px; align-items: center; border: 1.5px solid var(--line2); background: var(--panel2); border-radius: 4px; padding: 8px 10px; }
+.mate .ic { width: 38px; height: 38px; border: 2px solid var(--line); border-radius: 50%; display: grid; place-items: center; font-family: var(--f-disp); font-weight: 900; color: var(--crimson); background: var(--panel); }
+.mate .nm { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; line-height: 1.35; }
+.mate .mt { font-size: 12px; color: var(--ink2); line-height: 1.4; }
+footer { margin-top: 24px; font-size: 12.5px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, esc, num } = VJ;
+  const RAW = ({
+    zh: {
+      title: "角色面板", bannerA: "预览：项目还在扫描，属性、技能树、装备和队友还是「未鉴定」，等归类完成后会显现。",
+      bannerB: v => `预览：已读懂 ${v.k} / ${v.n} 个项目，但还没归类，属性、技能树、装备仍是「未鉴定」。`,
+      unid: "未鉴定", unidHint: "归类完成后显现",
+      adventurer: "冒险者", classWord: "职业",
+      cls: { game: "游戏锻造师", tool: "工具工匠", lab: "AI 召唤师", visual: "视觉法师", words: "文字吟游诗人" },
+      clsOther: v => `${v.c}行者`,
+      lvTitles: ["学徒", "行者", "能手", "专家", "大师", "传奇"],
+      smallTitle: "刚走出新手村的冒险者",
+      lvTitle: v => `${v.title}`,
+      xpLabel: "经验", xpDetail: v => `累计 ${v.xp} ${v.unit}`, unitC: "次提交", unitP: "条输入", xpNone: "尚无经验值记录",
+      next: v => `再做 ${v.k} 个项目升到 Lv.${v.lv}`,
+      nextSmall: v => `离开新手村需要至少 10 个项目和 42 天的旅程：现在 ${v.n} / 10 个项目，${v.d} / 42 天`,
+      statProj: "项目", statDays: "旅程天数", statCommits: "提交", statPrompts: "输入", statShip: "已上线", statFam: "队友",
+      sBack: "背景故事",
+      backDefault: v => `${v.name}从 ${v.from} 踏上旅程，在 ${v.span}里锻造出 ${v.n} 个项目${v.cats ? `，足迹遍及${v.cats}` : ""}。${v.peak ? `${v.peak}是最忙的一个月，一口气做了 ${v.pn} 个。` : ""}最近一次存档停在 ${v.last}。`,
+      backSmall: v => `${v.name}刚走出新手村，背包里已经有 ${v.n} 个项目。故事从 ${v.from} 开始，接下来的路还很长。`,
+      spanDays: v => `${v.n} 天`,
+      sAttr: "属性", attrNames: ["力量", "智力", "敏捷", "感知", "魅力"], attrAbbr: ["STR", "INT", "DEX", "WIS", "CHA"],
+      attrNote: "每个门类对应一项属性，数值就是该门类的项目数。",
+      sVit: "状态", hp: "HP", san: "SAN", mp: "MP",
+      hpD: v => `${v.total} ${v.src}，一周 168 个时段里有 ${v.k} 个亮过灯`, srcC: "次提交", srcP: "条输入",
+      sanD: v => v.late ? `凌晨 0–5 点有 ${v.late} 次行动，占 ${v.p}%：${v.word}` : "凌晨 0–5 点没有行动：神志清醒",
+      sanWords: ["神志清醒", "略显憔悴", "被午夜缠上了"],
+      noHeat: "没有足够的活动记录，状态条暂时是空的。",
+      sTree: "技能树", treeLead: v => `最常出现的 ${v.n} 个母题是技能点；出现在同一个家族里的母题用线连起来。`,
+      treeNone: "还没有足够的母题来长出技能树。", treeNoEdge: "这些母题还没有在同一个家族里同时出现，所以暂时没有连线。",
+      nodeTip: v => `${v.n} 个项目`, linkTip: "相连",
+      sEquip: "装备栏", equipLead: "已上线的项目是你的装备。稀有度看提交量在全部项目里的位置，名字、星数和边框样式都表示稀有度，不只靠颜色。",
+      rarity: ["普通", "优秀", "精良", "史诗", "传说"], emptySlot: "空槽位", emptyHint: "做一个能上线的项目来填满",
+      slotNames: ["头盔", "武器", "副手", "铠甲", "手套", "靴子", "戒指", "护符", "披风", "腰带", "项链", "徽章"],
+      more: v => `另有 ${v.n} 件收在背包里。`, commitsN: v => `${v.n} 次提交`, promptsN: v => `${v.n} 条输入`,
+      sInv: "背包", invLead: "还停在「想法」阶段的项目：", invNone: "背包是空的：没有停在想法阶段的项目。",
+      sQuest: "任务日志", qDone: "已完成", qOpen: "进行中",
+      qFirst: "出发：第一个项目", qTen: "第 10 个项目", qShip: "第一件上线装备", qTop: "最大的熔炉",
+      qFirstS: v => v.name, qTopS: v => `${v.name}，${v.k} 次提交`,
+      oLv: v => `升级到 Lv.${v.lv}`, oLvS: v => `还差 ${v.k} 个项目`,
+      oFit: v => `第 ${v.target} 个项目`, oFitS: v => `按目前的节奏，大约在 ${v.date}前后完成`,
+      oShip: "让一个原型上线", oShipS: v => `候选：${v.name}`,
+      oScan: "完成鉴定", oScanS: "等待归类，解锁属性、技能树和装备",
+      oSmall: "走出新手村", oSmallS: v => `至少 10 个项目、42 天旅程，现在 ${v.n} 个项目、${v.d} 天`,
+      oNew: "开启下一段冒险", oNewS: "新项目会出现在这里",
+      sSave: "存档点", savedAt: v => `最近活动 ${v.d}`, born: v => `诞生于 ${v.d}`,
+      sParty: "队友", partyLead: "同一个家族的项目互相照应，一个家族就是一位队友。",
+      partyNone: "还没有结成队伍：需要两个以上同家族的项目。", mateTip: v => `${v.n} 个项目`, mateMt: v => `Lv.${v.n} · ${v.a} 至 ${v.b}`,
+      footer: v => `数据截至 ${v.to}。等级、属性与稀有度均由项目数据按固定公式算出。`,
+      scanning: "鉴定中",
+    },
+    en: {
+      title: "Character Sheet", bannerA: "Preview: still scanning. Attributes, skill tree, equipment and party are unidentified until classification finishes.",
+      bannerB: v => `Preview: ${v.k} of ${v.n} projects read, none classified yet. Attributes, skill tree and equipment stay unidentified.`,
+      unid: "UNIDENTIFIED", unidHint: "Appears once classification is done",
+      adventurer: "Adventurer", classWord: "Class",
+      cls: { game: "Game Smith", tool: "Tool Artificer", lab: "AI Summoner", visual: "Visual Mage", words: "Word Bard" },
+      clsOther: v => `${v.c} Adept`,
+      lvTitles: ["Apprentice", "Journeyman", "Adept", "Expert", "Master", "Legend"],
+      smallTitle: "adventurer, just left the village",
+      lvTitle: v => `${v.title}`,
+      xpLabel: "XP", xpDetail: v => `${v.xp} ${v.unit} in total`, unitC: "commits", unitP: "prompts", xpNone: "No XP records yet",
+      next: v => `${v.k} more projects to Lv.${v.lv}`,
+      nextSmall: v => `Leaving the village takes 10 projects and 42 days on the road: ${v.n} / 10 projects, ${v.d} / 42 days`,
+      statProj: "projects", statDays: "days on the road", statCommits: "commits", statPrompts: "prompts", statShip: "shipped", statFam: "companions",
+      sBack: "Backstory",
+      backDefault: v => `${v.name} set out on ${v.from} and, over ${v.span}, forged ${v.n} projects${v.cats ? `, leaving tracks across ${v.cats}` : ""}. ${v.peak ? `${v.peak} was the busiest month, with ${v.pn} made in one go. ` : ""}The latest save point is ${v.last}.`,
+      backSmall: v => `${v.name} just left the village with ${v.n} projects in the pack. The story began on ${v.from}; the road ahead is long.`,
+      spanDays: v => `${v.n} days`,
+      sAttr: "Attributes", attrNames: ["Strength", "Intellect", "Dexterity", "Wisdom", "Charisma"], attrAbbr: ["STR", "INT", "DEX", "WIS", "CHA"],
+      attrNote: "Each category feeds one attribute; the value is its project count.",
+      sVit: "Vitals", hp: "HP", san: "SAN", mp: "MP",
+      hpD: v => `${v.total} ${v.src}; ${v.k} of the 168 weekly hour slots have lit up`, srcC: "commits", srcP: "prompts",
+      sanD: v => v.late ? `${v.late} actions between 0:00 and 5:00, ${v.p}% of the total: ${v.word}` : "No actions between 0:00 and 5:00: clear-headed",
+      sanWords: ["clear-headed", "a bit frayed", "haunted by midnight"],
+      noHeat: "Not enough activity records yet; the vitals are empty for now.",
+      sTree: "Skill tree", treeLead: v => `The ${v.n} most frequent motifs are skill points; motifs that appear in the same family are linked.`,
+      treeNone: "Not enough motifs yet to grow a skill tree.", treeNoEdge: "No two of these motifs share a family yet, so there are no links.",
+      nodeTip: v => `${v.n} projects`, linkTip: "linked to",
+      sEquip: "Equipment", equipLead: "Shipped projects are your gear. Rarity is where a project's commit count sits among all projects; the word, the stars and the border style all show it, not colour alone.",
+      rarity: ["Common", "Uncommon", "Rare", "Epic", "Legendary"], emptySlot: "Empty slot", emptyHint: "Ship something to fill it",
+      slotNames: ["Helm", "Weapon", "Off-hand", "Armor", "Gloves", "Boots", "Ring", "Amulet", "Cloak", "Belt", "Necklace", "Badge"],
+      more: v => `${v.n} more are kept in the pack.`, commitsN: v => `${v.n} commits`, promptsN: v => `${v.n} prompts`,
+      sInv: "Inventory", invLead: "Projects still at the idea stage:", invNone: "The pack is empty: nothing is stuck at the idea stage.",
+      sQuest: "Quest log", qDone: "Completed", qOpen: "In progress",
+      qFirst: "Departure: first project", qTen: "The 10th project", qShip: "First shipped gear", qTop: "Biggest forge",
+      qFirstS: v => v.name, qTopS: v => `${v.name}, ${v.k} commits`,
+      oLv: v => `Reach Lv.${v.lv}`, oLvS: v => `${v.k} more projects to go`,
+      oFit: v => `Project #${v.target}`, oFitS: v => `At the current pace, around ${v.date}`,
+      oShip: "Ship a prototype", oShipS: v => `Candidate: ${v.name}`,
+      oScan: "Finish identification", oScanS: "Waiting for classification to unlock attributes, skill tree and gear",
+      oSmall: "Leave the village", oSmallS: v => `10 projects and 42 days needed; now ${v.n} projects, ${v.d} days`,
+      oNew: "Begin the next adventure", oNewS: "New projects will show up here",
+      sSave: "Save point", savedAt: v => `last active ${v.d}`, born: v => `born ${v.d}`,
+      sParty: "Party", partyLead: "Projects of one family look after each other; each family is a companion.",
+      partyNone: "No party yet: it takes two or more projects in a family.", mateTip: v => `${v.n} projects`, mateMt: v => `Lv.${v.n} · ${v.a} to ${v.b}`,
+      footer: v => `Data as of ${v.to}. Level, attributes and rarity come from your project data by fixed formulas.`,
+      scanning: "scanning…",
+    },
+  });
+  const FLAT = {};
+  for (const L in RAW) { FLAT[L] = {}; for (const k in RAW[L]) { const v = RAW[L][k]; if (Array.isArray(v)) v.forEach((x, i) => (FLAT[L][k + i] = x)); else if (v && typeof v === "object") for (const q in v) FLAT[L][k + "_" + q] = v[q]; else FLAT[L][k] = v; } }
+  const t = VJ.i18n(FLAT);
+  const A = k => { const o = []; for (let i = 0; FLAT.zh[k + i] != null; i++) o.push(t(k + i)); return o; };
+  document.title = `${t("title")} · ${(data.meta && data.meta.subject) || ""}`.replace(/ · $/, "");
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const subject = meta.subject || (lang === "zh" ? "你" : "you");
+  const n = agg.n, small = agg.tier === "small";
+  const classified = gates.categories, hasSt = gates.status;
+  const sep = lang === "zh" ? "、" : ", ";
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const clamp01 = x => Math.max(0, Math.min(1, x));
+  function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function panel(title, extra) { const p = h("section", "panel" + (extra ? " " + extra : ""), `<h2>${esc(title)}</h2>`); return p; }
+  const unid = (hint) => `<div class="unid"><b>? ? ?</b>${esc(t("unid"))}<br>${esc(hint || t("unidHint"))}</div>`;
+  const draws = [];
+
+  /* ---------- derived: class, level, xp ---------- */
+  const dom = classified ? agg.cats.reduce((b, c) => (!b || c.n > b.n ? c : b), null) : null;
+    let className = t("adventurer");
+  if (dom && dom.n) className = (RAW.zh.cls[dom.id] ? t("cls_" + dom.id) : t("clsOther", { c: dom.name }));
+  className = VJ.text("class_name", className);
+  const levelF = Math.max(1, Math.floor(Math.sqrt(n) * 2));
+  const level = small ? 1 : levelF;
+  const nOf = L => (L <= 1 ? 0 : Math.ceil((L * L) / 4));
+  const nNext = Math.max(n + 1, nOf(levelF + 1));
+  const lvTitle = small ? t("smallTitle") : A("lvTitles")[Math.min(5, Math.floor(level / 5))];
+  const xpTotal = agg.commits > 0 ? agg.commits : agg.prompts;
+  const xpUnit = agg.commits > 0 ? t("unitC") : t("unitP");
+  let barPct, nextTxt;
+  if (small) {
+    barPct = Math.min(clamp01(n / 10), clamp01(agg.spanDays / 42));
+    nextTxt = t("nextSmall", { n: Math.min(n, 10), d: Math.min(agg.spanDays, 42) });
+  } else {
+    barPct = clamp01((n - nOf(levelF)) / (nNext - nOf(levelF)));
+    nextTxt = t("next", { k: nNext - n, lv: levelF + 1 });
+  }
+
+  /* ---------- banner ---------- */
+  if (agg.stage === "A") app.appendChild(h("div", "banner", esc(t("bannerA"))));
+  else if (agg.stage === "B") app.appendChild(h("div", "banner", esc(t("bannerB", { k: agg.scanned, n }))));
+
+  /* ---------- hero ---------- */
+  {
+    const p = h("section", "panel");
+    const initial = Array.from(String(subject))[0] || "?";
+    const shipped = items.filter(i => i.st === 3).length;
+    const stats = [[n, t("statProj")], [agg.spanDays, t("statDays")]];
+    stats.push(agg.commits > 0 ? [num(agg.commits), t("statCommits")] : [num(agg.prompts), t("statPrompts")]);
+    stats.push(hasSt ? [shipped, t("statShip")] : ["?", t("statShip")]);
+    stats.push(agg.fams.length ? [agg.fams.length, t("statFam")] : ["?", t("statFam")]);
+    p.innerHTML = `<div class="hero"><div class="avatar" aria-hidden="true">${esc(initial.toUpperCase())}</div><div>
+      <h1>${esc(subject)}</h1>
+      <p class="cls"><span class="lv">Lv.${level}</span><b>${esc(className)}</b> · ${esc(lvTitle)}</p>
+      <div class="barrow" style="margin:0"><span class="k">${t("xpLabel")}</span><div class="bar xp" role="img" aria-label="${esc(nextTxt)}"><i style="width:${Math.round(barPct * 100)}%"></i></div>
+      <span class="d">${esc(xpTotal > 0 ? t("xpDetail", { xp: num(xpTotal), unit: xpUnit }) : t("xpNone"))} · ${esc(nextTxt)}</span></div></div></div>
+      <div class="stats">${stats.map(([v, l]) => `<div class="stat"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("")}</div>`;
+    app.appendChild(p);
+  }
+
+  /* ---------- backstory ---------- */
+  {
+    const p = panel(t("sBack"));
+    const catList = classified ? agg.cats.filter(c => c.n).map(c => c.name).join(sep) : "";
+    const pm = agg.peakMonth;
+    const latest = items.reduce((b, i) => (!b || i.last > b.last ? i : b), null);
+    const d = small ? t("backSmall", { name: subject, n, from: VJ.fmtDate(agg.first) })
+      : t("backDefault", { name: subject, from: VJ.fmtDate(agg.first), span: t("spanDays", { n: agg.spanDays }), n, cats: catList,
+        peak: pm && pm.n > 1 ? VJ.fmtMonth(pm.ym) : "", pn: pm ? pm.n : 0, last: latest ? VJ.fmtDate(latest.last) : VJ.fmtDate(agg.to) });
+    p.appendChild(h("p", "story", esc(VJ.text("backstory", d))));
+    app.appendChild(p);
+  }
+
+  /* ---------- attributes + vitals ---------- */
+  {
+    const g = h("div", "grid");
+    const pa = panel(t("sAttr"));
+    const cats = agg.cats.slice(0, 5);
+    if (!classified || !cats.length) pa.insertAdjacentHTML("beforeend", unid());
+    else {
+      const max = Math.max(1, ...cats.map(c => c.n));
+      if (cats.length >= 3) { const box = h("div", "chart"); pa.appendChild(box); draws.push(() => drawRadar(box, cats, max)); }
+      pa.insertAdjacentHTML("beforeend", `<div class="attrs">${cats.map((c, i) => `<div class="attr"><div class="k">${esc(A("attrAbbr")[i])} ${esc(A("attrNames")[i])}<small>${esc(c.name)}</small></div><div class="bar"><i style="width:${Math.round(100 * c.n / max)}%"></i></div><div class="v">${c.n}</div></div>`).join("")}</div>`);
+      pa.appendChild(h("p", "note", esc(t("attrNote"))));
+    }
+    g.appendChild(pa);
+    const pv = panel(t("sVit"));
+    const H = agg.heat;
+    if (!H || !gates.heat) pv.appendChild(h("p", "lead", esc(t("noHeat"))));
+    else {
+      const lit = H.grid.reduce((s, r) => s + r.filter(v => v > 0).length, 0);
+      const sanP = 100 - pct(H.lateNight, H.total);
+      const word = A("sanWords")[sanP >= 90 ? 0 : sanP >= 70 ? 1 : 2];
+      const src = H.source === "commits" ? t("srcC") : t("srcP");
+      const row = (cls, k, p2, d) => `<div class="barrow"><span class="k">${esc(k)}</span><div class="bar ${cls}"><i style="width:${p2}%"></i></div><span class="d">${esc(d)}</span></div>`;
+      pv.insertAdjacentHTML("beforeend",
+        row("hp", t("hp"), pct(lit, 168), t("hpD", { total: num(H.total), src, k: lit })) +
+        row("san", t("san"), sanP, t("sanD", { late: H.lateNight, p: pct(H.lateNight, H.total), word })));
+    }
+    g.appendChild(pv);
+    app.appendChild(g);
+  }
+
+  /* ---------- skill tree ---------- */
+  {
+    const p = panel(t("sTree"));
+    if (!gates.motifs) p.insertAdjacentHTML("beforeend", agg.stage === "C" ? `<p class="lead">${esc(t("treeNone"))}</p>` : unid());
+    else {
+      const nodes = agg.motifs.slice(0, 12);
+      p.appendChild(h("p", "lead", esc(t("treeLead", { n: nodes.length }))));
+      const idx = new Map(nodes.map((m, i) => [m.tag, i]));
+      const pairs = new Map();
+      agg.fams.forEach(f => {
+        const set = new Set();
+        f.items.forEach(it => (it.tags || []).forEach(tg => { if (idx.has(tg)) set.add(idx.get(tg)); }));
+        const a = [...set].sort((x, y) => x - y);
+        for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { const k = a[i] + "-" + a[j]; pairs.set(k, (pairs.get(k) || 0) + 1); }
+      });
+      const box = h("div", "chart"); p.appendChild(box);
+      draws.push(() => drawTree(box, nodes, pairs));
+      if (!pairs.size) p.appendChild(h("p", "note", esc(t("treeNoEdge"))));
+    }
+    app.appendChild(p);
+  }
+
+  /* ---------- equipment + inventory ---------- */
+  {
+    const p = panel(t("sEquip"));
+    if (!hasSt) {
+      p.insertAdjacentHTML("beforeend", `<div class="slots">${[0, 1, 2].map(i => `<div class="slot empty"><div class="sn">${esc(A("slotNames")[i])}</div><div class="nm">? ? ?</div><div class="mt">${esc(t("unid"))}</div></div>`).join("")}</div>`);
+    } else {
+      p.appendChild(h("p", "lead", esc(t("equipLead"))));
+      const score = i => (i.commits || 0) > 0 ? i.commits : (i.prompts || 0) > 0 ? i.prompts : (i.sessions || 0);
+      const useC = agg.commits > 0;
+      const sc = i => (useC ? (i.commits || 0) : score(i));
+      const rarityOf = i => { const s = sc(i); if (!s) return 0; const q = items.filter(o => sc(o) < s).length / n; return q >= 0.9 ? 4 : q >= 0.75 ? 3 : q >= 0.5 ? 2 : q >= 0.25 ? 1 : 0; };
+      const shipped = items.filter(i => i.st === 3).sort((a, b) => sc(b) - sc(a) || a.date.localeCompare(b.date));
+      const shown = shipped.slice(0, 12);
+      const cards = shown.map((it, k) => {
+        const r = rarityOf(it), stars = "★".repeat(r + 1);
+        const mt = it.commits ? t("commitsN", { n: num(it.commits) }) : it.prompts ? t("promptsN", { n: num(it.prompts) }) : VJ.fmtDate(it.date, "dot");
+        const el = h("div", `slot r${r}`, `<div class="sn">${esc(A("slotNames")[k])}</div><div class="nm">${esc(it.name)}</div><div class="rar"><b aria-hidden="true">${stars}</b> ${esc(A("rarity")[r])}</div><div class="mt">${esc(mt)}</div>`);
+        VJ.tip.bind(el, `<b>${esc(it.name)}</b>　<span class="m">${esc(VJ.fmtDate(it.date, "dot"))}</span>${it.line ? `<br>${esc(it.line)}` : ""}<br><span class="m">${esc(A("rarity")[r])}</span>`);
+        return el.outerHTML;
+      });
+      const empties = Math.max(0, 4 - cards.length);
+      for (let k = 0; k < empties; k++) cards.push(`<div class="slot empty"><div class="sn">${esc(A("slotNames")[shown.length + k])}</div><div class="nm">${esc(t("emptySlot"))}</div><div class="mt">${esc(t("emptyHint"))}</div></div>`);
+      const grid = h("div", "slots", cards.join(""));
+      // outerHTML dropped the tooltip listeners: rebind by index
+      [...grid.querySelectorAll(".slot:not(.empty)")].forEach((el, k) => { const it = shown[k]; const r = rarityOf(it); VJ.tip.bind(el, `<b>${esc(it.name)}</b>　<span class="m">${esc(VJ.fmtDate(it.date, "dot"))}</span>${it.line ? `<br>${esc(it.line)}` : ""}<br><span class="m">${esc(A("rarity")[r])}</span>`); });
+      p.appendChild(grid);
+      if (shipped.length > 12) p.appendChild(h("p", "note", esc(t("more", { n: shipped.length - 12 }))));
+    }
+    app.appendChild(p);
+
+    const q = panel(t("sInv"));
+    if (!hasSt) q.insertAdjacentHTML("beforeend", unid());
+    else {
+      const ideas = items.filter(i => i.st === 0);
+      if (!ideas.length) q.appendChild(h("p", "lead", esc(t("invNone"))));
+      else {
+        q.appendChild(h("p", "lead", esc(t("invLead"))));
+        const box = h("div", "chips", ideas.slice(0, 30).map(i => `<span class="chip">${esc(i.name)}<small>${esc(VJ.fmtDate(i.date, "dot"))}</small></span>`).join(""));
+        if (ideas.length > 30) box.appendChild(h("span", "chip", `+${ideas.length - 30}`));
+        q.appendChild(box);
+      }
+    }
+    app.appendChild(q);
+  }
+
+  /* ---------- quest log + save point ---------- */
+  {
+    const g = h("div", "grid");
+    const p = panel(t("sQuest"));
+    let done = [];
+    if (agg.milestones.length) done = agg.milestones.slice(0, 40).map(([d, a, b]) => ({ d, a, b: b || "" }));
+    else {
+      done.push({ d: items[0] ? items[0].date : agg.first, a: t("qFirst"), b: items[0] ? t("qFirstS", { name: items[0].name }) : "" });
+      if (n >= 10) done.push({ d: items[9].date, a: t("qTen"), b: items[9].name });
+      const s1 = items.find(i => i.st === 3);
+      if (s1) done.push({ d: s1.date, a: t("qShip"), b: s1.name });
+      const tc = agg.topCommit;
+      if (tc && tc.commits > 0) done.push({ d: tc.date, a: t("qTop"), b: t("qTopS", { name: tc.name, k: num(tc.commits) }) });
+      done.sort((a, b) => a.d.localeCompare(b.d));
+    }
+    const shownDone = done.slice(-8);
+    const open = [];
+    if (small) open.push([t("oSmall"), t("oSmallS", { n, d: agg.spanDays })]);
+    else open.push([t("oLv", { lv: levelF + 1 }), t("oLvS", { k: nNext - n })]);
+    if (gates.fit) open.push([t("oFit", { target: num(agg.fit.target) }), t("oFitS", { date: VJ.fmtMonth(agg.fit.targetDate.slice(0, 7)) })]);
+    else if (agg.stage !== "C") open.push([t("oScan"), t("oScanS")]);
+    else {
+      const proto = items.filter(i => i.st === 1 || i.st === 2).sort((a, b) => (b.commits || 0) - (a.commits || 0))[0];
+      open.push(proto ? [t("oShip"), t("oShipS", { name: proto.name })] : [t("oNew"), t("oNewS")]);
+    }
+    p.insertAdjacentHTML("beforeend", `<ul class="quests">${shownDone.map(x => `<li><span class="mk" aria-label="${esc(t("qDone"))}">✓</span><div><time>${esc(VJ.fmtDate(x.d, "dot"))}</time><b>${esc(x.a)}</b>${x.b ? `<div class="s">${esc(x.b)}</div>` : ""}</div></li>`).join("")}</ul>
+      <h3>${esc(t("qOpen"))}</h3><ul class="quests">${open.slice(0, 2).map(x => `<li class="open"><span class="mk" aria-label="${esc(t("qOpen"))}">◆</span><div><b>${esc(x[0])}</b><div class="s">${esc(x[1])}</div></div></li>`).join("")}</ul>`);
+    g.appendChild(p);
+
+    const r = h("div");
+    const sv = panel(t("sSave"));
+    const latest = items.reduce((b, i) => (!b || i.last > b.last || (i.last === b.last && i.date > b.date) ? i : b), null);
+    if (latest) sv.insertAdjacentHTML("beforeend", `<div class="save"><div class="nm">${esc(latest.name)}</div><div class="mt">${esc(t("savedAt", { d: VJ.fmtDate(latest.last) }))} · ${esc(t("born", { d: VJ.fmtDate(latest.date) }))}</div>${latest.line ? `<div class="mt">${esc(latest.line)}</div>` : ""}</div>`);
+    r.appendChild(sv);
+    const pp = panel(t("sParty")); pp.style.marginTop = "16px";
+    if (agg.stage !== "C") pp.insertAdjacentHTML("beforeend", unid());
+    else if (!agg.fams.length) pp.appendChild(h("p", "lead", esc(t("partyNone"))));
+    else {
+      pp.appendChild(h("p", "lead", esc(t("partyLead"))));
+      const box = h("div", "party");
+      agg.fams.slice(0, 8).forEach(f => {
+        const el = h("div", "mate", `<div class="ic" aria-hidden="true">${esc((Array.from(f.name)[0] || "?").toUpperCase())}</div><div><div class="nm">${esc(f.name)}</div><div class="mt">${esc(t("mateMt", { n: f.items.length, a: VJ.fmtMonth(f.items[0].date.slice(0, 7), "short"), b: VJ.fmtMonth(f.items[f.items.length - 1].date.slice(0, 7), "short") }))}</div></div>`);
+        VJ.tip.bind(el, `<b>${esc(f.name)}</b>　${esc(t("mateTip", { n: f.items.length }))}<br><span class="m">${f.items.map(i => esc(i.name)).join(sep)}</span>`);
+        box.appendChild(el);
+      });
+      pp.appendChild(box);
+      if (agg.fams.length > 8) pp.appendChild(h("p", "note", `+${agg.fams.length - 8}`));
+    }
+    r.appendChild(pp);
+    g.appendChild(r);
+    app.appendChild(g);
+  }
+  app.appendChild(h("footer", "", esc(t("footer", { to: VJ.fmtDate(agg.to) }))));
+
+  /* ---------- charts ---------- */
+  function fitText(str, maxW, px) {
+    const wOf = c => (/[⺀-￿]/.test(c) ? px : px * 0.56);
+    let w = 0, out = "";
+    for (const c of String(str)) { w += wOf(c); if (w > maxW) return out.replace(/\s+$/, "") + "…"; out += c; }
+    return out;
+  }
+  function drawRadar(box, cats, max) {
+    const W = Math.max(260, box.clientWidth), R = Math.min(W / 2 - 64, 110), H = 2 * R + 64, cx = W / 2, cy = H / 2;
+    const s = VJ.svg(box, W, H), k = cats.length;
+    const pt = (i, f) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / k; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
+    [0.25, 0.5, 0.75, 1].forEach(f => VJ.el("polygon", { points: cats.map((_, i) => pt(i, f).join(",")).join(" "), class: "ring" }, s));
+    cats.forEach((c, i) => {
+      const [x, y] = pt(i, 1); VJ.el("line", { x1: cx, y1: cy, x2: x, y2: y, class: "spoke" }, s);
+      const [lx, ly] = pt(i, 1.2), cs = Math.cos(-Math.PI / 2 + (2 * Math.PI * i) / k);
+      VJ.tx(s, lx, ly + 4, `${A("attrAbbr")[i]} ${c.n}`, "lab", { "text-anchor": Math.abs(cs) < 0.3 ? "middle" : cs > 0 ? "start" : "end" });
+    });
+    VJ.el("polygon", { points: cats.map((c, i) => pt(i, Math.max(0.04, c.n / max)).join(",")).join(" "), class: "shape" }, s);
+    cats.forEach((c, i) => { const [x, y] = pt(i, Math.max(0.04, c.n / max)); const v = VJ.el("circle", { cx: x, cy: y, r: 4, class: "vtx" }, s); VJ.tip.bind(v, `<b>${esc(A("attrAbbr")[i])} ${esc(A("attrNames")[i])}</b><br>${esc(c.name)}: ${c.n}`); });
+  }
+  function drawTree(box, nodes, pairs) {
+    const W = Math.max(260, box.clientWidth), R = Math.min(W / 2 - 80, 150), H = 2 * R + 52, cx = W / 2, cy = H / 2, k = nodes.length;
+    const s = VJ.svg(box, W, H), maxN = nodes[0].n;
+    const ang = i => -Math.PI / 2 + (2 * Math.PI * i) / k;
+    const P = i => [cx + Math.cos(ang(i)) * R, cy + Math.sin(ang(i)) * R];
+    const nb = nodes.map(() => []);
+    pairs.forEach((w, key) => {
+      const [a, b] = key.split("-").map(Number); nb[a].push(nodes[b].tag); nb[b].push(nodes[a].tag);
+      const [x1, y1] = P(a), [x2, y2] = P(b);
+      VJ.el("path", { d: `M${x1},${y1}Q${cx},${cy} ${x2},${y2}`, class: "edge", fill: "none", "stroke-width": 1 + Math.min(3, w - 1), "stroke-opacity": 0.55 }, s);
+    });
+    nodes.forEach((m, i) => {
+      const [x, y] = P(i), r = 8 + Math.round(8 * m.n / maxN), c = Math.cos(ang(i));
+      VJ.el("circle", { cx: x, cy: y, r, class: "node" }, s);
+      VJ.tx(s, x, y + 4, String(m.n), "num", { "text-anchor": "middle" });
+      const side = Math.abs(c) < 0.3 ? "middle" : c > 0 ? "start" : "end";
+      const lx = side === "middle" ? x : x + (c > 0 ? r + 5 : -r - 5), ly = side === "middle" ? (y < cy ? y - r - 6 : y + r + 14) : y + 4;
+      const room = side === "middle" ? 110 : c > 0 ? W - lx - 2 : lx - 2;
+      VJ.tx(s, lx, ly, fitText(m.tag, room, 12), "lab", { "text-anchor": side });
+      const hit = VJ.el("circle", { cx: x, cy: y, r: r + 6, class: "hit" }, s);
+      VJ.tip.bind(hit, `<b>${esc(m.tag)}</b>　${esc(t("nodeTip", { n: m.n }))}<br><span class="m">${m.items.map(it => esc(it.name)).join(sep)}</span>${nb[i].length ? `<br>${esc(t("linkTip"))}: ${nb[i].map(esc).join(sep)}` : ""}`);
+    });
+  }
+  function drawAll() { draws.forEach(f => f()); }
+  drawAll();
+  let rt, lastW = innerWidth;
+  addEventListener("resize", () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(drawAll, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+})();
+</script>
+</body>
+</html>

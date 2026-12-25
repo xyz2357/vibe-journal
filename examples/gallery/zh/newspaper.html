@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE 日报</title>
+<!--
+  Style: newspaper (VIBE 日报 / The Vibe Times): front page + inside page of a daily paper.
+  Text slots (all optional, each has a data-driven default):
+    headline   string               banner headline (default: peak month / top day / first project)
+    deck       string               subhead under the headline
+    lead       string | string[]    lead story paragraphs (a plain string is split on newlines)
+    editorial  string | string[]    editorial paragraphs
+    feature    string | string[]    feature on the largest family (list of members is always shown)
+    obits      string[]             obituary texts, matched to meta ruins by index (missing ones use the default)
+  Stage A (no cat/st/fam): renders an "EXTRA" early edition; feature / sports / classifieds become "developing" notes.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Noto+Serif+SC:wght@400;600;900&family=UnifrakturCook:wght@700&display=swap">
+<style>
+/* vibe-journal shared styles, inlined by render.py before each template's own <style>.
+   Templates override the --vj-tip-* variables to match their look. */
+.vj-tip {
+  position: fixed; z-index: 50; pointer-events: none; max-width: 280px;
+  background: var(--vj-tip-bg, #fff); color: var(--vj-tip-fg, #15191e);
+  border: 1px solid var(--vj-tip-border, rgba(0, 0, 0, .12)); border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18); padding: 8px 10px;
+  font: 13px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.vj-tip b { font-weight: 700; }
+.vj-tip .m { opacity: .7; font-size: 12px; }
+[hidden] { display: none !important; }
+/* hints that differ between screen and print (render.py --pdf) */
+.vj-print-hint { display: none; }
+@media print { .vj-hover-hint { display: none !important; } .vj-print-hint { display: inline !important; } }
+/* save-as-image button and the image it opens (render.py --images). Id selectors so the templates' own
+   button / svg / img rules don't reach them; one dark look that reads on every template. */
+#vj-save {
+  position: fixed; z-index: 60; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; width: auto; height: auto; padding: 8px 13px 8px 11px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0; text-transform: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); cursor: pointer; opacity: .9;
+}
+#vj-save:hover { opacity: 1; background: rgba(22, 24, 28, .94); color: #fff; }
+#vj-save:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-save:disabled { cursor: progress; opacity: .75; }
+#vj-save svg { display: block; width: 15px; height: 15px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#vj-shot {
+  position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; background: #0e1012; color: #eef0f2;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#vj-shot .vj-shot-bar { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; }
+#vj-shot .vj-shot-bar p { flex: 1; min-width: 0; margin: 0; }
+#vj-shot button {
+  flex: none; margin: 0; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+#vj-shot button:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-shot .vj-shot-sc { flex: 1; min-height: 0; overflow: auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#vj-shot img { display: block; width: 100%; max-width: 1200px; height: auto; margin: 0 auto; outline: 1px solid rgba(255, 255, 255, .22); }
+#vj-back {
+  position: fixed; z-index: 60; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 9px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0;
+  text-decoration: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); opacity: .9;
+}
+#vj-back:hover { opacity: 1; }
+#vj-back:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+@media print { #vj-save, #vj-back, #vj-shot { display: none !important; } }
+
+</style>
+<style>
+/* 版式：灰绿新闻纸 + 油墨黑 + 一种信号红。三栏、栏间细线、双线报头。 */
+:root {
+  --bg: #b9beb8; --sheet: #dde1db; --ink: #14171a; --ink-2: #3f4549; --muted: #6a7075;
+  --soft: #9ca29c; --red: #c4122f; --tint: #cfd4cd; --bar: #14171a;
+  --f-head: "Playfair Display", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --f-body: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, "Times New Roman", serif;
+  --f-black: "UnifrakturCook", "Old English Text MT", "Playfair Display", "Noto Serif SC", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #08090a; --sheet: #191b1c; --ink: #e7e8e3; --ink-2: #b4b8b3; --muted: #82878a;
+    --soft: #45494b; --red: #ff5468; --tint: #232627; --bar: #e7e8e3; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #08090a; --sheet: #191b1c; --ink: #e7e8e3; --ink-2: #b4b8b3; --muted: #82878a;
+  --soft: #45494b; --red: #ff5468; --tint: #232627; --bar: #e7e8e3; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14.5px; line-height: 1.75; overflow-wrap: anywhere; }
+.sheet { max-width: 1120px; margin: 18px auto 40px; background: var(--sheet); padding: 18px 26px 26px; box-shadow: 0 2px 0 rgba(0,0,0,.18), 0 12px 40px rgba(0,0,0,.18); }
+@media (max-width: 700px) { .sheet { margin: 0; padding: 12px 14px 22px; box-shadow: none; } }
+.sc { font-variant: small-caps; letter-spacing: .08em; text-transform: lowercase; }
+html[lang="en"] .caps, .caps { letter-spacing: .12em; text-transform: uppercase; font-size: 11px; font-weight: 600; }
+/* 报头 */
+.ear { display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; font-size: 11.5px; letter-spacing: .06em; color: var(--ink-2); border-bottom: 1px solid var(--ink); padding-bottom: 4px; }
+.mast { text-align: center; padding: 8px 0 4px; border-bottom: 4px double var(--ink); }
+.mast .name { font-family: var(--f-black); font-size: clamp(44px, 9.5vw, 104px); line-height: 1.05; margin: 0;  letter-spacing: .02em; font-weight: 700; }
+html[lang="zh-CN"] .mast .name { font-family: var(--f-head); font-weight: 900; letter-spacing: .12em; }
+.mast .motto { font-size: 12px; letter-spacing: .2em; color: var(--ink-2); margin: 2px 0 6px; }
+.dateline { display: flex; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--ink); padding: 5px 0; font-size: 12.5px; font-weight: 600; }
+.extra { margin: 12px 0 0; background: var(--red); color: #fff; padding: 6px 12px; font-family: var(--f-head); font-weight: 900; letter-spacing: .06em; font-size: 14px; line-height: 1.5; }
+html[data-theme="dark"] .extra { color: #1a0509; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .extra { color: #1a0509; } }
+.extra b { letter-spacing: .2em; margin-right: 8px; }
+/* 头条 */
+.kicker { margin: 16px 0 0; color: var(--red); }
+h1.banner { white-space: pre-line; font-family: var(--f-head); font-weight: 900; font-size: clamp(30px, 6vw, 68px); line-height: 1.12; margin: 4px 0 8px; text-wrap: balance; letter-spacing: -.01em; }
+html[lang="zh-CN"] h1.banner { letter-spacing: .01em; line-height: 1.22; }
+.deck { font-family: var(--f-head); font-weight: 700; font-size: clamp(16px, 2.3vw, 21px); line-height: 1.5; color: var(--ink-2); margin: 0 0 12px; padding: 8px 0; border-top: 1px solid var(--ink); border-bottom: 3px solid var(--ink); text-wrap: balance; }
+.by { font-size: 12px; color: var(--muted); margin: 0 0 12px; }
+/* 栏 */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr); margin-top: 6px; }
+.cols > div { padding: 0 16px; min-width: 0; }
+.cols > div:first-child { padding-left: 0; }
+.cols > div:last-child { padding-right: 0; }
+.cols > div + div { border-left: 1px solid var(--ink); }
+.cols.two-up { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; padding-top: 14px; border-top: 4px double var(--ink); }
+@media (max-width: 1000px) {
+  .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cols > div:nth-child(2) { grid-column: 1 / -1; order: -1; padding: 0; border-left: 0; border-bottom: 1px solid var(--ink); margin-bottom: 12px; }
+  .cols > div:first-child { padding-right: 16px; }
+  .cols > div:nth-child(3) { padding-right: 0; }
+  .cols > div:nth-child(3) { border-left: 1px solid var(--ink); }
+  .cols.two-up { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cols.two-up > div:nth-child(3) { grid-column: 1 / -1; border-left: 0; padding: 14px 0 0; border-top: 1px solid var(--ink); margin-top: 14px; }
+}
+@media (max-width: 700px) {
+  .cols, .cols.two-up { grid-template-columns: minmax(0, 1fr); }
+  .cols > div, .cols > div:first-child, .cols > div:nth-child(3), .cols.two-up > div:nth-child(3) { padding: 0; border-left: 0; }
+  .cols > div + div { border-top: 3px double var(--ink); margin-top: 16px; padding-top: 12px; }
+  .cols > div:nth-child(2) { border-bottom: 0; margin-bottom: 0; }
+  .cols.two-up > div:nth-child(3) { margin-top: 16px; }
+}
+.blk { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
+.blk:last-child { border-bottom: 0; margin-bottom: 0; }
+.blk h2 { font-family: var(--f-head); font-weight: 900; font-size: 19px; line-height: 1.3; margin: 0 0 6px; }
+.blk h2.sm { font-size: 16px; }
+.tag { display: inline-block; background: var(--ink); color: var(--sheet); padding: 0 7px; margin-bottom: 6px; line-height: 1.7; }
+.tag.red { background: var(--red); color: #fff; }
+.blk p { margin: 0 0 9px; text-align: justify; hyphens: auto; }
+.lead p:first-child::first-letter { font-family: var(--f-head); font-weight: 900; float: left; font-size: 3.3em; line-height: .85; padding: 4px 6px 0 0; }
+html[lang="zh-CN"] .lead p:first-child::first-letter { font: inherit; float: none; padding: 0; }
+.lead .txt { column-count: 2; column-gap: 22px; column-rule: 1px solid var(--soft); }
+@media (max-width: 700px) { .lead .txt { column-count: 1; } }
+.lead .txt p { orphans: 2; widows: 2; }
+.note { font-style: italic; color: var(--muted); font-size: 13px; }
+.dev { border: 1px dashed var(--soft); padding: 8px 10px; background: var(--tint); font-style: italic; color: var(--ink-2); font-size: 13px; margin: 0; }
+.dev b { color: var(--red); font-style: normal; letter-spacing: .08em; }
+.pull { font-family: var(--f-head); font-weight: 900; font-size: 22px; line-height: 1.3; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 8px 0; margin: 0 0 10px; text-wrap: balance; }
+/* 数据框 */
+.databox { border: 2px solid var(--ink); padding: 8px 10px; background: var(--tint); }
+.databox h2 { margin-bottom: 4px; }
+.databox dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
+.databox dt, .databox dd { margin: 0; padding: 3px 0; border-top: 1px dotted var(--soft); font-size: 13px; }
+.databox dt { color: var(--ink-2); }
+.databox dd { font-family: var(--f-head); font-weight: 900; font-size: 17px; text-align: right; font-variant-numeric: tabular-nums; }
+/* 体育版 */
+.score { list-style: none; margin: 0; padding: 0; }
+.score li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 0 6px; padding: 4px 0; border-top: 1px dotted var(--soft); align-items: baseline; font-size: 13.5px; }
+.score .rk { font-family: var(--f-head); font-weight: 900; color: var(--red); }
+.score .nm { font-weight: 600; }
+.score .sc2 { font-family: var(--f-head); font-weight: 900; font-variant-numeric: tabular-nums; }
+.score .barw { grid-column: 2 / -1; height: 5px; background: var(--tint); }
+.score .barw i { display: block; height: 100%; background: var(--bar); }
+.score .sub { grid-column: 2 / -1; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.rec { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 8px 0 6px; border: 1px solid var(--ink); }
+.rec div { padding: 4px 2px; text-align: center; font-size: 11px; line-height: 1.35; color: var(--ink-2); }
+.rec div + div { border-left: 1px solid var(--ink); }
+.rec b { display: block; font-family: var(--f-head); font-size: 17px; color: var(--ink); }
+/* 天气 */
+.wx { display: flex; align-items: flex-end; gap: 2px; height: 56px; margin: 8px 0 2px; border-bottom: 1px solid var(--ink); }
+.wx i { flex: 1 1 0; min-width: 0; background: var(--bar); opacity: .85; }
+.wx i.pk { background: var(--red); opacity: 1; }
+.wxl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-bottom: 8px; }
+/* 讣告、广告 */
+.obit { border: 1px solid var(--ink); border-top: 4px solid var(--ink); padding: 8px 10px; margin: 0 0 10px; background: var(--tint); }
+.obit p { margin: 0; font-size: 13.5px; }
+.obit .cross { font-family: var(--f-head); font-weight: 900; margin-right: 4px; }
+.ad { border: 2px dashed var(--ink); padding: 8px 10px; margin: 0 0 10px; font-size: 13px; line-height: 1.6; }
+.ad b { font-family: var(--f-head); font-weight: 900; text-transform: uppercase; letter-spacing: .04em; }
+.ad .meta { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+/* 行情、大事记 */
+.mk { display: flex; align-items: flex-end; gap: 4px; height: 90px; border-bottom: 1px solid var(--ink); margin-top: 10px; }
+.mk div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 10.5px; }
+.mk i { display: block; width: 100%; background: var(--bar); min-height: 2px; }
+.mk div.pk i { background: var(--red); }
+.mk span { color: var(--ink-2); font-weight: 600; line-height: 1.3; }
+.mkl { display: flex; gap: 4px; }
+.mkl div { flex: 1 1 0; min-width: 0; text-align: center; font-size: 10.5px; color: var(--muted); padding-top: 2px; }
+.tl { list-style: none; margin: 0; padding: 0; }
+.tl li { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 8px; padding: 4px 0; border-top: 1px dotted var(--soft); font-size: 13px; line-height: 1.55; }
+.tl time { font-family: var(--f-head); font-weight: 700; color: var(--red); font-size: 12px; }
+.tl .s { color: var(--ink-2); }
+.feat ol { margin: 0 0 9px; padding-left: 1.5em; font-size: 13.5px; }
+.feat ol li { padding: 1px 0; }
+.feat ol small { color: var(--muted); }
+.idx { column-count: 4; column-gap: 20px; column-rule: 1px solid var(--soft); font-size: 12px; line-height: 1.6; color: var(--ink-2); text-align: left; margin: 0; }
+@media (max-width: 1000px) { .idx { column-count: 3; } }
+@media (max-width: 700px) { .idx { column-count: 2; column-gap: 14px; } }
+.idxw { margin-top: 18px; padding-top: 10px; border-top: 4px double var(--ink); }
+.idxw h2 { font-family: var(--f-head); font-weight: 900; font-size: 15px; margin: 0 0 6px; }
+footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid var(--ink); font-size: 11.5px; color: var(--muted); text-align: center; }
+@media print { body { background: #fff; } .sheet { box-shadow: none; margin: 0; } }
+</style>
+</head>
+<body>
+<div class="sheet" id="app"></div>
+<script>window.__VJ__={"version":1,"lang":"zh","meta":{"subject":"你","from":"2026-01-19","to":"2026-09-30","roots":["side-projects","Desktop","code"],"issue":null,"sample":true},"categories":[{"id":"game","name":"游戏"},{"id":"tool","name":"工具"},{"id":"lab","name":"AI 实验"},{"id":"visual","name":"3D 与视觉"},{"id":"words","name":"文字"}],"status_names":["想法","原型","能玩能用","已上线"],"items":[{"id":"p001","name":"日程机器人","has_title":true,"date":"2026-01-19","last":"2026-01-31","commits":0,"files":58,"prompts":11,"sessions":2,"where":"code","line":"群里说一句就进日历","cat":"tool","st":2,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p002","name":"骰子地牢","has_title":true,"date":"2026-01-26","last":"2026-01-27","commits":0,"files":16,"prompts":18,"sessions":1,"where":"side-projects","line":"每一格地牢都是一颗骰子","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p003","name":"咒语生成器","has_title":false,"date":"2026-02-02","last":"2026-02-10","commits":0,"files":308,"prompts":36,"sessions":3,"where":"side-projects","line":"给 AI 画图写咒语","cat":"lab","st":0,"fam":null,"tags":["AI 协作","生成"],"carried":null},{"id":"p004","name":"小行星矿工","has_title":true,"date":"2026-02-03","last":"2026-03-23","commits":0,"files":64,"prompts":16,"sessions":3,"where":"side-projects","line":"挖矿、躲陨石，一局五分钟","cat":"game","st":2,"fam":"太空","tags":["太空","肉鸽"],"carried":null},{"id":"p005","name":"轨道快递","has_title":true,"date":"2026-02-05","last":"2026-02-07","commits":0,"files":13,"prompts":16,"sessions":5,"where":"side-projects","line":"用引力弹弓送包裹","cat":"game","st":2,"fam":"太空","tags":["太空","物理"],"carried":null},{"id":"p006","name":"天气日记","has_title":true,"date":"2026-02-09","last":"2026-02-12","commits":0,"files":19,"prompts":19,"sessions":0,"where":"side-projects","line":"每天记一句话，配当天的天气","cat":"tool","st":2,"fam":"天气","tags":["天气","习惯"],"carried":null},{"id":"p007","name":"二维码艺术","has_title":true,"date":"2026-02-10","last":"2026-03-23","commits":0,"files":141,"prompts":6,"sessions":0,"where":"side-projects","line":"能扫的像素画","cat":"visual","st":2,"fam":null,"tags":["生成"],"carried":null},{"id":"p008","name":"打字赛车","has_title":true,"date":"2026-02-19","last":"2026-03-20","commits":27,"files":16,"prompts":25,"sessions":1,"where":"side-projects","line":"打字越准车越快","cat":"game","st":2,"fam":null,"tags":["竞速"],"carried":null},{"id":"p009","name":"猫咖经营","has_title":true,"date":"2026-03-04","last":"2026-04-16","commits":151,"files":48,"prompts":20,"sessions":0,"where":"side-projects","line":"开一家猫咖，猫会挑客人","cat":"game","st":2,"fam":"猫咖","tags":["经营","猫"],"carried":null},{"id":"p010","name":"云朵收集册","has_title":true,"date":"2026-03-04","last":"2026-03-08","commits":0,"files":8,"prompts":15,"sessions":1,"where":"side-projects","line":"拍云，自动认出是哪种云","cat":"visual","st":2,"fam":"天气","tags":["天气","生成"],"carried":null},{"id":"p011","name":"星图生成器","has_title":true,"date":"2026-03-07","last":"2026-03-30","commits":0,"files":26,"prompts":33,"sessions":3,"where":"code","line":"输入生日，画一张专属星图","cat":"visual","st":3,"fam":"太空","tags":["太空","生成"],"carried":null},{"id":"p012","name":"体素灯塔","has_title":true,"date":"2026-03-15","last":"2026-03-16","commits":9,"files":59,"prompts":15,"sessions":5,"where":"side-projects","line":"会转的灯塔，夜里有雾","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p013","name":"周报生成器","has_title":true,"date":"2026-03-18","last":"2026-03-18","commits":0,"files":52,"prompts":29,"sessions":3,"where":"side-projects","line":"把一周的提交写成周报","cat":"words","st":2,"fam":"写作助手","tags":["写作","AI 协作"],"carried":null},{"id":"p014","name":"体素面馆","has_title":true,"date":"2026-03-29","last":"2026-05-24","commits":0,"files":48,"prompts":65,"sessions":5,"where":"Desktop","line":"热气会从锅里冒出来","cat":"visual","st":2,"fam":"体素小景","tags":["3D","料理"],"carried":null},{"id":"p015","name":"字体试衣间","has_title":true,"date":"2026-04-07","last":"2026-04-12","commits":0,"files":11,"prompts":10,"sessions":0,"where":"Desktop","line":"一句话换二十种字体看","cat":"tool","st":2,"fam":null,"tags":["设计"],"carried":null},{"id":"p016","name":"读书时间统计","has_title":true,"date":"2026-04-12","last":"2026-05-31","commits":11,"files":7,"prompts":20,"sessions":3,"where":"side-projects","line":"电子书阅读时长画成图","cat":"tool","st":2,"fam":null,"tags":["阅读","数据"],"carried":null},{"id":"p017","name":"猫咪拼图","has_title":true,"date":"2026-04-19","last":"2026-04-21","commits":0,"files":11,"prompts":43,"sessions":1,"where":"side-projects","line":"拼图拼完猫会伸懒腰","cat":"game","st":2,"fam":"猫咖","tags":["解谜","猫"],"carried":null},{"id":"p018","name":"咖啡因爬塔","has_title":true,"date":"2026-05-02","last":"2026-05-02","commits":19,"files":33,"prompts":4,"sessions":3,"where":"side-projects","line":"咖啡当法力，喝多了会手抖","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p019","name":"邮差卡牌","has_title":true,"date":"2026-05-03","last":"2026-05-14","commits":39,"files":42,"prompts":21,"sessions":2,"where":"side-projects","line":"送信路线就是出牌顺序","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p020","name":"网页摘要插件","has_title":true,"date":"2026-05-06","last":"2026-06-04","commits":53,"files":12,"prompts":10,"sessions":2,"where":"side-projects","line":"浏览器里一键摘要","cat":"tool","st":3,"fam":"AI 管家","tags":["AI 协作","阅读"],"carried":null},{"id":"p021","name":"菜市场肉鸽","has_title":true,"date":"2026-05-08","last":"2026-05-08","commits":0,"files":106,"prompts":41,"sessions":4,"where":"side-projects","line":"砍价就是战斗","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","料理"],"carried":null},{"id":"p022","name":"旅行打包清单","has_title":true,"date":"2026-05-10","last":"2026-06-25","commits":0,"files":100,"prompts":2,"sessions":4,"where":"side-projects","line":"按目的地天气生成清单","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p023","name":"读书笔记卡","has_title":true,"date":"2026-05-12","last":"2026-05-27","commits":0,"files":21,"prompts":7,"sessions":0,"where":"side-projects","line":"划线一键变卡片","cat":"words","st":2,"fam":"写作助手","tags":["写作","阅读"],"carried":null},{"id":"p024","name":"冰箱库存","has_title":true,"date":"2026-05-24","last":"2026-05-24","commits":0,"files":14,"prompts":20,"sessions":5,"where":"code","line":"快过期的先吃","cat":"tool","st":1,"fam":null,"tags":["料理"],"carried":null},{"id":"p025","name":"公司周报自动化","has_title":true,"date":"2026-05-25","last":"2026-05-29","commits":0,"files":19,"prompts":5,"sessions":4,"where":"side-projects","line":"给公司内部系统填周报","cat":"tool","st":2,"fam":null,"tags":["AI 协作"],"carried":null},{"id":"p026","name":"拼豆图案","has_title":true,"date":"2026-06-01","last":"2026-07-21","commits":0,"files":42,"prompts":33,"sessions":0,"where":"code","line":"照片转拼豆图纸","cat":"visual","st":3,"fam":null,"tags":["生成"],"carried":null},{"id":"p027","name":"猫咖物语 2","has_title":true,"date":"2026-06-08","last":"2026-07-21","commits":6,"files":26,"prompts":61,"sessions":1,"where":"side-projects","line":"每只猫有自己的日记","cat":"game","st":1,"fam":"猫咖","tags":["经营","猫","叙事"],"carried":null},{"id":"p028","name":"会议纪要助手","has_title":true,"date":"2026-06-08","last":"2026-06-08","commits":7,"files":14,"prompts":5,"sessions":1,"where":"side-projects","line":"录音转纪要，自动分人","cat":"tool","st":1,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p029","name":"表情包搜索","has_title":true,"date":"2026-06-10","last":"2026-06-17","commits":0,"files":32,"prompts":11,"sessions":0,"where":"Desktop","line":"用一句话搜表情包","cat":"lab","st":2,"fam":null,"tags":["AI 协作","图像"],"carried":null},{"id":"p030","name":"跳绳计数器","has_title":true,"date":"2026-06-15","last":"2026-06-24","commits":23,"files":30,"prompts":62,"sessions":4,"where":"side-projects","line":"用摄像头数跳绳","cat":"tool","st":2,"fam":null,"tags":["运动"],"carried":null},{"id":"p031","name":"古诗配图","has_title":true,"date":"2026-06-27","last":"2026-07-04","commits":8,"files":18,"prompts":114,"sessions":1,"where":"side-projects","line":"给古诗生成插画","cat":"lab","st":1,"fam":null,"tags":["中文","生成"],"carried":null},{"id":"p032","name":"汉字俄罗斯方块","has_title":true,"date":"2026-07-01","last":"2026-07-13","commits":0,"files":11,"prompts":12,"sessions":0,"where":"side-projects","line":"部首拼成字才会消除","cat":"game","st":2,"fam":null,"tags":["中文","解谜"],"carried":null},{"id":"p033","name":"雨声白噪音","has_title":true,"date":"2026-07-03","last":"2026-07-05","commits":10,"files":29,"prompts":13,"sessions":2,"where":"side-projects","line":"按城市实时天气放雨声","cat":"tool","st":3,"fam":"天气","tags":["天气","音乐"],"carried":null},{"id":"p034","name":"太空电台","has_title":true,"date":"2026-07-06","last":"2026-07-11","commits":0,"files":10,"prompts":24,"sessions":3,"where":"side-projects","line":"把 NASA 音频剪成白噪音","cat":"tool","st":1,"fam":"太空","tags":["太空","音乐"],"carried":null},{"id":"p035","name":"雪夜车站","has_title":true,"date":"2026-07-12","last":"2026-07-18","commits":8,"files":81,"prompts":101,"sessions":4,"where":"Desktop","line":"火车进站，雪落在月台上","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p036","name":"键盘音效试听","has_title":false,"date":"2026-07-12","last":"2026-08-22","commits":10,"files":106,"prompts":50,"sessions":1,"where":"side-projects","line":"比较二十种机械轴的声音","cat":"lab","st":1,"fam":null,"tags":["音乐"],"carried":null},{"id":"p037","name":"路线随机器","has_title":false,"date":"2026-07-13","last":"2026-07-20","commits":0,"files":37,"prompts":36,"sessions":2,"where":"side-projects","line":"周末随机一条散步路线","cat":"tool","st":0,"fam":null,"tags":["地图"],"carried":null},{"id":"p038","name":"家庭账本 AI","has_title":true,"date":"2026-07-14","last":"2026-07-29","commits":17,"files":34,"prompts":13,"sessions":1,"where":"side-projects","line":"拍小票记账","cat":"tool","st":0,"fam":"AI 管家","tags":["AI 协作","数据"],"carried":null},{"id":"p039","name":"生日倒数","has_title":true,"date":"2026-07-23","last":"2026-08-24","commits":0,"files":138,"prompts":14,"sessions":4,"where":"code","line":"朋友生日前一周提醒","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p040","name":"诗词接龙","has_title":true,"date":"2026-07-25","last":"2026-07-26","commits":6,"files":7,"prompts":9,"sessions":0,"where":"side-projects","line":"和 AI 用古诗接龙","cat":"words","st":3,"fam":"写作助手","tags":["写作","中文"],"carried":null},{"id":"p041","name":"城市噪音地图","has_title":false,"date":"2026-07-28","last":"2026-08-24","commits":0,"files":76,"prompts":10,"sessions":2,"where":"side-projects","line":"众包测分贝","cat":"lab","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p042","name":"浇水提醒","has_title":true,"date":"2026-08-03","last":"2026-09-19","commits":0,"files":20,"prompts":74,"sessions":1,"where":"side-projects","line":"按植物种类算浇水日","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p043","name":"失重料理","has_title":true,"date":"2026-08-06","last":"2026-08-26","commits":7,"files":9,"prompts":54,"sessions":5,"where":"side-projects","line":"在空间站里做饭，汤会飘走","cat":"game","st":0,"fam":"太空","tags":["太空","料理"],"carried":null},{"id":"p044","name":"迷你钢琴","has_title":true,"date":"2026-08-12","last":"2026-09-29","commits":0,"files":28,"prompts":18,"sessions":0,"where":"side-projects","line":"键盘弹钢琴，自动配和弦","cat":"game","st":2,"fam":null,"tags":["音乐"],"carried":null},{"id":"p045","name":"猫咖桌宠","has_title":true,"date":"2026-08-24","last":"2026-09-30","commits":0,"files":54,"prompts":48,"sessions":2,"where":"side-projects","line":"趴在任务栏上的猫，久坐会提醒","cat":"tool","st":3,"fam":"猫咖","tags":["猫","桌宠"],"carried":null},{"id":"p046","name":"收据整理","has_title":false,"date":"2026-08-28","last":"2026-09-04","commits":11,"files":24,"prompts":41,"sessions":5,"where":"side-projects","line":"拍照归档报销单","cat":"tool","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p047","name":"番茄钟花园","has_title":true,"date":"2026-08-30","last":"2026-09-14","commits":0,"files":13,"prompts":74,"sessions":5,"where":"code","line":"专注一次长一朵花","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p048","name":"骰子地牢 2","has_title":true,"date":"2026-09-05","last":"2026-09-30","commits":6,"files":21,"prompts":27,"sessions":0,"where":"Desktop","line":"骰子会进化","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p049","name":"旧信重写","has_title":true,"date":"2026-09-08","last":"2026-09-13","commits":8,"files":10,"prompts":10,"sessions":2,"where":"side-projects","line":"把旧信改写成小说片段","cat":"words","st":1,"fam":"写作助手","tags":["写作","叙事"],"carried":null},{"id":"p050","name":"家谱查看器","has_title":true,"date":"2026-09-21","last":"2026-09-23","commits":0,"files":110,"prompts":10,"sessions":0,"where":"side-projects","line":"把家谱表格画成树","cat":"visual","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p051","name":"夜市大亨","has_title":true,"date":"2026-09-26","last":"2026-09-29","commits":0,"files":12,"prompts":15,"sessions":3,"where":"side-projects","line":"摆摊卡牌，一晚一局","cat":"game","st":0,"fam":"卡牌肉鸽","tags":["肉鸽","经营"],"carried":null},{"id":"p052","name":"纸灯笼展","has_title":true,"date":"2026-09-26","last":"2026-09-26","commits":0,"files":9,"prompts":86,"sessions":1,"where":"side-projects","line":"可以自己画灯笼","cat":"visual","st":1,"fam":"体素小景","tags":["3D","中文"],"carried":null}],"heat":{"commits":[[1,1,1,1,1,0,0,1,0,2,4,3,4,5,5,3,5,6,5,5,4,3,5,4],[1,1,2,1,1,1,1,1,1,4,3,4,4,3,3,4,6,4,5,3,4,4,3,4],[1,2,2,2,1,1,1,0,1,4,4,3,4,4,6,5,4,3,6,5,3,5,4,3],[1,2,2,1,1,0,1,1,1,4,3,4,3,3,5,3,4,4,5,3,2,5,3,5],[2,1,1,1,1,1,1,1,1,3,3,4,2,4,6,5,5,3,4,4,2,4,4,3],[1,1,1,1,0,0,0,0,0,3,2,2,2,3,3,3,3,4,3,2,3,2,3,3],[1,1,1,1,0,0,0,0,0,2,3,2,3,2,3,4,4,3,3,2,3,2,3,3]],"prompts":[[5,5,8,7,2,2,1,2,2,9,9,10,10,15,21,11,10,21,21,18,12,18,18,10],[8,8,7,7,2,2,2,1,2,9,13,7,14,18,21,21,21,17,10,16,10,11,15,13],[6,9,7,6,2,3,2,2,2,8,11,13,8,20,21,20,20,10,17,17,8,11,11,13],[6,6,8,4,1,1,1,1,3,14,7,11,9,13,14,18,17,14,12,11,9,14,15,12],[4,5,6,7,2,2,2,2,2,9,11,12,10,18,15,13,16,18,10,12,12,17,18,12],[6,6,4,4,1,2,2,2,2,8,9,8,5,12,7,8,14,7,7,6,12,7,6,12],[3,6,5,6,2,1,2,1,2,7,9,5,9,15,7,10,12,14,9,7,7,10,11,8]]},"milestones":[["2026-01-19","第一个点子","日程机器人"],["2026-01-19","第一个系列开篇","日程机器人"],["2026-01-26","第一个游戏","骰子地牢"],["2026-03-07","第一次上线","星图生成器"],["2026-03-15","第一个 3D 作品","体素灯塔"]],"ruins":["old-bot","test2"],"texts":{}};</script>
+<script>
+/* vibe-journal shared runtime. render.py inlines this file into every template.
+ * Reads window.__VJ__ (see references/schema.md) and exposes window.VJ:
+ *   VJ.data, VJ.lang, VJ.items          raw data
+ *   VJ.agg                              derived numbers (computed once)
+ *   VJ.short                            text-heavy styles use their short layout (see below)
+ *   VJ.shot                             the page is being captured whole (render.py --images / --pdf): no paging, everything at once
+ *   VJ.gates                            which sections have enough data to show
+ *   VJ.i18n(dict) -> t(key, vars)       per-template strings, dict = {zh:{...}, en:{...}}
+ *   VJ.text(slot, fallback)             model-written prose with a data-driven fallback
+ *   VJ.P, VJ.ymd, VJ.fmtDate, VJ.fmtMonth, VJ.num   date and number helpers
+ *   VJ.tip.bind(el, html), VJ.tip.show(e, html), VJ.tip.hide()
+ *   VJ.svg(box, w, h), VJ.el(tag, attrs, parent), VJ.tx(parent, x, y, s, cls, attrs), VJ.esc(s)
+ */
+(function () {
+  "use strict";
+  const D = window.__VJ__ || { lang: "zh", meta: {}, items: [], categories: [], status_names: [], heat: {}, milestones: [], ruins: [], texts: {} };
+  const lang = D.lang === "en" ? "en" : "zh";
+  const DAY = 864e5;
+
+  /* ---------- dates and numbers ---------- */
+  const P = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+  const ymd = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WD = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
+  function fmtDate(s, style) {
+    const t = typeof s === "string" ? P(s) : s;
+    const y = t.getFullYear(), m = t.getMonth() + 1, d = t.getDate();
+    if (style === "short") return lang === "zh" ? `${m}月${d}日` : `${MON_EN[m - 1]} ${d}`;
+    if (style === "dot") return `${y}.${String(m).padStart(2, "0")}.${String(d).padStart(2, "0")}`;
+    return lang === "zh" ? `${y} 年 ${m} 月 ${d} 日` : `${MON_EN[m - 1]} ${d}, ${y}`;
+  }
+  function fmtMonth(ym, style) {
+    const [y, m] = ym.split("-").map(Number);
+    if (style === "short") return lang === "zh" ? `${m}月` : MON_EN[m - 1];
+    return lang === "zh" ? `${y} 年 ${m} 月` : `${MON_EN[m - 1]} ${y}`;
+  }
+  const num = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- i18n ---------- */
+  function i18n(dict) {
+    const table = (dict && (dict[lang] || dict.zh)) || {};
+    return (key, vars) => {
+      let s = table[key];
+      if (s == null) s = (dict.zh && dict.zh[key]) || key;
+      if (typeof s === "function") return s(vars == null ? {} : vars);
+      return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : `{${k}}`));
+    };
+  }
+  const text = (slot, fallback) => {
+    const v = D.texts && D.texts[slot];
+    return v == null || v === "" || (Array.isArray(v) && !v.length) ? fallback : v;
+  };
+
+  /* ---------- aggregates ---------- */
+  const items = (D.items || []).slice().sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const agg = (() => {
+    const n = items.length;
+    const first = n ? items[0].date : (D.meta && D.meta.to) || ymd(new Date());
+    const to = (D.meta && D.meta.to) || (n ? items.reduce((m, i) => (i.last > m ? i.last : m), items[n - 1].date) : first);
+    const spanDays = Math.max(1, Math.round((P(to) - P(first)) / DAY));
+
+    const monthly = [];
+    if (n) {
+      let d = new Date(P(first).getFullYear(), P(first).getMonth(), 1);
+      const end = P(to);
+      while (d <= end) {
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        monthly.push({ ym, items: items.filter(i => i.date.startsWith(ym)) });
+        d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      }
+      monthly.forEach(m => (m.n = m.items.length));
+    }
+    const peakMonth = monthly.reduce((b, m) => (!b || m.n > b.n ? m : b), null);
+
+    // births per day; projects carried into a dated report (item.carried) were not born on its first day
+    const byDay = {};
+    items.filter(i => !i.carried).forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
+    const topDay = Object.entries(byDay).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+
+    const catIds = (D.categories || []).map(c => c.id);
+    const cats = (D.categories || []).map(c => ({ id: c.id, name: c.name, items: items.filter(i => i.cat === c.id) }));
+    cats.forEach(c => (c.n = c.items.length));
+    const classified = items.some(i => i.cat != null && catIds.includes(i.cat));
+
+    const hasStatus = items.some(i => i.st != null);
+    const status = [0, 0, 0, 0];
+    items.forEach(i => { if (i.st != null) status[i.st]++; });
+
+    const famMap = {};
+    items.forEach(i => { if (i.fam) (famMap[i.fam] = famMap[i.fam] || []).push(i); });
+    const fams = Object.entries(famMap)
+      .map(([name, its]) => ({ name, items: its }))
+      .filter(f => f.items.length >= 2)
+      .sort((a, b) => a.items[0].date.localeCompare(b.items[0].date) || b.items.length - a.items.length);
+    const inFam = fams.reduce((s, f) => s + f.items.length, 0);
+    const famNames = new Set(fams.map(f => f.name));
+
+    // sequel rate over four equal time slices
+    const sequel = [];
+    if (n && fams.length) {
+      const t0 = +P(first), t1 = +P(to) + DAY, w = (t1 - t0) / 4, seen = new Set();
+      for (let k = 0; k < 4; k++) sequel.push({ from: ymd(new Date(t0 + k * w)), to: ymd(new Date(t0 + (k + 1) * w - DAY)), n: 0, seq: 0 });
+      items.forEach(i => {
+        const k = Math.min(3, Math.floor((+P(i.date) - t0) / w));
+        sequel[k].n++;
+        if (i.fam && famNames.has(i.fam)) { if (seen.has(i.fam)) sequel[k].seq++; seen.add(i.fam); }
+      });
+      sequel.forEach(s => (s.rate = s.n ? s.seq / s.n : null));
+    }
+
+    const motifMap = {};
+    items.forEach(i => (i.tags || []).forEach(t => (motifMap[t] = motifMap[t] || []).push(i)));
+    const motifs = Object.entries(motifMap).map(([tag, its]) => ({ tag, items: its, n: its.length }))
+      .sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
+
+    const commits = items.reduce((s, i) => s + (i.commits || 0), 0);
+    const prompts = items.reduce((s, i) => s + (i.prompts || 0), 0);
+    const topCommit = items.reduce((b, i) => (!b || (i.commits || 0) > (b.commits || 0) ? i : b), null);
+    const noGit = items.filter(i => !i.commits).length;
+    const named = items.filter(i => i.has_title).length;
+    const scanned = items.filter(i => i.line).length;
+
+    // activity heat: prefer git commits when there are enough, else prompt timestamps
+    const sum = g => (g ? g.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0) : 0);
+    const hc = D.heat && D.heat.commits, hp = D.heat && D.heat.prompts;
+    let heat = null;
+    const pick = sum(hc) >= 100 ? ["commits", hc] : sum(hp) >= 50 ? ["prompts", hp] : sum(hc) > 0 ? ["commits", hc] : sum(hp) > 0 ? ["prompts", hp] : null;
+    if (pick) {
+      const [source, grid] = pick;
+      const byHour = Array.from({ length: 24 }, (_, h) => grid.reduce((s, r) => s + r[h], 0));
+      const byWeekday = grid.map(r => r.reduce((a, b) => a + b, 0));
+      const total = byHour.reduce((a, b) => a + b, 0);
+      const argmax = a => a.indexOf(Math.max(...a)), argmin = a => a.indexOf(Math.min(...a));
+      const night = byHour.slice(0, 5);
+      // a window shorter than a week leaves some weekdays out: those can't be the quietest day
+      const seen = new Set(), start = P((D.meta && (D.meta.since || D.meta.from)) || first);
+      for (let d = start; d <= P(to) && seen.size < 7; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) seen.add((d.getDay() + 6) % 7);
+      const inWindow = seen.size ? [...seen] : [0, 1, 2, 3, 4, 5, 6];
+      const quietWeekday = inWindow.length < 2 ? null : inWindow.reduce((b, w) => (byWeekday[w] < byWeekday[b] || (byWeekday[w] === byWeekday[b] && w < b) ? w : b));
+      heat = {
+        source, grid, byHour, byWeekday, total,
+        max: Math.max(...grid.flat()),
+        peakHour: argmax(byHour), quietHour: argmin(byHour),
+        peakWeekday: argmax(byWeekday), quietWeekday,                   // null when the window covers a single weekday
+        lateNight: night.reduce((a, b) => a + b, 0),          // 0:00-4:59
+        lateNightPeakHour: argmax(night), lateNightPeak: Math.max(...night),
+      };
+    }
+
+    // exponential fit of the cumulative count
+    let fit = null;
+    if (n >= 20 && spanDays >= 90) {
+      const t0 = +P(first), xs = [], ys = [];
+      items.forEach((it, k) => { if (k + 1 >= 3) { xs.push((+P(it.date) - t0) / DAY); ys.push(Math.log(k + 1)); } });
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+      if (sxx > 0) {
+        const b = xs.reduce((s, x, k) => s + (x - mx) * (ys[k] - my), 0) / sxx, a = my - b * mx;
+        const ssr = ys.reduce((s, y, k) => s + (y - (a + b * xs[k])) ** 2, 0), sst = ys.reduce((s, y) => s + (y - my) ** 2, 0);
+        const r2 = sst ? 1 - ssr / sst : 0;
+        if (b > 0 && r2 >= 0.85) {
+          const target = n < 100 ? 100 : n < 1000 ? 1000 : 10000;
+          const tt = (Math.log(target) - a) / b;
+          fit = { a, b, r2, doubling: Math.LN2 / b, t0: first, target, targetDate: ymd(new Date(t0 + tt * DAY)) };
+        }
+      }
+    }
+
+    // a short span reads as a newcomer's first steps, except in a follow-up issue (meta.issue.prev):
+    // there the window is short by design and the size of the work decides. Same rule in render.py gallery().
+    const followUp = !!(D.meta && D.meta.issue && D.meta.issue.prev);
+    const tier = n < 10 || (spanDays < 42 && !followUp) ? "small" : n < 40 ? "medium" : "large";
+    const stage = classified ? "C" : scanned ? "B" : "A";
+    return {
+      n, first, to, spanDays, monthly, peakMonth, byDay,
+      topDay: topDay ? { date: topDay[0], items: topDay[1], n: topDay[1].length } : null,
+      cats, classified, hasStatus, status, fams, inFam, sequel, motifs,
+      commits, prompts, topCommit, noGit, named, scanned, heat, fit, tier, stage,
+      ruins: D.ruins || [], milestones: D.milestones || [],
+    };
+  })();
+
+  const gates = {
+    timeline: agg.n >= 1,
+    monthly: agg.monthly.length >= 3,
+    fit: !!agg.fit,
+    families: agg.fams.length >= 3,
+    sequel: agg.fams.length >= 3 && agg.n >= 20,
+    categories: agg.classified,
+    status: agg.hasStatus,
+    motifs: agg.motifs.length >= 3,
+    heat: !!agg.heat && agg.heat.total >= 30,
+    milestones: agg.milestones.length >= 3,
+    ruins: agg.ruins.length > 0,
+  };
+
+  /* ---------- svg helpers ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tx(parent, x, y, s, cls, attrs) {
+    const t = el("text", Object.assign({ x, y }, cls ? { class: cls } : {}, attrs || {}), parent);
+    t.textContent = s;
+    return t;
+  }
+  function svg(box, w, h) {
+    box.innerHTML = "";
+    return el("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img" }, box);
+  }
+
+  /* ---------- tooltip ---------- */
+  let tipEl = null;
+  function tipNode() {
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.className = "vj-tip";
+      tipEl.hidden = true;
+      tipEl.setAttribute("role", "tooltip");
+      document.body.appendChild(tipEl);
+      addEventListener("scroll", hide, { passive: true });
+    }
+    return tipEl;
+  }
+  function move(e) {
+    const t = tipNode(), pad = 14, r = t.getBoundingClientRect();
+    let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad;
+    t.style.left = Math.max(8, x) + "px";
+    t.style.top = Math.max(8, y) + "px";
+  }
+  function show(e, html) { const t = tipNode(); t.innerHTML = html; t.hidden = false; move(e); }
+  function hide() { if (tipEl) tipEl.hidden = true; }
+  function bind(node, html) {
+    node.addEventListener("pointerenter", e => show(e, typeof html === "function" ? html() : html));
+    node.addEventListener("pointermove", move);
+    node.addEventListener("pointerleave", hide);
+  }
+
+  /* ---------- save as image ----------
+   * render.py --images screenshots the whole page at phone and desktop width and sets window.__VJ_IMG__ =
+   * {phone, wide, name}. Screenshots rather than capturing in the page: html2canvas-style capture loses vertical
+   * text, gradient-clipped text and masks, and inside an artifact it can't fetch the web fonts to embed.
+   * The button saves the image matching the view through the artifact viewer's downloads capability; a saved
+   * file, or a page the viewer doesn't serve, shows the image instead, to long-press or right-click. */
+  const IMG = window.__VJ_IMG__;
+  if (IMG) {
+    const L = lang === "zh"
+      ? { btn: "存图", busy: "准备中…", done: "已保存", phone: "手机", wide: "电脑", close: "关闭", touch: "长按图片保存。", mouse: "右键图片，选「图片另存为」。" }
+      : { btn: "Save image", busy: "Preparing…", done: "Saved", phone: "phone", wide: "desktop", close: "Close", touch: "Long-press the image to save it.", mouse: "Right-click the image and choose Save image as." };
+    const C = window.claude;
+    const viewer = C && typeof C.use === "function" ? C.use("downloads").catch(() => null) : Promise.resolve(null);
+    let shot = null;
+    const closeShot = () => { if (shot && !shot.hidden) { shot.hidden = true; document.documentElement.style.overflow = ""; } };
+    const showShot = url => {
+      if (!shot) {
+        shot = document.createElement("div");
+        shot.className = "vj-shot";
+        shot.id = "vj-shot";
+        shot.setAttribute("role", "dialog");
+        shot.innerHTML = `<div class="vj-shot-bar"><p>${matchMedia("(pointer: coarse)").matches ? L.touch : L.mouse}</p><button type="button">${L.close}</button></div><div class="vj-shot-sc"><img alt=""></div>`;
+        shot.querySelector("button").addEventListener("click", closeShot);
+        addEventListener("keydown", e => { if (e.key === "Escape") closeShot(); });
+        document.body.appendChild(shot);
+      }
+      shot.querySelector("img").src = url;
+      shot.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      shot.querySelector("button").focus();
+    };
+    async function save(btn, label) {
+      const which = innerWidth < 700 ? "phone" : "wide", url = IMG[which];
+      btn.disabled = true;
+      label.textContent = L.busy;
+      try {
+        const dl = await Promise.race([viewer, new Promise(r => setTimeout(r, 3000, null))]);
+        if (dl) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(res.status);
+            await dl.save({ filename: `${IMG.name} · ${L[which]}.png`, data: await res.blob() });
+            label.textContent = L.done;
+            setTimeout(() => { label.textContent = L.btn; }, 2000);
+            return;
+          } catch (e) {
+            if (e && (e.code === "declined" || e.code === "rate_limited")) return;   // the viewer said no: leave it
+          }
+        }
+        showShot(url);
+      } finally {
+        btn.disabled = false;
+        if (label.textContent === L.busy) label.textContent = L.btn;
+      }
+    }
+    const mount = () => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vj-save";
+      btn.id = "vj-save";
+      btn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/></svg><span>${L.btn}</span>`;
+      btn.addEventListener("click", () => save(btn, btn.querySelector("span")));
+      document.body.appendChild(btn);
+    };
+    if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
+  }
+
+  // short layout for text-heavy styles: on by default unless the data is already small;
+  // meta.short = true / false (render.py --short / --full) forces it
+  const short = D.meta && D.meta.short != null ? !!D.meta.short : agg.tier !== "small";
+
+  window.VJ = {
+    data: D, lang, items, agg, gates, short, shot: !!window.__VJ_SHOT__, DAY, WD: WD[lang],
+    P, ymd, fmtDate, fmtMonth, num, esc, i18n, text,
+    el, tx, svg,
+    tip: { bind, show, hide, move },
+  };
+})();
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, P, DAY, esc, num } = VJ;
+  const zh = lang === "zh";
+  const t = VJ.i18n({
+    zh: {
+      paper: "VIBE 日报", motto: "凡是开过的坑，一律登报", edLocal: "本地版", edExtra: "号外版",
+      dateline: v => `${v.date} · 星期${v.wd}`, issue: v => `第 ${v.no} 期`, price: "定价：免费（时间自理）",
+      extraA: "事态仍在发展：本报记者还在逐个采访项目，门类、家族与完成度等版面暂缺，下期补发。",
+      extraB: v => `已采访 ${v.k} / ${v.n} 个项目，其余仍在跟进，部分版面暂缺。`,
+      extraTag: "号外 · 事态发展中",
+      kMonth: "头条 · 月度纪录", kDay: "头条 · 单日纪录", kFirst: "头条 · 创刊报道", kNone: "头条",
+      hMonth: v => `${v.m}爆单：
+一个月开出 ${v.n} 个新项目`,
+      hDay: v => `${v.d}爆单：
+一天开了 ${v.n} 个坑`,
+      hFirst: v => `${v.n} 个项目，一份小报：一切始于${v.name}`,
+      hNone: "今日无新闻：本报尚未采访到任何项目",
+      dpN: v => `自 ${v.from} 起共 ${v.n} 个项目`, dpDays: v => `历时 ${v.d} 天`, dpFam: v => `${v.n} 个家族`, dpCommits: v => `${v.n} 次提交`, dpPrompts: v => `${v.n} 条输入`,
+      dSep: "，", dEnd: "。",
+      by: v => `本报记者 Claude 报道 · 采访对象：${v.s}`,
+      sLead: "头条", sEd: "社论", edTitle: "社论：开坑是美德，填坑是修行", sFeat: "专题", sSports: "体育版", sWeather: "天气预报", sData: "数据框", sObits: "讣告", sClass: "分类广告", sMarket: "行情", sTl: "大事记", sIndex: "本期人名索引", page2: "第二版",
+      l1: v => `本报讯（${v.d}）　据本报记者统计，${v.s}自 ${v.from} 以来共开出 ${v.n} 个项目，平均每 ${v.per} 天一个${v.peak ? `；其中 ${v.peak} 最为密集，一个月就有 ${v.pn} 个` : ""}。`,
+      l2: v => `一切始于${v.first}（${v.fd}）。${v.nw ? `最新出生的是${v.nw}（${v.nd}），` : ""}${v.ac ? `最近仍有动静的是${v.ac}（${v.ad}）。` : ""}`,
+      l3: v => `提交次数最多的是${v.top}，共 ${v.c} 次${v.ng ? `；有 ${v.ng} 个项目没有 git 记录，本报只能凭文件夹日期报道` : ""}。`,
+      l3b: "这些项目没有可统计的 git 提交，本报只能凭文件夹日期和会话记录报道。",
+      l4: v => `据完成度统计：${v.sts}。`,
+      l4a: "至于它们属于什么门类、做到哪一步，本报仍在采访，详见后续报道。",
+      e1: v => `本报认为，一个人能在 ${v.d} 天里开出 ${v.n} 个项目，说明脑子里的点子比时间多。这是好事，也是问题。`,
+      e2: v => `${v.s0} 个项目还停在「${v.nm}」阶段，${v.u} 个已经能玩能用或上线。本报呼吁：先把手头最像样的那个做完，再去开下一个。当然，本报知道你不会听。`,
+      e2z: v => `没有项目停在想法阶段，${v.u} 个已经能玩能用或上线。本报很少表扬人，这次破例。`,
+      e2a: "至于哪些做完了、哪些烂尾了，本报仍在调查，暂不妄评。",
+      featTag: "专题报道", featH: v => `「${v.f}」家族：${v.n} 部连载，仍在更新`, featHd: v => `「${v.f}」家族：${v.n} 个成员`,
+      featB: v => `「${v.f}」是本期最大的家族，共 ${v.n} 个成员，从 ${v.a} 延续到 ${v.b}，跨度 ${v.d} 天${v.u ? `，其中 ${v.u} 个已经能玩能用` : ""}。`,
+      featSeq: v => `全报续作率从早期的 ${v.a}% 变为近期的 ${v.b}%。`, featMore: v => `另有 ${v.n} 位成员，限于篇幅从略`,
+      featNone: "本期尚无成规模的家族：每个项目都是独生子。若有续作，本报将第一时间跟进。",
+      devTag: "事态发展中", devFeat: "专题版面待定：项目的家族关系还在整理，下期登出。", devSports: "积分榜待定：家族还没分好，裁判还在路上。", devClass: "分类广告审核中：项目完成度还在鉴定，暂不接受刊登。",
+      sportsH: "家族积分榜", catH: "门类积分榜", sportsUnit: "个", spDays: v => `跨度 ${v.d} 天`, rank: v => `第 ${v.n} 名`,
+      seqH: "续作率赛季战绩（四个时期）", seqTail: "每格是该时期新项目里属于已有家族的比例。",
+      wxH: v => `预报：${v.h}前后最为繁忙`, wxHd: "近期天气",
+      wxB: v => `全天最高活跃 ${v.pn} 次出现在${v.h}，最安静是${v.q}。凌晨 0–5 点共 ${v.night} 次${v.night ? "，夜间多云有雾，建议早睡" : "，夜间晴朗，适合睡觉"}。周${v.wk}最忙。`,
+      wxSrc: v => `依据 ${num(v.n)} 次${v.c ? " git 提交" : "输入"}的时间。`, wxNone: "天气数据暂缺：时间戳不够多，气象台拒绝发布预报。",
+      hour: h => h === 0 ? "午夜 0 点" : h < 6 ? `凌晨 ${h} 点` : h < 12 ? `早上 ${h} 点` : h === 12 ? "中午 12 点" : h < 18 ? `下午 ${h - 12} 点` : `晚上 ${h - 12} 点`,
+      dataN: "项目", dataD: "天数", dataC: "git 提交", dataP: "输入", dataS: "会话", dataF: "文件", dataFam: "家族", dataTop: v => `单日最多（${v.d}）`, dataNg: "无 git 项目", dataU: "能玩能用以上", dataSens: "",
+      obitH: "讣告", obitNone: "本期无人离世。本报对此表示欣慰。", obitMore: v => `另有 ${v.n} 位，名单从略。`,
+      o0: v => `${v.nm}，因故不再公开露面。据悉，它只在 AI 的会话记录里留下了名字，文件夹已无处可寻。生前爱好：被点开。谨此哀悼。`,
+      o1: v => `讣告：${v.nm} 于不详日期离我们而去，享年不详，遗体（文件夹）下落不明。本报全体同仁默哀三秒。`,
+      o2: v => `${v.nm}，一路走好。没有 README，没有提交记录，只有会话里的一句「帮我做个……」。愿它在回收站安息。`,
+      adH: "求联合创始人", adNone: "本栏暂无招聘：每个点子都至少迈出了第一步。", adMore: v => `另有 ${v.n} 则广告，因版面所限从略。`,
+      ad: v => `<b>${v.h}</b> 项目${v.nm}（${v.d} 出生）${v.line ? `，${esc(v.line)}` : ""}。创始团队目前只有一人加一个 AI，急需第三位成员。有意者请联系${esc(v.s)}。<span class="meta">最后一次有人惦记：${v.l}</span>`,
+      mkH: "行情：每月新增项目", mkLast: v => `最近 ${v.n} 个月`, mkTail: v => `收盘：${v.m}涨停，共 ${v.n} 个。`,
+      tlH: "大事记",
+      idxIntro: v => `本期涉及项目共 ${v.n} 个，按出生先后排列。`, idxMore: v => `……另有 ${v.n} 个`,
+      footer: v => `本报由 Claude 编辑部出版，数据截至 ${v.to}。所有数字均来自项目记录，语气纯属编造。`,
+    },
+    en: {
+      paper: "The Vibe Times", motto: "All the news that's fit to ship", edLocal: "Local edition", edExtra: "Extra edition",
+      dateline: v => `${v.wd}, ${v.date}`, issue: v => `No. ${v.no}`, price: "Price: free (your time not included)",
+      extraA: "Our reporters are still interviewing the projects. Categories, families and status pages are missing and will follow.",
+      extraB: v => `${v.k} of ${v.n} projects interviewed so far; the rest are being chased. Some pages are missing.`,
+      extraTag: "EXTRA · DEVELOPING STORY",
+      kMonth: "Top story · Monthly record", kDay: "Top story · Single-day record", kFirst: "Top story · Inaugural report", kNone: "Top story",
+      hMonth: v => `${v.m} Boom: ${v.n} New Projects in a Single Month`,
+      hDay: v => `${v.n} Projects Started in One Day, ${v.d}`,
+      hFirst: v => `${v.n} Projects, One Small Paper: It All Began with ${v.name}`,
+      hNone: "No News Today: This Paper Has Not Found a Single Project",
+      dpN: v => `${v.n} projects since ${v.from}`, dpDays: v => `over ${v.d} days`, dpFam: v => `${v.n} families`, dpCommits: v => `${v.n} commits`, dpPrompts: v => `${v.n} prompts`,
+      dSep: "; ", dEnd: ".",
+      by: v => `By Claude, staff reporter · Subject: ${v.s}`,
+      sLead: "Top story", sEd: "Editorial", edTitle: "Editorial: Starting Is a Virtue, Finishing Is a Discipline", sFeat: "Feature", sSports: "Sports", sWeather: "Weather", sData: "By the numbers", sObits: "Obituaries", sClass: "Classifieds", sMarket: "Markets", sTl: "Timeline", sIndex: "Index of names", page2: "Page two",
+      l1: v => `${v.d} - According to this paper's count, ${v.s} has started ${v.n} projects since ${v.from}, one every ${v.per} days on average${v.peak ? `; ${v.peak} was the busiest stretch with ${v.pn} in a single month` : ""}.`,
+      l2: v => `It all began with ${v.first} (${v.fd}). ${v.nw ? `The newest arrival is ${v.nw} (${v.nd}), ` : ""}${v.ac ? `and the one still moving most recently is ${v.ac} (${v.ad}).` : ""}`,
+      l3: v => `The most committed project is ${v.top} with ${v.c} commits${v.ng ? `; ${v.ng} projects have no git history, so this paper had to rely on folder dates` : ""}.`,
+      l3b: "None of these projects has countable git commits, so this paper relies on folder dates and session records.",
+      l4: v => `By status: ${v.sts}.`,
+      l4a: "What category they belong to and how far they got is still being reported; see later editions.",
+      e1: v => `This paper believes that starting ${v.n} projects in ${v.d} days means there are more ideas in your head than hours in the day. That is a gift and a problem.`,
+      e2: v => `${v.s0} projects are still at the "${v.nm}" stage, while ${v.u} already work or have shipped. This paper urges: finish the most promising one before starting the next. We know you won't listen.`,
+      e2z: v => `No project is stuck at the idea stage, and ${v.u} already work or have shipped. This paper rarely praises anyone; consider this an exception.`,
+      e2a: "Which ones are finished and which are abandoned is still under investigation. We decline to speculate.",
+      featTag: "Feature", featH: v => `The "${v.f}" Saga: ${v.n} Installments and Counting`, featHd: v => `The "${v.f}" family: ${v.n} members`,
+      featB: v => `"${v.f}" is the largest family in this edition: ${v.n} members running from ${v.a} to ${v.b}, a span of ${v.d} days${v.u ? `, of which ${v.u} already work` : ""}.`,
+      featSeq: v => `The paper-wide sequel rate moved from ${v.a}% early on to ${v.b}% recently.`, featMore: v => `${v.n} more members omitted for space`,
+      featNone: "No family of any size yet: every project is an only child. Sequels will be covered as they happen.",
+      devTag: "Story developing", devFeat: "Feature page pending: family ties are still being worked out. Next edition.", devSports: "Scoreboard pending: the families are not sorted yet and the referee is on his way.", devClass: "Classifieds under review: project status is still being appraised, no ads accepted yet.",
+      sportsH: "Family standings", catH: "Category standings", sportsUnit: "", spDays: v => `spans ${v.d} days`, rank: v => `#${v.n}`,
+      seqH: "Sequel-rate season record (four periods)", seqTail: "Each cell is the share of new projects that belong to an existing family.",
+      wxH: v => `Forecast: busiest around ${v.h}`, wxHd: "Recent weather",
+      wxB: v => `Peak activity of ${v.pn} came at ${v.h}; the quietest hour was ${v.q}. Between midnight and 5 am: ${v.night}${v.night ? ". Night-time will be cloudy with fog; sleep is advised" : ". Clear skies at night, ideal for sleeping"}. ${v.wk} is the busiest day.`,
+      wxSrc: v => `Based on the timestamps of ${num(v.n)} ${v.c ? "git commits" : "prompts"}.`, wxNone: "Weather data unavailable: too few timestamps, the bureau declines to forecast.",
+      hour: h => h === 0 ? "midnight" : h < 12 ? `${h} am` : h === 12 ? "noon" : `${h - 12} pm`,
+      dataN: "Projects", dataD: "Days", dataC: "Git commits", dataP: "Prompts", dataS: "Sessions", dataF: "Files", dataFam: "Families", dataTop: v => `Most in a day (${v.d})`, dataNg: "Without git", dataU: "Working or shipped", dataSens: "",
+      obitH: "Obituaries", obitNone: "No one passed away this edition. This paper is relieved.", obitMore: v => `${v.n} more; names withheld.`,
+      o0: v => `We mourn the passing of ${v.nm}. It survives only in AI session records; its folder could not be found. Hobbies: being opened. Flowers may be sent as commits.`,
+      o1: v => `OBITUARY: ${v.nm} departed on an unknown date, aged unknown. The remains (the folder) are missing. This paper observes three seconds of silence.`,
+      o2: v => `Farewell, ${v.nm}. No README, no commit history, only a single "can you make me a..." in a session log. May it rest in the recycle bin.`,
+      adH: "Seeking co-founder", adNone: "No vacancies this edition: every idea has taken at least one step.", adMore: v => `${v.n} more ads omitted for space.`,
+      ad: v => `<b>${v.h}.</b> Project ${v.nm}, born ${v.d}${v.line ? `: ${esc(v.line)}` : ""}. Founding team currently one human and one AI; urgently seeking a third. Inquire with ${esc(v.s)}.<span class="meta">Last time anyone thought of it: ${v.l}</span>`,
+      mkH: "Markets: new projects per month", mkLast: v => `Last ${v.n} months`, mkTail: v => `Close: ${v.m} hit the upper limit with ${v.n}.`,
+      tlH: "Timeline",
+      idxIntro: v => `${v.n} projects appear in this edition, in birth order.`, idxMore: v => `...and ${v.n} more`,
+      footer: v => `Published by the Claude editorial desk; data as of ${v.to}. Every number comes from project records; the tone is entirely made up.`,
+    },
+  });
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const subj = meta.subject || (zh ? "你" : "you");
+  const to = P(agg.to);
+  const issueNo = (meta.issue && meta.issue.no) || 1;
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  document.title = `${t("paper")} · ${VJ.fmtDate(agg.to)}`;
+  const nm = s => (zh ? `《${esc(s)}》` : `“${esc(s)}”`);
+  const toArr = v => (Array.isArray(v) ? v : String(v).split(/\n+/)).filter(x => x != null && String(x).trim() !== "");
+  const stName = i => ((data.status_names || [])[i]) || "";
+  const stage = agg.stage;
+  const lc = zh ? "" : " ";
+  function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  const paras = arr => arr.map(p => `<p>${esc(p)}</p>`).join("");
+  function blk(parent, tagText, title, bodyHtml, cls, red) {
+    const b = h("div", "blk " + (cls || ""));
+    b.innerHTML = (tagText ? `<span class="tag caps${red ? " red" : ""}">${esc(tagText)}</span>` : "") + (title ? `<h2${cls && cls.includes("sm") ? ' class="sm"' : ""}>${esc(title)}</h2>` : "") + bodyHtml;
+    parent.appendChild(b); return b;
+  }
+  const dev = msg => `<p class="dev"><b>${esc(t("devTag"))}</b>　${esc(msg)}</p>`;
+
+  /* ---------- masthead ---------- */
+  const wdi = (to.getDay() + 6) % 7;
+  const edition = agg.tier === "small" ? t("edLocal") : stage !== "C" ? t("edExtra") : "";
+  app.appendChild(h("div", "ear", `<span>${esc(t("motto"))}</span><span>${esc(t("price"))}</span>`));
+  app.appendChild(h("div", "mast", `<p class="name">${esc(t("paper"))}</p><p class="motto caps">${esc(zh ? "THE VIBE TIMES" : "VIBE 日报")}</p>`));
+  app.appendChild(h("div", "dateline", `<span>${esc(t("dateline", { date: VJ.fmtDate(agg.to), wd: VJ.WD[wdi] }))}</span><span>${esc(t("issue", { no: issueNo }))}${meta.issue ? "" : ""}</span><span>${esc(edition)}</span>`));
+  if (stage !== "C") app.appendChild(h("div", "extra", `<b>${esc(t("extraTag"))}</b>${esc(stage === "A" ? t("extraA") : t("extraB", { k: agg.scanned, n: agg.n }))}`));
+
+  /* ---------- headline ---------- */
+  const pm = agg.peakMonth, td = agg.topDay;
+  let kick = t("kNone"), headDef = t("hNone");
+  if (agg.n) {
+    if (pm && pm.n >= 3) { kick = t("kMonth"); headDef = t("hMonth", { m: VJ.fmtMonth(pm.ym), n: pm.n }); }
+    else if (td && td.n >= 2) { kick = t("kDay"); headDef = t("hDay", { d: VJ.fmtDate(td.date, "short"), n: td.n }); }
+    else { kick = t("kFirst"); headDef = t("hFirst", { n: agg.n, name: zh ? `《${items[0].name}》` : `“${items[0].name}”` }); }
+  }
+  const deckParts = [];
+  if (agg.n) {
+    deckParts.push(t("dpN", { n: agg.n, from: VJ.fmtDate(agg.first) }), t("dpDays", { d: agg.spanDays }));
+    if (agg.fams.length) deckParts.push(t("dpFam", { n: agg.fams.length }));
+    if (agg.commits) deckParts.push(t("dpCommits", { n: num(agg.commits) }));
+    else if (agg.prompts) deckParts.push(t("dpPrompts", { n: num(agg.prompts) }));
+  }
+  const deckDef = deckParts.length ? deckParts.join(t("dSep")) + t("dEnd") : "";
+  app.appendChild(h("div", "kicker caps", esc(kick)));
+  app.appendChild(h("h1", "banner", esc(VJ.text("headline", headDef))));
+  const deck = VJ.text("deck", deckDef);
+  if (deck) app.appendChild(h("p", "deck", esc(deck)));
+  app.appendChild(h("p", "by", esc(t("by", { s: subj }))));
+
+  /* ---------- derived ---------- */
+  const per = agg.n ? (agg.spanDays / agg.n).toFixed(1).replace(/\.0$/, "") : "—";
+  const newest = items[items.length - 1];
+  const active = items.reduce((b, i) => (!b || i.last > b.last ? i : b), null);
+  const usable = agg.status[2] + agg.status[3];
+  const bigFam = agg.fams.slice().sort((a, b) => b.items.length - a.items.length || a.items[0].date.localeCompare(b.items[0].date))[0];
+  const spanOf = f => Math.round((P(f.items[f.items.length - 1].date) - P(f.items[0].date)) / DAY);
+
+  const cols = h("div", "cols");
+  const L = h("div"), M = h("div"), R = h("div");
+  cols.append(L, M, R);
+  app.appendChild(cols);
+
+  /* ---------- middle: lead + feature ---------- */
+  if (agg.n) {
+    const l = [t("l1", { d: VJ.fmtDate(agg.to, "short"), s: esc(subj), from: VJ.fmtDate(agg.first), n: agg.n, per, peak: pm && pm.n >= 3 ? VJ.fmtMonth(pm.ym) : "", pn: pm ? pm.n : 0 })];
+    l.push(t("l2", { first: nm(items[0].name), fd: VJ.fmtDate(items[0].date, "short"), nw: agg.n > 1 ? nm(newest.name) : "", nd: VJ.fmtDate(newest.date, "short"), ac: agg.n > 1 && active ? nm(active.name) : "", ad: active ? VJ.fmtDate(active.last, "short") : "" }));
+    if (agg.commits && agg.topCommit && agg.topCommit.commits) l.push(t("l3", { top: nm(agg.topCommit.name), c: num(agg.topCommit.commits), ng: agg.noGit }));
+    else l.push(t("l3b"));
+    if (agg.hasStatus) l.push(t("l4", { sts: (data.status_names || []).map((n, i) => `${n} ${agg.status[i]}`).join(zh ? "，" : ", ") }));
+    else l.push(t("l4a"));
+    // l1/l2 already contain escaped nm() html: escape only what is not pre-escaped
+    const defaultLead = l;
+    const slotLead = VJ.text("lead", null);
+    const leadHtml = slotLead ? paras(toArr(slotLead)) : defaultLead.map(p => `<p>${p}</p>`).join("");
+    blk(M, t("sLead"), "", `<div class="txt">${leadHtml}</div>`, "lead");
+  }
+  // feature
+  {
+    let body = "";
+    const slot = VJ.text("feature", null);
+    if (!agg.fams.length && stage !== "C") body = dev(t("devFeat"));
+    else if (!agg.fams.length) body = `<p class="note">${esc(t("featNone"))}</p>`;
+    let title = "";
+    if (agg.fams.length) {
+      const f = bigFam, its = f.items;
+      const u = its.filter(i => i.st != null && i.st >= 2).length;
+      const lines = slot ? toArr(slot) : [t("featB", { f: f.name, n: its.length, a: VJ.fmtDate(its[0].date, "short"), b: VJ.fmtDate(its[its.length - 1].date, "short"), d: spanOf(f), u })];
+      if (!slot && gates.sequel) {
+        const sa = Math.round(100 * (agg.sequel[0].rate || 0)), sb = Math.round(100 * (agg.sequel[agg.sequel.length - 1].rate || 0));
+        lines.push(t("featSeq", { a: sa, b: sb }));
+      }
+      const shown = its.slice(0, 8);
+      title = t("featH", { f: f.name, n: its.length });
+      body = paras(lines) + `<ol>${shown.map(i => `<li>${nm(i.name)} <small>${esc(VJ.fmtDate(i.date, "short"))}</small></li>`).join("")}</ol>` +
+        (its.length > shown.length ? `<p class="note">${esc(t("featMore", { n: its.length - shown.length }))}</p>` : "");
+    }
+    if (agg.fams.length || stage !== "C" || agg.tier !== "small") blk(M, t("featTag"), title, body, "feat");
+  }
+
+  /* ---------- left: editorial + weather ---------- */
+  {
+    const slot = VJ.text("editorial", null);
+    let eds;
+    if (slot) eds = toArr(slot);
+    else {
+      eds = [t("e1", { d: agg.spanDays, n: agg.n })];
+      eds.push(agg.hasStatus ? t(agg.status[0] ? "e2" : "e2z", { s0: agg.status[0], nm: stName(0), u: usable }) : t("e2a"));
+    }
+    if (agg.n) blk(L, t("sEd"), t("edTitle"), paras(eds), "ed");
+    else blk(L, t("sEd"), t("edTitle"), paras([t("hNone")]), "ed");
+  }
+  {
+    const H = agg.heat;
+    if (gates.heat) {
+      const mx = Math.max(1, ...H.byHour);
+      const bars = H.byHour.map((v, i) => `<i class="${i === H.peakHour ? "pk" : ""}" style="height:${Math.max(3, Math.round(100 * v / mx))}%" title="${i}:00 · ${v}"></i>`).join("");
+      const b = `<p>${esc(t("wxB", { pn: H.byHour[H.peakHour], h: t("hour", H.peakHour), q: t("hour", H.quietHour), night: H.lateNight, wk: VJ.WD[H.peakWeekday] }))}</p>` +
+        `<div class="wx">${bars}</div><div class="wxl"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>` +
+        `<p class="note">${esc(t("wxSrc", { n: H.total, c: H.source === "commits" }))}</p>`;
+      blk(L, t("sWeather"), t("wxH", { h: t("hour", H.peakHour) }), b, "sm");
+    } else blk(L, t("sWeather"), "", `<p class="note">${esc(t("wxNone"))}</p>`, "sm");
+  }
+
+  /* ---------- right: data box + sports ---------- */
+  {
+    const rows = [[t("dataN"), agg.n], [t("dataD"), agg.spanDays]];
+    if (agg.commits) rows.push([t("dataC"), num(agg.commits)]);
+    if (agg.prompts) rows.push([t("dataP"), num(agg.prompts)]);
+    const sess = items.reduce((s, i) => s + (i.sessions || 0), 0), files = items.reduce((s, i) => s + (i.files || 0), 0);
+    if (sess) rows.push([t("dataS"), num(sess)]);
+    if (files) rows.push([t("dataF"), num(files)]);
+    if (agg.fams.length) rows.push([t("dataFam"), agg.fams.length]);
+    if (agg.hasStatus) rows.push([t("dataU"), usable]);
+    if (td && td.n > 1) rows.push([t("dataTop", { d: VJ.fmtDate(td.date, "short") }), td.n]);
+    if (agg.commits && agg.noGit) rows.push([t("dataNg"), agg.noGit]);
+    const box = h("div", "blk databox");
+    box.innerHTML = `<span class="tag caps">${esc(t("sData"))}</span><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>`;
+    R.appendChild(box);
+  }
+  {
+    let body = "", title = "";
+    if (agg.fams.length) {
+      const top = agg.fams.slice().sort((a, b) => b.items.length - a.items.length || a.items[0].date.localeCompare(b.items[0].date)).slice(0, 6);
+      const mx = top[0].items.length;
+      title = t("sportsH");
+      body = `<ul class="score">${top.map((f, i) => `<li><span class="rk">${i + 1}</span><span class="nm">${esc(f.name)}</span><span class="sc2">${f.items.length}${esc(t("sportsUnit"))}</span><span class="barw"><i style="width:${Math.round(100 * f.items.length / mx)}%"></i></span><span class="sub">${esc(t("spDays", { d: spanOf(f) }))}</span></li>`).join("")}</ul>`;
+      if (gates.sequel) {
+        body += `<p class="caps" style="margin:10px 0 0">${esc(t("seqH"))}</p><div class="rec">${agg.sequel.map(s => `<div><b>${s.rate == null ? "—" : Math.round(100 * s.rate) + "%"}</b>${esc(VJ.fmtDate(s.from, "short"))}</div>`).join("")}</div><p class="note">${esc(t("seqTail"))}</p>`;
+      }
+    } else if (agg.classified) {
+      const cs = agg.cats.filter(c => c.n).sort((a, b) => b.n - a.n), mx = cs.length ? cs[0].n : 1;
+      title = t("catH");
+      body = `<ul class="score">${cs.map((c, i) => `<li><span class="rk">${i + 1}</span><span class="nm">${esc(c.name)}</span><span class="sc2">${c.n}${esc(t("sportsUnit"))}</span><span class="barw"><i style="width:${Math.round(100 * c.n / mx)}%"></i></span></li>`).join("")}</ul>`;
+    } else body = dev(t("devSports"));
+    blk(R, t("sSports"), title, body, "sm");
+  }
+
+  /* ---------- page two ---------- */
+  const c2 = h("div", "cols two-up");
+  const A = h("div"), B = h("div"), C = h("div");
+  c2.append(A, B, C);
+  const secBar = h("div", "caps", esc(t("page2")));
+  secBar.style.cssText = "margin-top:20px;text-align:center;color:var(--red)";
+  app.appendChild(secBar);
+  app.appendChild(c2);
+  c2.style.marginTop = "6px";
+
+  // obituaries
+  {
+    const ru = agg.ruins, show = ru.slice(0, 6), custom = VJ.text("obits", []);
+        let body;
+    if (!ru.length) body = `<p class="note">${esc(t("obitNone"))}</p>`;
+    else {
+      body = show.map((r, i) => {
+        const txt = Array.isArray(custom) && custom[i] ? esc(custom[i]) : t("o" + (i % 3), { nm: `<b>${nm(r)}</b>` });
+        return `<div class="obit"><p><span class="cross">✝</span>${txt}</p></div>`;
+      }).join("") + (ru.length > show.length ? `<p class="note">${esc(t("obitMore", { n: ru.length - show.length }))}</p>` : "");
+    }
+    blk(A, t("sObits"), t("obitH"), body, "");
+  }
+  // classifieds
+  {
+    let body;
+    if (!agg.hasStatus) body = dev(t("devClass"));
+    else {
+      const ideas = items.filter(i => i.st === 0), show = ideas.slice(0, 5);
+      body = !ideas.length ? `<p class="note">${esc(t("adNone"))}</p>` :
+        show.map(i => `<div class="ad">${t("ad", { h: t("adH"), nm: nm(i.name), d: VJ.fmtDate(i.date, "short"), line: i.line || "", s: subj, l: VJ.fmtDate(i.last, "short") })}</div>`).join("") +
+        (ideas.length > show.length ? `<p class="note">${esc(t("adMore", { n: ideas.length - show.length }))}</p>` : "");
+    }
+    blk(B, t("sClass"), t("adH"), body, "");
+  }
+  // markets + timeline
+  {
+    if (gates.monthly) {
+      const ms = agg.monthly.slice(-12), mx = Math.max(1, ...ms.map(m => m.n));
+      const body = `<div class="mk">${ms.map(m => `<div class="${pm && m.ym === pm.ym ? "pk" : ""}"><span>${m.n}</span><i style="height:${Math.max(2, Math.round(70 * m.n / mx))}px"></i></div>`).join("")}</div>` +
+        `<div class="mkl">${ms.map(m => `<div>${esc(VJ.fmtMonth(m.ym, "short"))}</div>`).join("")}</div>` +
+        `<p class="note" style="margin-top:6px">${agg.monthly.length > 12 ? esc(t("mkLast", { n: 12 })) + " · " : ""}${pm ? esc(t("mkTail", { m: VJ.fmtMonth(pm.ym), n: pm.n })) : ""}</p>`;
+      blk(C, t("sMarket"), t("mkH"), body, "sm");
+    }
+    if (gates.milestones) {
+      const ul = `<ul class="tl">${agg.milestones.slice(0, 8).map(([d, a, b]) => `<li><time>${esc(VJ.fmtDate(d, "dot"))}</time><div><b>${esc(a)}</b>${b ? `<div class="s">${esc(b)}</div>` : ""}</div></li>`).join("")}</ul>`;
+      blk(C, t("sTl"), t("tlH"), ul, "sm");
+    }
+    if (!C.children.length) C.remove();
+  }
+  if (!c2.children.length) { c2.remove(); secBar.remove(); }
+  else if (c2.children.length === 2) c2.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
+
+  /* ---------- index of names ---------- */
+  if (agg.n) {
+    const cap = 150, show = items.slice(0, cap);
+    const w = h("div", "idxw");
+    w.innerHTML = `<h2>${esc(t("sIndex"))}</h2><p class="note" style="margin:0 0 6px">${esc(t("idxIntro", { n: agg.n }))}</p><p class="idx">${show.map(i => esc(i.name)).join(" · ")}${items.length > cap ? ` · ${esc(t("idxMore", { n: items.length - cap }))}` : ""}</p>`;
+    app.appendChild(w);
+  }
+  app.appendChild(h("footer", "", esc(t("footer", { to: VJ.fmtDate(agg.to) }))));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE Check-up</title>
+<!--
+  Style: checkup (a mock hospital lab report). One deliberate light "paper on a desk" look; every colour is explicit.
+  Text slots (all optional, each has a data-driven default):
+    conclusion  string[]   检查结论 / conclusion lines (may contain <b>)
+    advice      string[]   医生建议 / doctor's advice lines
+    imaging     string     影像所见 / imaging findings paragraph
+    impression  string     影像诊断 / imaging impression sentence
+  Reference ranges are invented and scale with the data's own span (months) and totals.
+  Flags always carry an arrow AND a word (colour is only a second cue).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&family=Long+Cang&display=swap">
+<!--VJ:HEAD-->
+<style>
+:root {
+  color-scheme: light;
+  --desk: #dde3e6; --paper: #ffffff; --ink: #1b2026; --ink-2: #59626c; --muted: #6f7882;
+  --rule: #cfd6db; --rule-strong: #1b2026; --hosp: #0b6e8a; --hosp-tint: #e8f3f6;
+  --hi: #c22f2f; --hi-tint: #fdeeee; --lo: #1f5fbf; --stamp: #d23a3a; --film: #0a0e11; --film-ink: #bfd6de;
+  --vj-tip-bg: #ffffff; --vj-tip-fg: #1b2026; --vj-tip-border: #cfd6db;
+  --f-title: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, "SF Mono", monospace;
+  --f-hand: "Long Cang", "KaiTi", "STKaiti", "Segoe Script", "Brush Script MT", cursive;
+}
+* { box-sizing: border-box; }
+html { background: var(--desk); }
+body { margin: 0; background: var(--desk); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.6; padding-inline: 16px; padding-block: 18px 48px; }
+.sheet { position: relative; max-width: 860px; margin: 0 auto; background: var(--paper); padding: 28px 34px 30px; box-shadow: 0 1px 2px rgba(27,32,38,.08), 0 12px 32px rgba(27,32,38,.12); overflow: hidden; }
+.banner { margin: 0 0 14px; padding: 7px 12px; border: 1px dashed var(--hosp); color: var(--hosp); background: var(--hosp-tint); font-size: 13px; border-radius: 4px; }
+.hd { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; padding-bottom: 12px; border-bottom: 2px solid var(--rule-strong); }
+.hosp { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.logo { flex: none; width: 42px; height: 42px; border-radius: 50%; background: var(--hosp); color: #fff; display: grid; place-items: center; font-size: 24px; font-weight: 700; line-height: 1; }
+.hosp .name { font-family: var(--f-title); font-weight: 900; font-size: 24px; letter-spacing: .12em; line-height: 1.2; }
+.hosp .en { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em; color: var(--ink-2); }
+.code { text-align: right; }
+.code svg { display: block; width: 190px; max-width: 100%; height: 38px; margin-left: auto; }
+.code .no { font-family: var(--f-mono); font-size: 11px; color: var(--ink-2); letter-spacing: .08em; margin-top: 2px; }
+h1 { text-align: center; font-family: var(--f-title); font-weight: 700; font-size: 21px; letter-spacing: .24em; margin: 16px 0 12px; padding-left: .24em; text-wrap: balance; }
+.info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 18px; margin: 0 0 16px; padding: 10px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 13px; }
+.info div { display: flex; gap: 8px; min-width: 0; }
+.info dt { color: var(--ink-2); flex: none; }
+.info dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.info .wide { grid-column: span 2; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+thead th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 12px; padding: 6px 8px; border-bottom: 1.5px solid var(--rule-strong); white-space: nowrap; }
+tbody td { padding: 6px 8px; border-bottom: 1px dotted var(--rule); vertical-align: top; }
+tr.sec th { text-align: left; padding: 14px 8px 6px; border-bottom: 1px solid var(--rule); font-weight: 700; font-size: 14px; color: var(--hosp); }
+tr.sec th small { font-family: var(--f-mono); font-weight: 400; font-size: 10.5px; color: var(--muted); margin-left: 10px; letter-spacing: .1em; }
+td.no { font-family: var(--f-mono); color: var(--muted); font-size: 12px; width: 36px; }
+td.val { font-family: var(--f-mono); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.val .unit { font-family: var(--f-body); font-weight: 400; color: var(--ink-2); font-size: 12px; margin-left: 4px; }
+td.ref { font-family: var(--f-mono); color: var(--ink-2); white-space: nowrap; font-size: 12.5px; }
+td.flag { white-space: nowrap; font-size: 13px; }
+td.flag b { font-family: var(--f-mono); }
+td.flag .note { display: block; font-size: 11.5px; color: var(--ink-2); font-weight: 400; white-space: normal; }
+tr.hi td.val, td.flag.hi, tr.crit td.val, td.flag.crit { color: var(--hi); }
+tr.lo td.val, td.flag.lo { color: var(--lo); }
+td.flag.ok, td.flag.pend { color: var(--muted); }
+tr.pend td.val, tr.pend td.name { color: var(--muted); font-style: italic; font-weight: 400; }
+tr.crit td { background: var(--hi-tint); }
+td.flag.crit { font-weight: 700; }
+h2 { font-size: 14px; color: var(--hosp); margin: 22px 0 8px; font-weight: 700; }
+h2 small { font-family: var(--f-mono); font-weight: 400; font-size: 10.5px; color: var(--muted); margin-left: 10px; letter-spacing: .1em; }
+.ctwrap { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px 22px; align-items: start; }
+.film { background: var(--film); color: var(--film-ink); border-radius: 6px; padding: 10px 12px 8px; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .04em; min-width: 0; }
+.film .row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.film svg { display: block; width: 100%; height: auto; margin: 6px 0; }
+.film svg text { font-family: var(--f-mono); }
+.ctwrap p { margin: 0 0 8px; font-size: 13.5px; }
+.concl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; margin-top: 6px; border-top: 1.5px solid var(--rule-strong); }
+.concl ol { margin: 0; padding-left: 1.3em; font-size: 13.5px; }
+.concl li { margin-bottom: 5px; }
+.sign { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 8px 36px; margin-top: 22px; padding-top: 12px; padding-right: 128px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); min-height: 70px; }
+.sign .who { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.sign .hand { font-family: var(--f-hand); font-size: 28px; color: var(--ink); line-height: 1; }
+.stamp { position: absolute; right: 4px; bottom: 4px; width: 104px; height: 104px; border: 3px solid var(--stamp); border-radius: 50%; color: var(--stamp); display: grid; place-items: center; text-align: center; transform: rotate(-14deg); opacity: .78; mix-blend-mode: multiply; pointer-events: none; font-family: var(--f-title); font-weight: 900; font-size: 12px; line-height: 1.35; padding: 6px; }
+.stamp i { display: block; font-style: normal; font-size: 18px; line-height: 1; }
+.foot { margin: 26px 0 0; font-size: 12px; color: var(--muted); }
+tr.omit td { color: var(--muted); font-size: 12px; text-align: center; border-bottom: 0; padding-top: 8px; }
+body.short .sheet { padding-block: 20px 22px; }
+body.short h1 { margin: 12px 0 8px; }
+body.short .info { margin-bottom: 8px; padding: 6px 0; }
+body.short .ctwrap { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+body.short .concl { margin-top: 0; }
+body.short h2 { margin-top: 14px; }
+body.short .sign { margin-top: 14px; }
+body.short .foot { margin-top: 14px; }
+@media (max-width: 640px) {
+  .sheet { padding: 18px 14px 22px; }
+  .hosp .name { font-size: 20px; }
+  .code { text-align: left; }
+  .code svg { margin-left: 0; width: 170px; }
+  .info { grid-template-columns: minmax(0, 1fr); }
+  .info .wide { grid-column: auto; }
+  td.no, th.no { display: none; }
+  table { font-size: 13px; }
+  tbody td, thead th { padding: 6px 5px; }
+  td.ref { font-size: 11.5px; }
+  .ctwrap, .concl, body.short .ctwrap { grid-template-columns: minmax(0, 1fr); }
+  .stamp { width: 84px; height: 84px; font-size: 10px; right: 6px; bottom: 6px; }
+  .sign { justify-content: flex-start; padding-right: 96px; }
+}
+@media print { body { background: #fff; padding: 0; } .sheet { box-shadow: none; } .tbl { overflow: visible; } }
+</style>
+</head>
+<body>
+<main class="sheet" id="app"></main>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, data, lang, esc, num } = VJ;
+  const zh = lang === "zh";
+  const t = VJ.i18n({
+    zh: {
+      hosp: "Vibe 综合医院", hospEn: "VIBE GENERAL HOSPITAL · DEPT. OF IDEAS", title: "点子科检验报告单",
+      bannerA: "预览：项目还在化验，门类、家族、母题和完成度出来后会补进来。", bannerB: v => `预览：已化验 ${v.k} / ${v.n} 个项目，其余结果稍后补上。`,
+      patient: "受检者", age: "年龄", dept: "科室", deptV: "点子科", source: "样本来源", stype: "样本类型", sampleV: v => `项目文件夹 × ${v.n}`,
+      doctor: "送检医生", doctorV: "AI 实习生（分头扫描项目文件夹）", sdate: "送检日期", rdate: "报告日期", visit: "就诊类型", first: "初诊", revisit: v => `复诊（第 ${v.n} 次）`,
+      ageV: v => `${v.n} ${v.u}（自 ${v.d}）`, uMonth: "个月", uWeek: "周",
+      thItem: "检验项目", thVal: "结果", thRef: "参考范围", thFlag: "提示", unset: "未设定",
+      fOk: "正常", fHi: "偏高", fHi2: "显著偏高", fCrit: "危急值", fLo: "偏低", fPend: "化验中", fShort: "样本不足",
+      nTooFast: "点子来得太快", nBlank: "完全空白", nWeekend: "周末请休息", nLate: "凌晨请睡觉", nBenign: "良性",
+      uN: "个", uD: "天", uDpi: "天/个", uC: "次", uP: "条", uPct: "%", uSite: "处",
+      s1: "一般检查", s2: "点子常规", s3: "作息功能", s4: "母题检测", s5: "家族遗传史",
+      secNo: v => `${["一", "二", "三", "四", "五", "六", "七"][v.n - 1]}、`,
+      rItems: "点子总数", rSpan: "观察跨度", rGap: "平均出点子间隔", rPeakM: v => `单月最高产（${v.m}）`, rTopDay: v => `单日最高产（${v.d}）`,
+      rCommits: "git 提交总数", rPrompts: "输入总数（Claude Code）", rNoGit: "没有 git 记录的项目", rNamed: "有名字的项目",
+      rCat: v => `门类 · ${v.c}`, rCatPend: "门类分布", rUsable: "成形率（能玩能用 + 已上线）", rShipped: "已上线", rIdea: "停留在想法阶段", rStPend: "完成度", rStPendNote: "一句话概括与完成度正在鉴定",
+      rLate: "凌晨活动（0:00 – 4:59）", rLateShare: "凌晨活动占比", rPeakH: v => `${v.h}活动（全天高峰）`, rQuietH: v => `${v.h}活动`, rWeekend: "周末活动占比", rBusyWd: v => `周${v.d}活动（最勤）`,
+      rHeatPend: "活动节律", rHeatPendNote: "活动记录太少，做不了节律检查",
+      rMotif: v => `母题「${v.m}」`, rMotifPend: "母题检测", rTopShare: "最高母题占比",
+      rFams: "家族数", rCover: "家族覆盖率", rBigFam: v => `最大家族（${v.f}）成员`, rSeq: v => `续作率 · ${v.a}`, rRuins: "遗址（只剩记录的项目）", rFamPend: "家族与续作率",
+      sImg: "影像学检查", imgSub: "CT · ACTIVITY DENSITY", ctTitle: v => `VIBE GH · ${v.src}热力 CT`, srcC: "提交", srcP: "输入",
+      ctRows: "纵轴 周一 → 周日", ctCols: "横轴 0 → 23 时", ctTip: v => `周${v.d} ${v.h} 点：${v.v} 次`, ctAria: v => `一周七天乘二十四小时的${v.src}次数热力图，画成 CT 片的样子`,
+      ctNone: "没有足够的活动记录，本次未做影像检查。", ctSignal: "异常高信号", ctWindow: "夜间窗口", ctMax: v => `最高 ${v.n} 次`,
+      findPeak: v => `${v.h}区域见高密度影（${v.n} 次）。`, findLate: v => `凌晨 0–5 点见异常高信号（${v.n} 次）。`, findNoLate: "凌晨 0–5 点未见明显异常信号。",
+      findQuiet: v => `${v.h}区域低密度（${v.n} 次）。`, findWd: v => `周${v.a}密度最高（${v.an} 次）${v.b ? `，周${v.b}最低（${v.bn} 次）` : ""}。`,
+      findLabel: "影像所见：", impLabel: "影像诊断：", impLate: v => `夜行性编码综合征（${v.sev}）。`, sevMild: "轻度", sevMod: "中度", sevSevere: "重度", impOk: "昼行性编码，未见明显异常。",
+      sConcl: "检查结论", sAdvice: "医生建议",
+      cItems: v => `点子分泌${v.w}（${v.n} 个）。${v.peak}`, cPeak: v => `${v.m}出现${v.burst ? "爆发性增生" : "高峰"}，单月 ${v.n} 个。`,
+      cMotif: v => `「${v.m}」浓度${v.w}（${v.n} 个），需持续观察。`,
+      cNight: v => `作息节律异常：凌晨 0–5 点共 ${v.n} 次。`, cNightOk: "作息节律基本正常，凌晨未见明显异常。",
+      cSeq: v => `家族聚集明显。续作率由 ${v.a}% ${v.up ? "升至" : "降至"} ${v.b}%。`, cFam: v => `家族聚集：${v.f} 个家族覆盖 ${v.p}% 的点子。`,
+      cPend: "门类、家族、完成度等项目仍在化验，结论待补。",
+      cTally: v => `本次共 ${v.n} 项检验：${v.hi} 项偏高、${v.lo} 项偏低、${v.crit} 项危急值、${v.pend} 项待检。`,
+      wRich: "旺盛", wHigh: "偏旺", wNorm: "正常", wLow: "偏少", lvCrit: "达危急值", lvHi: "偏高", lvHi2: "显著偏高", lvOk: "在正常范围内", lvLo: "偏低",
+      aMotif: v => `适量减少「${v.m}」摄入，隔一阵再碰。`, aNight: v => `${v.h}请睡觉。`, aQuiet: v => `${v.h}可以继续不写代码。`,
+      aTopDay: v => `${v.d}一天出了 ${v.n} 个点子，请勿暴饮暴食。`, aFam: v => `「${v.f}」家族生长迅速，建议定期复查。`,
+      aFit: v => `按指数模型推算，第 ${v.target} 个点子将于 ${v.date}前后出现，届时请携带硬盘来院复诊。`, aPend: "待分类结果出来后来院复查。", aDefault: "多喝水，继续保持好奇心。",
+      hour: v => v.h === 0 ? "午夜 0 点" : v.h < 6 ? `凌晨 ${v.h} 点` : v.h < 12 ? `早上 ${v.h} 点` : v.h === 12 ? "中午 12 点" : v.h < 18 ? `下午 ${v.h - 12} 点` : `晚上 ${v.h - 12} 点`,
+      checker: "检验者", checkerV: "AI 实习生", reviewer: "审核者", reviewerV: "Claude", reviewerT: "（AI 主治医师）",
+      stampL: "Vibe 综合医院<br>检验专用章", foot: v => `注：参考范围纯属虚构，结果数据来自你的项目文件夹、git 记录和 Claude Code 输入记录（截至 ${v.to}）。本报告仅对本次送检样本负责。`,
+      barLabel: "条形码", sep: "、", subjectDef: "你",
+      omitN: v => `其余 ${v.n} 项正常或次要项目略（${v.k} 项在表中）`,
+    },
+    en: {
+      hosp: "Vibe General Hospital", hospEn: "DEPT. OF IDEAS · LABORATORY REPORT", title: "Ideas Dept. Laboratory Report",
+      bannerA: "Preview: samples still in the lab. Categories, families, motifs and status will be added when ready.", bannerB: v => `Preview: ${v.k} of ${v.n} samples analysed so far.`,
+      patient: "Patient", age: "Age", dept: "Department", deptV: "Ideas", source: "Specimen source", stype: "Specimen type", sampleV: v => `project folders × ${v.n}`,
+      doctor: "Referring physician", doctorV: "AI interns (scanned folders in parallel)", sdate: "Collected", rdate: "Reported", visit: "Visit type", first: "First visit", revisit: v => `Follow-up #${v.n}`,
+      ageV: v => `${v.n} ${v.u} (since ${v.d})`, uMonth: "months", uWeek: "weeks",
+      thItem: "Test", thVal: "Result", thRef: "Reference range", thFlag: "Flag", unset: "not set",
+      fOk: "normal", fHi: "high", fHi2: "very high", fCrit: "CRITICAL", fLo: "low", fPend: "in the lab", fShort: "insufficient",
+      nTooFast: "ideas arriving too fast", nBlank: "flatline", nWeekend: "weekends are for resting", nLate: "go to bed", nBenign: "benign",
+      uN: "", uD: "days", uDpi: "days each", uC: "", uP: "", uPct: "%", uSite: "",
+      s1: "General examination", s2: "Routine ideas", s3: "Sleep function", s4: "Motif panel", s5: "Family history",
+      secNo: v => `${v.n}. `,
+      rItems: "Total ideas", rSpan: "Observation span", rGap: "Mean interval between ideas", rPeakM: v => `Best single month (${v.m})`, rTopDay: v => `Best single day (${v.d})`,
+      rCommits: "Total git commits", rPrompts: "Total prompts (Claude Code)", rNoGit: "Projects with no git record", rNamed: "Named projects",
+      rCat: v => `Category: ${v.c}`, rCatPend: "Category distribution", rUsable: "Working rate (usable + shipped)", rShipped: "Shipped", rIdea: "Still just an idea", rStPend: "Completion status", rStPendNote: "one-liners and status are being assessed",
+      rLate: "After-hours activity (0:00 – 4:59)", rLateShare: "After-hours share", rPeakH: v => `Activity at ${v.h} (daily peak)`, rQuietH: v => `Activity at ${v.h}`, rWeekend: "Weekend share", rBusyWd: v => `${v.d} activity (busiest)`,
+      rHeatPend: "Activity rhythm", rHeatPendNote: "too few activity records for a rhythm panel",
+      rMotif: v => `Motif "${v.m}"`, rMotifPend: "Motif panel", rTopShare: "Top motif share",
+      rFams: "Number of families", rCover: "Family coverage", rBigFam: v => `Largest family (${v.f}), members`, rSeq: v => `Sequel rate: ${v.a}`, rRuins: "Ruins (projects that survive only as records)", rFamPend: "Families and sequel rate",
+      sImg: "Imaging", imgSub: "CT · ACTIVITY DENSITY", ctTitle: v => `VIBE GH · ${v.src} density CT`, srcC: "commit", srcP: "prompt",
+      ctRows: "rows Mon → Sun", ctCols: "columns 0 → 23 h", ctTip: v => `${v.d} ${v.h}:00: ${v.v}`, ctAria: v => `Heatmap of ${v.src} counts by weekday and hour, drawn as a CT scan`,
+      ctNone: "Not enough activity records; no imaging was performed.", ctSignal: "abnormal signal", ctWindow: "after-hours", ctMax: v => `max ${v.n}`,
+      findPeak: v => `High-density shadow around ${v.h} (${v.n}). `, findLate: v => `Abnormal high signal between midnight and 5 am (${v.n}). `, findNoLate: "No abnormal signal between midnight and 5 am. ",
+      findQuiet: v => `Low density around ${v.h} (${v.n}). `, findWd: v => `${v.a} is densest (${v.an})${v.b ? `, ${v.b} the lowest (${v.bn})` : ""}.`,
+      findLabel: "Findings: ", impLabel: "Impression: ", impLate: v => `Nocturnal coding syndrome (${v.sev}).`, sevMild: "mild", sevMod: "moderate", sevSevere: "severe", impOk: "Diurnal coder. No significant abnormality.",
+      sConcl: "Conclusions", sAdvice: "Doctor's advice",
+      cItems: v => `Idea secretion is ${v.w} (${v.n}). ${v.peak}`, cPeak: v => `${v.m} showed ${v.burst ? "a burst of growth" : "the peak"}, ${v.n} in one month.`,
+      cMotif: v => `"${v.m}" level is ${v.w} (${v.n}). Continued monitoring advised.`,
+      cNight: v => `Abnormal sleep rhythm: ${v.n} events between midnight and 5 am.`, cNightOk: "Sleep rhythm broadly normal; nothing notable after midnight.",
+      cSeq: v => `Marked family clustering. Sequel rate ${v.up ? "rose" : "fell"} from ${v.a}% to ${v.b}%.`, cFam: v => `Family clustering: ${v.f} families cover ${v.p}% of ideas.`,
+      cPend: "Categories, families and status are still in the lab; conclusions pending.",
+      cTally: v => `${v.n} tests in all: ${v.hi} high, ${v.lo} low, ${v.crit} critical, ${v.pend} pending.`,
+      wRich: "vigorous", wHigh: "elevated", wNorm: "normal", wLow: "sparse", lvCrit: "at a critical value", lvHi: "elevated", lvHi2: "markedly elevated", lvOk: "within range", lvLo: "low",
+      aMotif: v => `Cut back on "${v.m}" for a while.`, aNight: v => `Be asleep by ${v.h}.`, aQuiet: v => `Carry on not coding at ${v.h}.`,
+      aTopDay: v => `${v.n} ideas in one day (${v.d}). No binge-ideating, please.`, aFam: v => `The "${v.f}" family is growing fast; regular follow-up advised.`,
+      aFit: v => `By the exponential model, idea #${v.target} arrives around ${v.date}. Please bring a hard drive to the follow-up.`, aPend: "Return for review once classification results are in.", aDefault: "Drink water and keep the curiosity.",
+      hour: v => v.h === 0 ? "midnight" : v.h < 12 ? `${v.h} am` : v.h === 12 ? "noon" : `${v.h - 12} pm`,
+      checker: "Analysed by", checkerV: "AI interns", reviewer: "Reviewed by", reviewerV: "Claude", reviewerT: "(AI attending physician)",
+      stampL: "Vibe General Hospital<br>Lab use only", foot: v => `Note: reference ranges are entirely fictional. Results come from your project folders, git history and Claude Code prompts (as of ${v.to}). This report applies only to the specimens submitted.`,
+      barLabel: "barcode", sep: ", ", subjectDef: "you",
+      omitN: v => `${v.n} more normal or minor tests omitted (${v.k} shown)`,
+    },
+  });
+  const hr = x => t("hour", { h: x });
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const n = agg.n, H = agg.heat, G = gates;
+  const months = Math.max(0.25, agg.spanDays / 30.44);
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const ymdc = agg.to.replace(/-/g, "");
+  document.title = `${t("hosp")} · ${t("title")}`;
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+
+  /* ---------- flag engine: ranges are jokes that scale with the data ---------- */
+  const tally = { n: 0, hi: 0, lo: 0, crit: 0, pend: 0 };
+  function lvlOf(v, lo, hi) {
+    if (v < lo) return "lo";
+    if (v <= hi) return "ok";
+    const r = v / Math.max(hi, 1);
+    return r <= 2 ? "hi" : r <= 5 ? "hi2" : "crit";
+  }
+  const refStr = (lo, hi) => (hi === Infinity ? `≥ ${lo}` : hi === 0 ? "0" : `${lo} – ${hi}`);
+  const FLAG = { ok: ["—", "fOk", "ok"], hi: ["↑", "fHi", "hi"], hi2: ["↑↑", "fHi2", "hi"], crit: ["↑↑", "fCrit", "crit"], lo: ["↓", "fLo", "lo"], pend: ["…", "fPend", "pend"], short: ["…", "fShort", "pend"] };
+  const secs = [];
+  function sec(title, code) { const s = { title, code, rows: [] }; secs.push(s); return s; }
+  function row(s, name, val, unit, ref, lvl, note) {
+    s.rows.push({ name, val, unit, ref, lvl, note });
+    tally.n++;
+    if (lvl === "hi" || lvl === "hi2") tally.hi++; else if (lvl === "lo") tally.lo++; else if (lvl === "crit") tally.crit++; else if (lvl === "pend" || lvl === "short") tally.pend++;
+    return lvl;
+  }
+  const nrow = (s, name, v, unit, lo, hi, note, shown) => row(s, name, shown != null ? shown : num(v), unit, refStr(lo, hi), lvlOf(v, lo, hi), note);
+  const prow = (s, name, note, kind) => row(s, name, "—", "", "—", kind || "pend", note);
+  const levelWord = l => t(l === "crit" ? "lvCrit" : l === "hi2" ? "lvHi2" : l === "hi" ? "lvHi" : l === "lo" ? "lvLo" : "lvOk");
+
+  /* ---------- 1 general ---------- */
+  const s1 = sec(t("s1"), "GEN");
+  const lvItems = nrow(s1, t("rItems"), n, t("uN"), 1, Math.max(2, Math.round(months)));
+  nrow(s1, t("rSpan"), agg.spanDays, t("uD"), 30, Infinity);
+  const gap = n ? agg.spanDays / n : 0;
+  nrow(s1, t("rGap"), gap, t("uDpi"), 7, 30, gap < 7 ? t("nTooFast") : "", gap.toFixed(1).replace(/\.0$/, ""));
+  const pm = agg.peakMonth;
+  let lvPeak = "ok";
+  if (pm && agg.monthly.length >= 2) lvPeak = nrow(s1, t("rPeakM", { m: VJ.fmtMonth(pm.ym) }), pm.n, t("uN"), 0, 2);
+  if (agg.topDay) nrow(s1, t("rTopDay", { d: VJ.fmtDate(agg.topDay.date, "short") }), agg.topDay.n, t("uN"), 0, 1);
+  if (agg.commits) row(s1, t("rCommits"), num(agg.commits), t("uC"), t("unset"), "ok");
+  else if (agg.prompts) row(s1, t("rPrompts"), num(agg.prompts), t("uP"), t("unset"), "ok");
+  nrow(s1, t("rNoGit"), agg.noGit, t("uN"), 0, Math.max(1, Math.round(n * 0.2)));
+  nrow(s1, t("rNamed"), agg.named, t("uN"), Math.round(n * 0.5), Infinity);
+
+  /* ---------- 2 idea routine ---------- */
+  const s2 = sec(t("s2"), "IDEA");
+  if (agg.classified) {
+    const cs = agg.cats, hiC = Math.max(1, Math.round((n / Math.max(1, cs.length)) * 0.7));
+    cs.forEach(c => nrow(s2, t("rCat", { c: esc(c.name) }), c.n, t("uN"), 0, hiC));
+  } else prow(s2, t("rCatPend"));
+  if (G.status) {
+    const known = agg.status.reduce((a, b) => a + b, 0), usable = agg.status[2] + agg.status[3];
+    const p = pct(usable, known);
+    nrow(s2, t("rUsable"), p, t("uPct"), 30, 60, p > 60 ? t("nBenign") : "");
+    nrow(s2, t("rShipped"), agg.status[3], t("uN"), 1, Infinity);
+    nrow(s2, t("rIdea"), agg.status[0], t("uN"), 0, Math.max(1, Math.round(known * 0.4)));
+  } else prow(s2, t("rStPend"), t("rStPendNote"));
+
+  /* ---------- 3 sleep ---------- */
+  const s3 = sec(t("s3"), "SLEEP");
+  const nightShare = H ? pct(H.lateNight, H.total) : 0;
+  if (G.heat) {
+    const T = H.total, avg = T / 24;
+    nrow(s3, t("rLate"), H.lateNight, t("uC"), 0, Math.max(1, Math.round(T * 0.05)), nightShare >= 5 ? t("nLate") : "");
+    nrow(s3, t("rLateShare"), nightShare, t("uPct"), 0, 5);
+    row(s3, t("rPeakH", { h: hr(H.peakHour) }), num(H.byHour[H.peakHour]), t("uC"), t("unset"), "ok");
+    const qv = H.byHour[H.quietHour];
+    nrow(s3, t("rQuietH", { h: hr(H.quietHour) }), qv, t("uC"), Math.max(1, Math.round(avg * 0.5)), Math.max(2, Math.round(avg * 2)), qv === 0 ? t("nBlank") : "");
+    const wk = pct(H.byWeekday[5] + H.byWeekday[6], T);
+    nrow(s3, t("rWeekend"), wk, t("uPct"), 0, 30, wk > 30 ? t("nWeekend") : "");
+    row(s3, t("rBusyWd", { d: VJ.WD[H.peakWeekday] }), num(H.byWeekday[H.peakWeekday]), t("uC"), t("unset"), "ok");
+  } else prow(s3, t("rHeatPend"), t("rHeatPendNote"), "short");
+
+  /* ---------- 4 motifs ---------- */
+  const s4 = sec(t("s4"), "MOTIF");
+  let lvMotif = "ok";
+  if (agg.motifs.length) {
+    const hiM = Math.max(1, Math.round(n * 0.08));
+    agg.motifs.slice(0, 6).forEach((m, i) => { const l = nrow(s4, t("rMotif", { m: esc(m.tag) }), m.n, t("uN"), 0, hiM); if (i === 0) lvMotif = l; });
+    nrow(s4, t("rTopShare"), pct(agg.motifs[0].n, n), t("uPct"), 0, 20);
+  } else prow(s4, t("rMotifPend"));
+
+  /* ---------- 5 family ---------- */
+  const s5 = sec(t("s5"), "FAM");
+  const big = agg.fams.slice().sort((a, b) => b.items.length - a.items.length)[0];
+  const seqA = agg.sequel.length ? Math.round(100 * (agg.sequel[0].rate || 0)) : null;
+  const seqB = agg.sequel.length ? Math.round(100 * (agg.sequel[agg.sequel.length - 1].rate || 0)) : null;
+  if (agg.classified) {
+    nrow(s5, t("rFams"), agg.fams.length, t("uN"), 0, Math.max(1, Math.round(months / 4)));
+    nrow(s5, t("rCover"), pct(agg.inFam, n), t("uPct"), 20, 50);
+    if (big) nrow(s5, t("rBigFam", { f: esc(big.name) }), big.items.length, t("uN"), 1, Math.max(3, Math.round(n * 0.06)));
+    if (G.sequel) {
+      const f = a => `${VJ.fmtDate(a.from, "short")}–${VJ.fmtDate(a.to, "short")}`;
+      nrow(s5, t("rSeq", { a: f(agg.sequel[0]) }), seqA, t("uPct"), 30, 60);
+      nrow(s5, t("rSeq", { a: f(agg.sequel[3]) }), seqB, t("uPct"), 30, 60);
+    }
+  } else prow(s5, t("rFamPend"));
+  if (G.ruins) nrow(s5, t("rRuins"), agg.ruins.length, t("uSite"), 0, 0);
+
+  /* ---------- page ---------- */
+  const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const subject = meta.subject || t("subjectDef");
+  const ageTxt = agg.spanDays < 60
+    ? t("ageV", { n: Math.max(1, Math.round(agg.spanDays / 7)), u: t("uWeek"), d: VJ.fmtDate(agg.first) })
+    : t("ageV", { n: Math.max(1, Math.round(months)), u: t("uMonth"), d: VJ.fmtDate(agg.first) });
+  const roots = (meta.roots || []).join(t("sep")) || "—";
+  const reportNo = `VC-${ymdc}-${String(n).padStart(4, "0")}`;
+  if (agg.stage !== "C") app.appendChild(h("div", "banner", esc(agg.stage === "A" ? t("bannerA") : t("bannerB", { k: agg.scanned, n }))));
+  app.appendChild(h("header", "hd", `<div class="hosp"><div class="logo" aria-hidden="true">+</div><div><div class="name">${esc(t("hosp"))}</div><div class="en">${esc(t("hospEn"))}</div></div></div>
+    <div class="code"><svg id="barcode" viewBox="0 0 190 38" role="img" aria-label="${esc(t("barLabel"))}"></svg><div class="no">No. ${reportNo}</div></div>`));
+  app.appendChild(h("h1", "", esc(t("title"))));
+  const visit = meta.issue ? t("revisit", { n: meta.issue.no }) : t("first");
+  app.appendChild(h("dl", "info", [
+    ["patient", esc(subject)], ["age", esc(ageTxt)], ["dept", esc(t("deptV"))],
+    ["source", esc(roots), "wide"], ["stype", esc(t("sampleV", { n }))],
+    ["doctor", esc(t("doctorV")), "wide"], ["visit", esc(visit)],
+    ["sdate", esc(VJ.fmtDate(agg.to))], ["rdate", esc(VJ.fmtDate(agg.to))],
+  ].map(([k, v, c]) => `<div${c ? ` class="${c}"` : ""}><dt>${esc(t(k))}</dt><dd>${v}</dd></div>`).join("")));
+
+  /* short layout: keep only the most telling rows (severity first), drop normal filler */
+  const SHORT = !!VJ.short, MAXROWS = 11, MINROWS = 4;
+  const sevRank = { crit: 0, hi2: 1, hi: 2, lo: 3, short: 4, pend: 4, ok: 5 };
+  let omitted = 0;
+  if (SHORT) {
+    const all = [];
+    secs.forEach(s => s.rows.forEach(r => all.push(r)));
+    const ranked = all.map((r, i) => [r, i]).sort((a, b) => sevRank[a[0].lvl] - sevRank[b[0].lvl] || a[1] - b[1]);
+    const keep = new Set();
+    ranked.forEach(([r]) => { if (keep.size < MAXROWS && (sevRank[r.lvl] < 5 || keep.size < MINROWS)) keep.add(r); });
+    omitted = all.length - keep.size;
+    secs.forEach(s => { s.rows = s.rows.filter(r => keep.has(r)); });
+  }
+  const shownSecs = secs.filter(s => s.rows.length);
+  document.body.classList.toggle("short", SHORT);
+
+  let no = 0, body = "";
+  shownSecs.forEach((s, i) => {
+    body += `<tbody><tr class="sec"><th colspan="5"><span>${esc(t("secNo", { n: i + 1 }))}${esc(s.title)}</span><small>${s.code}</small></th></tr>`;
+    s.rows.forEach(r => {
+      no++;
+      const [arrow, wordKey, cls] = FLAG[r.lvl];
+      body += `<tr class="${cls}"><td class="no">${no}</td><td class="name">${r.name}</td>` +
+        `<td class="val">${r.val}${r.unit ? `<span class="unit">${esc(r.unit)}</span>` : ""}</td><td class="ref">${esc(r.ref)}</td>` +
+        `<td class="flag ${cls}"><b>${arrow}</b> ${esc(t(wordKey))}${r.note ? `<span class="note">${esc(r.note)}</span>` : ""}</td></tr>`;
+    });
+    body += "</tbody>";
+  });
+  if (SHORT && omitted > 0) body += `<tbody><tr class="omit"><td colspan="5">${esc(t("omitN", { n: omitted, k: no }))}</td></tr></tbody>`;
+  app.appendChild(h("div", "tbl", `<table><thead><tr><th class="no">No.</th><th>${esc(t("thItem"))}</th><th>${esc(t("thVal"))}</th><th>${esc(t("thRef"))}</th><th>${esc(t("thFlag"))}</th></tr></thead>${body}</table>`));
+
+  /* imaging */
+  const srcWord = H ? (H.source === "commits" ? t("srcC") : t("srcP")) : "";
+  const sev = nightShare >= 25 ? t("sevSevere") : nightShare >= 12 ? t("sevMod") : t("sevMild");
+  const abnormalNight = !!H && nightShare >= 5;
+  app.appendChild(h("h2", "", `${esc(t("secNo", { n: shownSecs.length + 1 }))}${esc(t("sImg"))}<small>${esc(t("imgSub"))}</small>`));
+  const ct = h("div", "ctwrap");
+  if (G.heat) {
+    let findings = t("findPeak", { h: hr(H.peakHour), n: H.byHour[H.peakHour] });
+    findings += abnormalNight ? t("findLate", { n: H.lateNight }) : t("findNoLate");
+    findings += t("findQuiet", { h: hr(H.quietHour), n: H.byHour[H.quietHour] });
+    findings += t("findWd", { a: VJ.WD[H.peakWeekday], an: H.byWeekday[H.peakWeekday], b: VJ.WD[H.quietWeekday], bn: H.byWeekday[H.quietWeekday] });
+    const imp = abnormalNight ? t("impLate", { sev }) : t("impOk");
+    ct.innerHTML = `<div class="film"><div class="row"><span>${esc(t("ctTitle", { src: srcWord }))}</span><span>n = ${num(H.total)}</span></div><div id="ct"></div><div class="row"><span>${esc(t("ctRows"))}</span><span>${esc(t("ctCols"))}</span></div></div>
+      <div><p><b>${esc(t("findLabel"))}</b>${esc(VJ.text("imaging", findings))}</p><p><b>${esc(t("impLabel"))}</b>${esc(VJ.text("impression", imp))}</p></div>`;
+  } else ct.innerHTML = `<p>${esc(t("ctNone"))}</p>`;
+  app.appendChild(ct);
+
+  /* conclusions and advice, generated from the data */
+  const concl = [];
+  const peakTxt = pm && pm.n > 1 && agg.monthly.length >= 2 ? t("cPeak", { m: VJ.fmtMonth(pm.ym), n: pm.n, burst: lvPeak === "hi2" || lvPeak === "crit" }) : "";
+  const wItems = lvItems === "lo" ? t("wLow") : lvItems === "ok" ? t("wNorm") : lvItems === "hi" ? t("wHigh") : t("wRich");
+  concl.push(t("cItems", { w: wItems, n, peak: peakTxt }).trim());
+  if (agg.motifs.length) concl.push(t("cMotif", { m: esc(agg.motifs[0].tag), w: levelWord(lvMotif), n: agg.motifs[0].n }));
+  if (H) concl.push(abnormalNight ? t("cNight", { n: H.lateNight }) : t("cNightOk"));
+  if (G.sequel && seqA != null) concl.push(t("cSeq", { a: seqA, b: seqB, up: seqB >= seqA }));
+  else if (agg.fams.length) concl.push(t("cFam", { f: agg.fams.length, p: pct(agg.inFam, n) }));
+  if (agg.stage !== "C") concl.push(t("cPend"));
+  concl.push(t("cTally", { n: tally.n, hi: tally.hi, lo: tally.lo, crit: tally.crit, pend: tally.pend }));
+
+  const adv = [];
+  if (agg.motifs.length) adv.push(t("aMotif", { m: esc(agg.motifs[0].tag) }));
+  if (abnormalNight) adv.push(t("aNight", { h: hr(H.lateNightPeakHour) }));
+  if (G.heat) adv.push(t("aQuiet", { h: hr(H.quietHour) }));
+  if (agg.topDay && agg.topDay.n > 1) adv.push(t("aTopDay", { d: VJ.fmtDate(agg.topDay.date, "short"), n: agg.topDay.n }));
+  if (big) adv.push(t("aFam", { f: esc(big.name) }));
+  if (G.fit) adv.push(t("aFit", { target: num(agg.fit.target), date: VJ.fmtMonth(agg.fit.targetDate.slice(0, 7)) }));
+  if (agg.stage !== "C") adv.push(t("aPend"));
+  if (!adv.length) adv.push(t("aDefault"));
+
+  if (SHORT) { const last = concl.pop(); concl.splice(2); concl.push(last); adv.splice(3); }
+  const li = a => a.map(x => `<li>${x}</li>`).join("");
+  const advice = VJ.text("advice", adv.slice(0, SHORT ? 3 : 5));
+  app.appendChild(h("div", "concl", `<div><h2>${esc(t("sConcl"))}</h2><ol>${li(VJ.text("conclusion", concl)).split("</li>").slice(0, SHORT ? 3 : 99).join("</li>")}</ol></div><div><h2>${esc(t("sAdvice"))}</h2><ol>${li(advice)}</ol></div>`));
+  app.appendChild(h("footer", "sign", `<div class="who">${esc(t("checker"))}<span class="hand">${esc(t("checkerV"))}</span></div>
+    <div class="who">${esc(t("reviewer"))}<span class="hand">${esc(t("reviewerV"))}</span><span>${esc(t("reviewerT"))}</span></div>
+    <div class="stamp" aria-hidden="true"><div><i>★</i>${t("stampL")}</div></div>`));
+  app.appendChild(h("p", "foot", esc(t("foot", { to: VJ.fmtDate(agg.to) }))));
+
+  /* ---------- barcode: deterministic from the report data ---------- */
+  (function () {
+    const svg = document.getElementById("barcode"), code = reportNo + (H ? H.total : 0) + agg.first;
+    let x = 0, seed = 7;
+    for (const ch of code + code) {
+      seed = (seed * 31 + ch.charCodeAt(0)) % 997;
+      const w = 1 + (seed % 3), gp = 1 + ((seed >> 2) % 2);
+      if (x + w > 190) break;
+      VJ.el("rect", { x, y: 0, width: w, height: 38, fill: "#1b2026" }, svg);
+      x += w + gp;
+    }
+  })();
+
+  /* ---------- CT scan: grey cells, brighter = denser, plus a blurred glow ---------- */
+  if (G.heat) (function () {
+    const grid = H.grid, max = H.max || 1;
+    const cw = 22, ch = 22, ml = zh ? 24 : 36, mt = 24, W = ml + 24 * cw + 8, Hh = mt + 7 * ch + 24;
+    const s = VJ.svg(document.getElementById("ct"), W, Hh);
+    s.removeAttribute("width"); s.removeAttribute("height");
+    s.setAttribute("aria-label", t("ctAria", { src: srcWord }));
+    const defs = VJ.el("defs", {}, s), f = VJ.el("filter", { id: "glow", x: "-20%", y: "-20%", width: "140%", height: "140%" }, defs);
+    VJ.el("feGaussianBlur", { stdDeviation: "3.2" }, f);
+    const shade = v => { const k = Math.sqrt(v / max), g = Math.round(18 + k * 222); return `rgb(${g},${Math.min(255, g + 10)},${Math.min(255, g + 14)})`; };
+    const glow = VJ.el("g", { filter: "url(#glow)", opacity: "0.85" }, s), crisp = VJ.el("g", {}, s);
+    const lab = { fill: "#9db4bd", "font-size": 13 };
+    grid.forEach((r, w) => {
+      VJ.tx(s, 2, mt + w * ch + ch / 2 + 4, VJ.WD[w], null, lab);
+      r.forEach((v, hh) => {
+        const a = { x: ml + hh * cw + 1, y: mt + w * ch + 1, width: cw - 2, height: ch - 2, rx: 3, fill: shade(v) };
+        if (v) VJ.el("rect", a, glow);
+        VJ.tip.bind(VJ.el("rect", a, crisp), `<b>${esc(t("ctTip", { d: VJ.WD[w], h: hh, v }))}</b>`);
+      });
+    });
+    [0, 6, 12, 18, 23].forEach(hh => VJ.tx(s, ml + hh * cw + cw / 2, Hh - 4, String(hh), null, Object.assign({ "text-anchor": "middle" }, lab)));
+    VJ.el("rect", { x: ml - 1, y: mt - 2, width: 5 * cw + 2, height: 7 * ch + 4, fill: "none", stroke: "#ff6b6b", "stroke-width": 1.5, "stroke-dasharray": "4 3", rx: 4 }, s);
+    VJ.tx(s, ml + 2, mt - 7, abnormalNight ? t("ctSignal") : t("ctWindow"), null, { fill: "#ff9a9a", "font-size": 14 });
+    let mw = 0, mh = 0; grid.forEach((r, w) => r.forEach((v, hh) => { if (v > grid[mw][mh]) { mw = w; mh = hh; } }));
+    const cx = ml + mh * cw + cw / 2, cy = mt + mw * ch + ch / 2;
+    VJ.el("circle", { cx, cy, r: 15, fill: "none", stroke: "#ffd166", "stroke-width": 1.5 }, s);
+    VJ.tx(s, Math.min(cx + 18, W - 84), mt - 7, t("ctMax", { n: grid[mw][mh] }), null, { fill: "#ffd166", "font-size": 14 });
+  })();
+})();
+</script>
+</body>
+</html>

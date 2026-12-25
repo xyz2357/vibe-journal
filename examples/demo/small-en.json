@@ -1,0 +1,359 @@
+{
+ "version": 1,
+ "lang": "en",
+ "meta": {
+  "subject": "you",
+  "from": "2026-08-28",
+  "to": "2026-09-30",
+  "roots": [
+   "side-projects",
+   "Desktop",
+   "code"
+  ],
+  "issue": null,
+  "sample": true
+ },
+ "categories": [
+  {
+   "id": "game",
+   "name": "Games"
+  },
+  {
+   "id": "tool",
+   "name": "Tools"
+  },
+  {
+   "id": "lab",
+   "name": "AI experiments"
+  },
+  {
+   "id": "visual",
+   "name": "3D & visuals"
+  },
+  {
+   "id": "words",
+   "name": "Writing"
+  }
+ ],
+ "status_names": [
+  "Idea",
+  "Prototype",
+  "Usable",
+  "Shipped"
+ ],
+ "items": [
+  {
+   "id": "p001",
+   "name": "Receipt Sorter",
+   "has_title": false,
+   "date": "2026-08-28",
+   "last": "2026-09-04",
+   "commits": 11,
+   "files": 24,
+   "prompts": 41,
+   "sessions": 5,
+   "where": "side-projects",
+   "line": "Photo-file your expense receipts",
+   "cat": "tool",
+   "st": 1,
+   "fam": null,
+   "tags": [
+    "data"
+   ],
+   "sensitive": null
+  },
+  {
+   "id": "p002",
+   "name": "Pomodoro Garden",
+   "has_title": true,
+   "date": "2026-08-30",
+   "last": "2026-09-14",
+   "commits": 3,
+   "files": 13,
+   "prompts": 74,
+   "sessions": 5,
+   "where": "code",
+   "line": "Each focus session grows a flower",
+   "cat": "tool",
+   "st": 3,
+   "fam": null,
+   "tags": [
+    "habits"
+   ],
+   "sensitive": null
+  },
+  {
+   "id": "p003",
+   "name": "Dice Dungeon 2",
+   "has_title": true,
+   "date": "2026-09-05",
+   "last": "2026-09-30",
+   "commits": 6,
+   "files": 21,
+   "prompts": 27,
+   "sessions": 0,
+   "where": "Desktop",
+   "line": "The dice evolve",
+   "cat": "game",
+   "st": 1,
+   "fam": "Card roguelites",
+   "tags": [
+    "roguelite",
+    "dice"
+   ],
+   "sensitive": null
+  },
+  {
+   "id": "p004",
+   "name": "Old Letters",
+   "has_title": true,
+   "date": "2026-09-08",
+   "last": "2026-09-13",
+   "commits": 8,
+   "files": 10,
+   "prompts": 20,
+   "sessions": 2,
+   "where": "side-projects",
+   "line": "Rewrite old letters as fiction",
+   "cat": "words",
+   "st": 1,
+   "fam": "Writing helpers",
+   "tags": [
+    "writing",
+    "story"
+   ],
+   "sensitive": null
+  },
+  {
+   "id": "p005",
+   "name": "Family Tree Viewer",
+   "has_title": true,
+   "date": "2026-09-21",
+   "last": "2026-09-23",
+   "commits": 3,
+   "files": 110,
+   "prompts": 20,
+   "sessions": 0,
+   "where": "side-projects",
+   "line": "Turns a family spreadsheet into a tree",
+   "cat": "visual",
+   "st": 1,
+   "fam": null,
+   "tags": [
+    "data"
+   ],
+   "sensitive": null
+  }
+ ],
+ "heat": {
+  "commits": null,
+  "prompts": [
+   [
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    1,
+    1,
+    1,
+    2,
+    3,
+    2,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    1
+   ],
+   [
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    1,
+    2,
+    2
+   ],
+   [
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    3,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2
+   ],
+   [
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    2,
+    1,
+    2,
+    1,
+    2,
+    3,
+    2,
+    3,
+    2,
+    2,
+    1,
+    2,
+    2
+   ],
+   [
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    2,
+    1,
+    2,
+    2,
+    3,
+    2,
+    1,
+    2,
+    1,
+    2,
+    1,
+    2,
+    2
+   ],
+   [
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   [
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  ]
+ },
+ "milestones": [
+  [
+   "2026-08-28",
+   "First idea",
+   "Receipt Sorter"
+  ],
+  [
+   "2026-08-30",
+   "First launch",
+   "Pomodoro Garden"
+  ],
+  [
+   "2026-09-05",
+   "First game",
+   "Dice Dungeon 2"
+  ],
+  [
+   "2026-09-05",
+   "First series begins",
+   "Dice Dungeon 2"
+  ]
+ ],
+ "ruins": [],
+ "texts": {}
+}

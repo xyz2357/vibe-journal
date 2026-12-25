@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE Wrapped</title>
+<!--
+  Style: wrapped (year-end-recap story: tall phone-width cards, one fact per card, big numbers, one dark colour world).
+  Text slots (optional, each has a data-driven default):
+    persona   {name, why}   the "personality" card: name = short label (<= 10 chars zh / 3 words en), why = one sentence.
+  Everything else (numbers, project names, motifs, families, hours) comes from the data at runtime.
+  Cards drop out when the data cannot support them (no category/status/family/heat/etc.); the small tier gets a depth card.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+SC:wght@500;700;900&display=swap">
+<style>
+/* vibe-journal shared styles, inlined by render.py before each template's own <style>.
+   Templates override the --vj-tip-* variables to match their look. */
+.vj-tip {
+  position: fixed; z-index: 50; pointer-events: none; max-width: 280px;
+  background: var(--vj-tip-bg, #fff); color: var(--vj-tip-fg, #15191e);
+  border: 1px solid var(--vj-tip-border, rgba(0, 0, 0, .12)); border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18); padding: 8px 10px;
+  font: 13px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.vj-tip b { font-weight: 700; }
+.vj-tip .m { opacity: .7; font-size: 12px; }
+[hidden] { display: none !important; }
+/* hints that differ between screen and print (render.py --pdf) */
+.vj-print-hint { display: none; }
+@media print { .vj-hover-hint { display: none !important; } .vj-print-hint { display: inline !important; } }
+/* save-as-image button and the image it opens (render.py --images). Id selectors so the templates' own
+   button / svg / img rules don't reach them; one dark look that reads on every template. */
+#vj-save {
+  position: fixed; z-index: 60; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; width: auto; height: auto; padding: 8px 13px 8px 11px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0; text-transform: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); cursor: pointer; opacity: .9;
+}
+#vj-save:hover { opacity: 1; background: rgba(22, 24, 28, .94); color: #fff; }
+#vj-save:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-save:disabled { cursor: progress; opacity: .75; }
+#vj-save svg { display: block; width: 15px; height: 15px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#vj-shot {
+  position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; background: #0e1012; color: #eef0f2;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#vj-shot .vj-shot-bar { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; }
+#vj-shot .vj-shot-bar p { flex: 1; min-width: 0; margin: 0; }
+#vj-shot button {
+  flex: none; margin: 0; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+#vj-shot button:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+#vj-shot .vj-shot-sc { flex: 1; min-height: 0; overflow: auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#vj-shot img { display: block; width: 100%; max-width: 1200px; height: auto; margin: 0 auto; outline: 1px solid rgba(255, 255, 255, .22); }
+#vj-back {
+  position: fixed; z-index: 60; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 9px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(22, 24, 28, .84); color: #f4f5f6;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0;
+  text-decoration: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); opacity: .9;
+}
+#vj-back:hover { opacity: 1; }
+#vj-back:focus-visible { outline: 2px solid #6da7ec; outline-offset: 2px; }
+@media print { #vj-save, #vj-back, #vj-shot { display: none !important; } }
+
+</style>
+<style>
+/* One deliberate dark look; every colour is set explicitly, no light/dark switching. */
+:root {
+  --night: #140f26; --cobalt: #2433d6; --butter: #ffd84a; --tomato: #ff5b37; --rose: #ff9ec0; --mint: #45dea0;
+  --ink: #140f26; --paper: #fffaf0;
+  --vj-tip-bg: #fffaf0; --vj-tip-fg: #140f26; --vj-tip-border: #ffd84a;
+  --f-num: "Anton", "Impact", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-zh: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--night); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-snap-type: y proximity; } }
+body { margin: 0; background: var(--night); color: var(--paper); font-family: var(--f-zh); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+.top { max-width: 440px; margin: 0 auto; padding: 14px 16px 6px; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: rgba(255, 250, 240, .6); }
+.top b { color: var(--butter); font-weight: 700; letter-spacing: .06em; }
+.banner { max-width: 408px; margin: 6px auto 0; padding: 8px 12px; border: 1.5px dashed var(--butter); border-radius: 12px; color: var(--butter); font-size: 13.5px; line-height: 1.55; }
+@media (max-width: 440px) { .banner { margin-inline: 16px; } }
+main { max-width: 440px; margin: 0 auto; padding: 10px 16px 28px; display: grid; gap: 16px; }
+.card { scroll-snap-align: start; min-height: min(88svh, 760px); border-radius: 22px; padding: 30px 26px 26px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden; min-width: 0; }
+.card > * { position: relative; min-width: 0; }
+.k { font-size: 13px; font-weight: 700; letter-spacing: .1em; opacity: .75; overflow-wrap: anywhere; }
+.say { font-size: 21px; font-weight: 700; line-height: 1.45; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.big { font-family: var(--f-num); font-weight: 400; line-height: .95; letter-spacing: -.01em; margin: 0; white-space: nowrap; }
+.big.xl { font-size: clamp(110px, 40vw, 170px); }
+.big.l { font-size: clamp(70px, 23vw, 100px); }
+.big.m { font-size: clamp(46px, 14vw, 62px); }
+.big.s { font-size: clamp(34px, 10.5vw, 46px); }
+.zh-big { font-family: var(--f-zh); font-weight: 900; font-size: 88px; line-height: 1.1; margin: 0; letter-spacing: .01em; overflow-wrap: anywhere; }
+.sm { font-size: 15px; line-height: 1.65; margin: 0; opacity: .92; overflow-wrap: anywhere; }
+.push { margin-top: auto; }
+.foot { font-size: 12px; opacity: .65; margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; font-weight: 500; padding: 3px 10px; border-radius: 99px; border: 1.5px solid currentColor; overflow-wrap: anywhere; }
+.chip.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.c-cobalt { background: var(--cobalt); color: var(--paper); }
+.c-butter { background: var(--butter); color: var(--ink); }
+.c-tomato { background: var(--tomato); color: var(--ink); }
+.c-rose { background: var(--rose); color: var(--ink); }
+.c-mint { background: var(--mint); color: var(--ink); }
+.c-night { background: #221a3e; color: var(--paper); }
+.hl-butter { color: var(--butter); } .hl-rose { color: var(--rose); } .hl-mint { color: var(--mint); }
+
+.bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; }
+.bars .b { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
+.bars .b i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: currentColor; opacity: .32; min-height: 2px; }
+.bars .b.hi i { opacity: 1; }
+.bars .b em { font-style: normal; font-size: 10.5px; opacity: .7; white-space: nowrap; height: 14px; }
+.bars .b.hi em { opacity: 1; font-weight: 700; }
+.bars.h24 { height: 96px; gap: 2px; }
+.bars.h24 .b em { font-size: 9.5px; overflow: visible; }
+.bars .v { font-size: 12px; font-weight: 700; }
+
+.chain { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 3px solid var(--ink); display: grid; gap: 7px; }
+.chain li { font-size: 14.5px; font-weight: 500; position: relative; line-height: 1.4; overflow-wrap: anywhere; }
+.chain li::before { content: ""; position: absolute; left: -21px; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--ink); }
+.chain li small { font-weight: 400; opacity: .7; margin-left: 6px; font-size: 12px; }
+.list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.list li { font-size: 16px; font-weight: 700; display: flex; gap: 10px; align-items: baseline; overflow-wrap: anywhere; }
+.list li span { font-family: var(--f-num); font-weight: 400; font-size: 15px; opacity: .55; width: 1.4em; flex: none; }
+.rank { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.rank li { display: grid; gap: 3px; font-size: 15px; font-weight: 700; }
+.rank .r { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.rank .r span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.rank .r span:last-child { font-family: var(--f-num); font-weight: 400; font-size: 17px; flex: none; }
+.rank u { display: block; height: 8px; border-radius: 4px; background: currentColor; text-decoration: none; opacity: .85; }
+.miles { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.miles li { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; font-size: 15px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.miles time { font-family: var(--f-num); font-weight: 400; font-size: 14px; opacity: .65; padding-top: 2px; }
+.miles small { display: block; font-weight: 400; font-size: 12.5px; opacity: .7; }
+
+.vs { display: flex; align-items: flex-end; gap: 10px; white-space: nowrap; }
+.vs .from { font-family: var(--f-num); font-size: clamp(34px, 10vw, 48px); line-height: .9; opacity: .45; }
+.vs .arrow { font-size: 30px; line-height: 1.4; font-weight: 900; }
+.vs .to { font-family: var(--f-num); font-size: clamp(56px, 17vw, 80px); line-height: .9; }
+.tag { display: inline-block; align-self: flex-start; max-width: 100%; background: var(--ink); color: var(--butter); font-weight: 900; font-size: clamp(28px, 9vw, 38px); line-height: 1.25; padding: 8px 16px 10px; border-radius: 12px; transform: rotate(-2deg); overflow-wrap: anywhere; }
+.was { font-size: 15px; text-decoration: line-through; text-decoration-thickness: 2px; opacity: .6; margin: 0; }
+.ghost { position: absolute !important; right: -8px; bottom: -28px; font-family: var(--f-num); font-size: 220px; line-height: 1; opacity: .08; pointer-events: none; user-select: none; }
+.end { max-width: 440px; margin: 0 auto; padding: 0 16px 40px; font-size: 12px; color: rgba(255, 250, 240, .5); line-height: 1.6; text-align: center; }
+@media (max-width: 380px) { .card { padding: 26px 20px 22px; } .say { font-size: 19px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .card .tag { transition: transform .3s; }
+  .card:hover .tag { transform: rotate(0deg); }
+}
+</style>
+</head>
+<body>
+<div class="top" id="top"></div>
+<main id="main"></main>
+<div class="end" id="end"></div>
+<script>window.__VJ__={"version":1,"lang":"zh","meta":{"subject":"你","from":"2026-01-19","to":"2026-09-30","roots":["side-projects","Desktop","code"],"issue":null,"sample":true},"categories":[{"id":"game","name":"游戏"},{"id":"tool","name":"工具"},{"id":"lab","name":"AI 实验"},{"id":"visual","name":"3D 与视觉"},{"id":"words","name":"文字"}],"status_names":["想法","原型","能玩能用","已上线"],"items":[{"id":"p001","name":"日程机器人","has_title":true,"date":"2026-01-19","last":"2026-01-31","commits":0,"files":58,"prompts":11,"sessions":2,"where":"code","line":"群里说一句就进日历","cat":"tool","st":2,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p002","name":"骰子地牢","has_title":true,"date":"2026-01-26","last":"2026-01-27","commits":0,"files":16,"prompts":18,"sessions":1,"where":"side-projects","line":"每一格地牢都是一颗骰子","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p003","name":"咒语生成器","has_title":false,"date":"2026-02-02","last":"2026-02-10","commits":0,"files":308,"prompts":36,"sessions":3,"where":"side-projects","line":"给 AI 画图写咒语","cat":"lab","st":0,"fam":null,"tags":["AI 协作","生成"],"carried":null},{"id":"p004","name":"小行星矿工","has_title":true,"date":"2026-02-03","last":"2026-03-23","commits":0,"files":64,"prompts":16,"sessions":3,"where":"side-projects","line":"挖矿、躲陨石，一局五分钟","cat":"game","st":2,"fam":"太空","tags":["太空","肉鸽"],"carried":null},{"id":"p005","name":"轨道快递","has_title":true,"date":"2026-02-05","last":"2026-02-07","commits":0,"files":13,"prompts":16,"sessions":5,"where":"side-projects","line":"用引力弹弓送包裹","cat":"game","st":2,"fam":"太空","tags":["太空","物理"],"carried":null},{"id":"p006","name":"天气日记","has_title":true,"date":"2026-02-09","last":"2026-02-12","commits":0,"files":19,"prompts":19,"sessions":0,"where":"side-projects","line":"每天记一句话，配当天的天气","cat":"tool","st":2,"fam":"天气","tags":["天气","习惯"],"carried":null},{"id":"p007","name":"二维码艺术","has_title":true,"date":"2026-02-10","last":"2026-03-23","commits":0,"files":141,"prompts":6,"sessions":0,"where":"side-projects","line":"能扫的像素画","cat":"visual","st":2,"fam":null,"tags":["生成"],"carried":null},{"id":"p008","name":"打字赛车","has_title":true,"date":"2026-02-19","last":"2026-03-20","commits":27,"files":16,"prompts":25,"sessions":1,"where":"side-projects","line":"打字越准车越快","cat":"game","st":2,"fam":null,"tags":["竞速"],"carried":null},{"id":"p009","name":"猫咖经营","has_title":true,"date":"2026-03-04","last":"2026-04-16","commits":151,"files":48,"prompts":20,"sessions":0,"where":"side-projects","line":"开一家猫咖，猫会挑客人","cat":"game","st":2,"fam":"猫咖","tags":["经营","猫"],"carried":null},{"id":"p010","name":"云朵收集册","has_title":true,"date":"2026-03-04","last":"2026-03-08","commits":0,"files":8,"prompts":15,"sessions":1,"where":"side-projects","line":"拍云，自动认出是哪种云","cat":"visual","st":2,"fam":"天气","tags":["天气","生成"],"carried":null},{"id":"p011","name":"星图生成器","has_title":true,"date":"2026-03-07","last":"2026-03-30","commits":0,"files":26,"prompts":33,"sessions":3,"where":"code","line":"输入生日，画一张专属星图","cat":"visual","st":3,"fam":"太空","tags":["太空","生成"],"carried":null},{"id":"p012","name":"体素灯塔","has_title":true,"date":"2026-03-15","last":"2026-03-16","commits":9,"files":59,"prompts":15,"sessions":5,"where":"side-projects","line":"会转的灯塔，夜里有雾","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p013","name":"周报生成器","has_title":true,"date":"2026-03-18","last":"2026-03-18","commits":0,"files":52,"prompts":29,"sessions":3,"where":"side-projects","line":"把一周的提交写成周报","cat":"words","st":2,"fam":"写作助手","tags":["写作","AI 协作"],"carried":null},{"id":"p014","name":"体素面馆","has_title":true,"date":"2026-03-29","last":"2026-05-24","commits":0,"files":48,"prompts":65,"sessions":5,"where":"Desktop","line":"热气会从锅里冒出来","cat":"visual","st":2,"fam":"体素小景","tags":["3D","料理"],"carried":null},{"id":"p015","name":"字体试衣间","has_title":true,"date":"2026-04-07","last":"2026-04-12","commits":0,"files":11,"prompts":10,"sessions":0,"where":"Desktop","line":"一句话换二十种字体看","cat":"tool","st":2,"fam":null,"tags":["设计"],"carried":null},{"id":"p016","name":"读书时间统计","has_title":true,"date":"2026-04-12","last":"2026-05-31","commits":11,"files":7,"prompts":20,"sessions":3,"where":"side-projects","line":"电子书阅读时长画成图","cat":"tool","st":2,"fam":null,"tags":["阅读","数据"],"carried":null},{"id":"p017","name":"猫咪拼图","has_title":true,"date":"2026-04-19","last":"2026-04-21","commits":0,"files":11,"prompts":43,"sessions":1,"where":"side-projects","line":"拼图拼完猫会伸懒腰","cat":"game","st":2,"fam":"猫咖","tags":["解谜","猫"],"carried":null},{"id":"p018","name":"咖啡因爬塔","has_title":true,"date":"2026-05-02","last":"2026-05-02","commits":19,"files":33,"prompts":4,"sessions":3,"where":"side-projects","line":"咖啡当法力，喝多了会手抖","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p019","name":"邮差卡牌","has_title":true,"date":"2026-05-03","last":"2026-05-14","commits":39,"files":42,"prompts":21,"sessions":2,"where":"side-projects","line":"送信路线就是出牌顺序","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","卡牌"],"carried":null},{"id":"p020","name":"网页摘要插件","has_title":true,"date":"2026-05-06","last":"2026-06-04","commits":53,"files":12,"prompts":10,"sessions":2,"where":"side-projects","line":"浏览器里一键摘要","cat":"tool","st":3,"fam":"AI 管家","tags":["AI 协作","阅读"],"carried":null},{"id":"p021","name":"菜市场肉鸽","has_title":true,"date":"2026-05-08","last":"2026-05-08","commits":0,"files":106,"prompts":41,"sessions":4,"where":"side-projects","line":"砍价就是战斗","cat":"game","st":2,"fam":"卡牌肉鸽","tags":["肉鸽","料理"],"carried":null},{"id":"p022","name":"旅行打包清单","has_title":true,"date":"2026-05-10","last":"2026-06-25","commits":0,"files":100,"prompts":2,"sessions":4,"where":"side-projects","line":"按目的地天气生成清单","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p023","name":"读书笔记卡","has_title":true,"date":"2026-05-12","last":"2026-05-27","commits":0,"files":21,"prompts":7,"sessions":0,"where":"side-projects","line":"划线一键变卡片","cat":"words","st":2,"fam":"写作助手","tags":["写作","阅读"],"carried":null},{"id":"p024","name":"冰箱库存","has_title":true,"date":"2026-05-24","last":"2026-05-24","commits":0,"files":14,"prompts":20,"sessions":5,"where":"code","line":"快过期的先吃","cat":"tool","st":1,"fam":null,"tags":["料理"],"carried":null},{"id":"p025","name":"公司周报自动化","has_title":true,"date":"2026-05-25","last":"2026-05-29","commits":0,"files":19,"prompts":5,"sessions":4,"where":"side-projects","line":"给公司内部系统填周报","cat":"tool","st":2,"fam":null,"tags":["AI 协作"],"carried":null},{"id":"p026","name":"拼豆图案","has_title":true,"date":"2026-06-01","last":"2026-07-21","commits":0,"files":42,"prompts":33,"sessions":0,"where":"code","line":"照片转拼豆图纸","cat":"visual","st":3,"fam":null,"tags":["生成"],"carried":null},{"id":"p027","name":"猫咖物语 2","has_title":true,"date":"2026-06-08","last":"2026-07-21","commits":6,"files":26,"prompts":61,"sessions":1,"where":"side-projects","line":"每只猫有自己的日记","cat":"game","st":1,"fam":"猫咖","tags":["经营","猫","叙事"],"carried":null},{"id":"p028","name":"会议纪要助手","has_title":true,"date":"2026-06-08","last":"2026-06-08","commits":7,"files":14,"prompts":5,"sessions":1,"where":"side-projects","line":"录音转纪要，自动分人","cat":"tool","st":1,"fam":"AI 管家","tags":["AI 协作"],"carried":null},{"id":"p029","name":"表情包搜索","has_title":true,"date":"2026-06-10","last":"2026-06-17","commits":0,"files":32,"prompts":11,"sessions":0,"where":"Desktop","line":"用一句话搜表情包","cat":"lab","st":2,"fam":null,"tags":["AI 协作","图像"],"carried":null},{"id":"p030","name":"跳绳计数器","has_title":true,"date":"2026-06-15","last":"2026-06-24","commits":23,"files":30,"prompts":62,"sessions":4,"where":"side-projects","line":"用摄像头数跳绳","cat":"tool","st":2,"fam":null,"tags":["运动"],"carried":null},{"id":"p031","name":"古诗配图","has_title":true,"date":"2026-06-27","last":"2026-07-04","commits":8,"files":18,"prompts":114,"sessions":1,"where":"side-projects","line":"给古诗生成插画","cat":"lab","st":1,"fam":null,"tags":["中文","生成"],"carried":null},{"id":"p032","name":"汉字俄罗斯方块","has_title":true,"date":"2026-07-01","last":"2026-07-13","commits":0,"files":11,"prompts":12,"sessions":0,"where":"side-projects","line":"部首拼成字才会消除","cat":"game","st":2,"fam":null,"tags":["中文","解谜"],"carried":null},{"id":"p033","name":"雨声白噪音","has_title":true,"date":"2026-07-03","last":"2026-07-05","commits":10,"files":29,"prompts":13,"sessions":2,"where":"side-projects","line":"按城市实时天气放雨声","cat":"tool","st":3,"fam":"天气","tags":["天气","音乐"],"carried":null},{"id":"p034","name":"太空电台","has_title":true,"date":"2026-07-06","last":"2026-07-11","commits":0,"files":10,"prompts":24,"sessions":3,"where":"side-projects","line":"把 NASA 音频剪成白噪音","cat":"tool","st":1,"fam":"太空","tags":["太空","音乐"],"carried":null},{"id":"p035","name":"雪夜车站","has_title":true,"date":"2026-07-12","last":"2026-07-18","commits":8,"files":81,"prompts":101,"sessions":4,"where":"Desktop","line":"火车进站，雪落在月台上","cat":"visual","st":2,"fam":"体素小景","tags":["3D"],"carried":null},{"id":"p036","name":"键盘音效试听","has_title":false,"date":"2026-07-12","last":"2026-08-22","commits":10,"files":106,"prompts":50,"sessions":1,"where":"side-projects","line":"比较二十种机械轴的声音","cat":"lab","st":1,"fam":null,"tags":["音乐"],"carried":null},{"id":"p037","name":"路线随机器","has_title":false,"date":"2026-07-13","last":"2026-07-20","commits":0,"files":37,"prompts":36,"sessions":2,"where":"side-projects","line":"周末随机一条散步路线","cat":"tool","st":0,"fam":null,"tags":["地图"],"carried":null},{"id":"p038","name":"家庭账本 AI","has_title":true,"date":"2026-07-14","last":"2026-07-29","commits":17,"files":34,"prompts":13,"sessions":1,"where":"side-projects","line":"拍小票记账","cat":"tool","st":0,"fam":"AI 管家","tags":["AI 协作","数据"],"carried":null},{"id":"p039","name":"生日倒数","has_title":true,"date":"2026-07-23","last":"2026-08-24","commits":0,"files":138,"prompts":14,"sessions":4,"where":"code","line":"朋友生日前一周提醒","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p040","name":"诗词接龙","has_title":true,"date":"2026-07-25","last":"2026-07-26","commits":6,"files":7,"prompts":9,"sessions":0,"where":"side-projects","line":"和 AI 用古诗接龙","cat":"words","st":3,"fam":"写作助手","tags":["写作","中文"],"carried":null},{"id":"p041","name":"城市噪音地图","has_title":false,"date":"2026-07-28","last":"2026-08-24","commits":0,"files":76,"prompts":10,"sessions":2,"where":"side-projects","line":"众包测分贝","cat":"lab","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p042","name":"浇水提醒","has_title":true,"date":"2026-08-03","last":"2026-09-19","commits":0,"files":20,"prompts":74,"sessions":1,"where":"side-projects","line":"按植物种类算浇水日","cat":"tool","st":2,"fam":null,"tags":["习惯"],"carried":null},{"id":"p043","name":"失重料理","has_title":true,"date":"2026-08-06","last":"2026-08-26","commits":7,"files":9,"prompts":54,"sessions":5,"where":"side-projects","line":"在空间站里做饭，汤会飘走","cat":"game","st":0,"fam":"太空","tags":["太空","料理"],"carried":null},{"id":"p044","name":"迷你钢琴","has_title":true,"date":"2026-08-12","last":"2026-09-29","commits":0,"files":28,"prompts":18,"sessions":0,"where":"side-projects","line":"键盘弹钢琴，自动配和弦","cat":"game","st":2,"fam":null,"tags":["音乐"],"carried":null},{"id":"p045","name":"猫咖桌宠","has_title":true,"date":"2026-08-24","last":"2026-09-30","commits":0,"files":54,"prompts":48,"sessions":2,"where":"side-projects","line":"趴在任务栏上的猫，久坐会提醒","cat":"tool","st":3,"fam":"猫咖","tags":["猫","桌宠"],"carried":null},{"id":"p046","name":"收据整理","has_title":false,"date":"2026-08-28","last":"2026-09-04","commits":11,"files":24,"prompts":41,"sessions":5,"where":"side-projects","line":"拍照归档报销单","cat":"tool","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p047","name":"番茄钟花园","has_title":true,"date":"2026-08-30","last":"2026-09-14","commits":0,"files":13,"prompts":74,"sessions":5,"where":"code","line":"专注一次长一朵花","cat":"tool","st":3,"fam":null,"tags":["习惯"],"carried":null},{"id":"p048","name":"骰子地牢 2","has_title":true,"date":"2026-09-05","last":"2026-09-30","commits":6,"files":21,"prompts":27,"sessions":0,"where":"Desktop","line":"骰子会进化","cat":"game","st":1,"fam":"卡牌肉鸽","tags":["肉鸽","骰子"],"carried":null},{"id":"p049","name":"旧信重写","has_title":true,"date":"2026-09-08","last":"2026-09-13","commits":8,"files":10,"prompts":10,"sessions":2,"where":"side-projects","line":"把旧信改写成小说片段","cat":"words","st":1,"fam":"写作助手","tags":["写作","叙事"],"carried":null},{"id":"p050","name":"家谱查看器","has_title":true,"date":"2026-09-21","last":"2026-09-23","commits":0,"files":110,"prompts":10,"sessions":0,"where":"side-projects","line":"把家谱表格画成树","cat":"visual","st":1,"fam":null,"tags":["数据"],"carried":null},{"id":"p051","name":"夜市大亨","has_title":true,"date":"2026-09-26","last":"2026-09-29","commits":0,"files":12,"prompts":15,"sessions":3,"where":"side-projects","line":"摆摊卡牌，一晚一局","cat":"game","st":0,"fam":"卡牌肉鸽","tags":["肉鸽","经营"],"carried":null},{"id":"p052","name":"纸灯笼展","has_title":true,"date":"2026-09-26","last":"2026-09-26","commits":0,"files":9,"prompts":86,"sessions":1,"where":"side-projects","line":"可以自己画灯笼","cat":"visual","st":1,"fam":"体素小景","tags":["3D","中文"],"carried":null}],"heat":{"commits":[[1,1,1,1,1,0,0,1,0,2,4,3,4,5,5,3,5,6,5,5,4,3,5,4],[1,1,2,1,1,1,1,1,1,4,3,4,4,3,3,4,6,4,5,3,4,4,3,4],[1,2,2,2,1,1,1,0,1,4,4,3,4,4,6,5,4,3,6,5,3,5,4,3],[1,2,2,1,1,0,1,1,1,4,3,4,3,3,5,3,4,4,5,3,2,5,3,5],[2,1,1,1,1,1,1,1,1,3,3,4,2,4,6,5,5,3,4,4,2,4,4,3],[1,1,1,1,0,0,0,0,0,3,2,2,2,3,3,3,3,4,3,2,3,2,3,3],[1,1,1,1,0,0,0,0,0,2,3,2,3,2,3,4,4,3,3,2,3,2,3,3]],"prompts":[[5,5,8,7,2,2,1,2,2,9,9,10,10,15,21,11,10,21,21,18,12,18,18,10],[8,8,7,7,2,2,2,1,2,9,13,7,14,18,21,21,21,17,10,16,10,11,15,13],[6,9,7,6,2,3,2,2,2,8,11,13,8,20,21,20,20,10,17,17,8,11,11,13],[6,6,8,4,1,1,1,1,3,14,7,11,9,13,14,18,17,14,12,11,9,14,15,12],[4,5,6,7,2,2,2,2,2,9,11,12,10,18,15,13,16,18,10,12,12,17,18,12],[6,6,4,4,1,2,2,2,2,8,9,8,5,12,7,8,14,7,7,6,12,7,6,12],[3,6,5,6,2,1,2,1,2,7,9,5,9,15,7,10,12,14,9,7,7,10,11,8]]},"milestones":[["2026-01-19","第一个点子","日程机器人"],["2026-01-19","第一个系列开篇","日程机器人"],["2026-01-26","第一个游戏","骰子地牢"],["2026-03-07","第一次上线","星图生成器"],["2026-03-15","第一个 3D 作品","体素灯塔"]],"ruins":["old-bot","test2"],"texts":{}};</script>
+<script>
+/* vibe-journal shared runtime. render.py inlines this file into every template.
+ * Reads window.__VJ__ (see references/schema.md) and exposes window.VJ:
+ *   VJ.data, VJ.lang, VJ.items          raw data
+ *   VJ.agg                              derived numbers (computed once)
+ *   VJ.short                            text-heavy styles use their short layout (see below)
+ *   VJ.shot                             the page is being captured whole (render.py --images / --pdf): no paging, everything at once
+ *   VJ.gates                            which sections have enough data to show
+ *   VJ.i18n(dict) -> t(key, vars)       per-template strings, dict = {zh:{...}, en:{...}}
+ *   VJ.text(slot, fallback)             model-written prose with a data-driven fallback
+ *   VJ.P, VJ.ymd, VJ.fmtDate, VJ.fmtMonth, VJ.num   date and number helpers
+ *   VJ.tip.bind(el, html), VJ.tip.show(e, html), VJ.tip.hide()
+ *   VJ.svg(box, w, h), VJ.el(tag, attrs, parent), VJ.tx(parent, x, y, s, cls, attrs), VJ.esc(s)
+ */
+(function () {
+  "use strict";
+  const D = window.__VJ__ || { lang: "zh", meta: {}, items: [], categories: [], status_names: [], heat: {}, milestones: [], ruins: [], texts: {} };
+  const lang = D.lang === "en" ? "en" : "zh";
+  const DAY = 864e5;
+
+  /* ---------- dates and numbers ---------- */
+  const P = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+  const ymd = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WD = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
+  function fmtDate(s, style) {
+    const t = typeof s === "string" ? P(s) : s;
+    const y = t.getFullYear(), m = t.getMonth() + 1, d = t.getDate();
+    if (style === "short") return lang === "zh" ? `${m}月${d}日` : `${MON_EN[m - 1]} ${d}`;
+    if (style === "dot") return `${y}.${String(m).padStart(2, "0")}.${String(d).padStart(2, "0")}`;
+    return lang === "zh" ? `${y} 年 ${m} 月 ${d} 日` : `${MON_EN[m - 1]} ${d}, ${y}`;
+  }
+  function fmtMonth(ym, style) {
+    const [y, m] = ym.split("-").map(Number);
+    if (style === "short") return lang === "zh" ? `${m}月` : MON_EN[m - 1];
+    return lang === "zh" ? `${y} 年 ${m} 月` : `${MON_EN[m - 1]} ${y}`;
+  }
+  const num = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- i18n ---------- */
+  function i18n(dict) {
+    const table = (dict && (dict[lang] || dict.zh)) || {};
+    return (key, vars) => {
+      let s = table[key];
+      if (s == null) s = (dict.zh && dict.zh[key]) || key;
+      if (typeof s === "function") return s(vars == null ? {} : vars);
+      return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : `{${k}}`));
+    };
+  }
+  const text = (slot, fallback) => {
+    const v = D.texts && D.texts[slot];
+    return v == null || v === "" || (Array.isArray(v) && !v.length) ? fallback : v;
+  };
+
+  /* ---------- aggregates ---------- */
+  const items = (D.items || []).slice().sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const agg = (() => {
+    const n = items.length;
+    const first = n ? items[0].date : (D.meta && D.meta.to) || ymd(new Date());
+    const to = (D.meta && D.meta.to) || (n ? items.reduce((m, i) => (i.last > m ? i.last : m), items[n - 1].date) : first);
+    const spanDays = Math.max(1, Math.round((P(to) - P(first)) / DAY));
+
+    const monthly = [];
+    if (n) {
+      let d = new Date(P(first).getFullYear(), P(first).getMonth(), 1);
+      const end = P(to);
+      while (d <= end) {
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        monthly.push({ ym, items: items.filter(i => i.date.startsWith(ym)) });
+        d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      }
+      monthly.forEach(m => (m.n = m.items.length));
+    }
+    const peakMonth = monthly.reduce((b, m) => (!b || m.n > b.n ? m : b), null);
+
+    // births per day; projects carried into a dated report (item.carried) were not born on its first day
+    const byDay = {};
+    items.filter(i => !i.carried).forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
+    const topDay = Object.entries(byDay).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+
+    const catIds = (D.categories || []).map(c => c.id);
+    const cats = (D.categories || []).map(c => ({ id: c.id, name: c.name, items: items.filter(i => i.cat === c.id) }));
+    cats.forEach(c => (c.n = c.items.length));
+    const classified = items.some(i => i.cat != null && catIds.includes(i.cat));
+
+    const hasStatus = items.some(i => i.st != null);
+    const status = [0, 0, 0, 0];
+    items.forEach(i => { if (i.st != null) status[i.st]++; });
+
+    const famMap = {};
+    items.forEach(i => { if (i.fam) (famMap[i.fam] = famMap[i.fam] || []).push(i); });
+    const fams = Object.entries(famMap)
+      .map(([name, its]) => ({ name, items: its }))
+      .filter(f => f.items.length >= 2)
+      .sort((a, b) => a.items[0].date.localeCompare(b.items[0].date) || b.items.length - a.items.length);
+    const inFam = fams.reduce((s, f) => s + f.items.length, 0);
+    const famNames = new Set(fams.map(f => f.name));
+
+    // sequel rate over four equal time slices
+    const sequel = [];
+    if (n && fams.length) {
+      const t0 = +P(first), t1 = +P(to) + DAY, w = (t1 - t0) / 4, seen = new Set();
+      for (let k = 0; k < 4; k++) sequel.push({ from: ymd(new Date(t0 + k * w)), to: ymd(new Date(t0 + (k + 1) * w - DAY)), n: 0, seq: 0 });
+      items.forEach(i => {
+        const k = Math.min(3, Math.floor((+P(i.date) - t0) / w));
+        sequel[k].n++;
+        if (i.fam && famNames.has(i.fam)) { if (seen.has(i.fam)) sequel[k].seq++; seen.add(i.fam); }
+      });
+      sequel.forEach(s => (s.rate = s.n ? s.seq / s.n : null));
+    }
+
+    const motifMap = {};
+    items.forEach(i => (i.tags || []).forEach(t => (motifMap[t] = motifMap[t] || []).push(i)));
+    const motifs = Object.entries(motifMap).map(([tag, its]) => ({ tag, items: its, n: its.length }))
+      .sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
+
+    const commits = items.reduce((s, i) => s + (i.commits || 0), 0);
+    const prompts = items.reduce((s, i) => s + (i.prompts || 0), 0);
+    const topCommit = items.reduce((b, i) => (!b || (i.commits || 0) > (b.commits || 0) ? i : b), null);
+    const noGit = items.filter(i => !i.commits).length;
+    const named = items.filter(i => i.has_title).length;
+    const scanned = items.filter(i => i.line).length;
+
+    // activity heat: prefer git commits when there are enough, else prompt timestamps
+    const sum = g => (g ? g.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0) : 0);
+    const hc = D.heat && D.heat.commits, hp = D.heat && D.heat.prompts;
+    let heat = null;
+    const pick = sum(hc) >= 100 ? ["commits", hc] : sum(hp) >= 50 ? ["prompts", hp] : sum(hc) > 0 ? ["commits", hc] : sum(hp) > 0 ? ["prompts", hp] : null;
+    if (pick) {
+      const [source, grid] = pick;
+      const byHour = Array.from({ length: 24 }, (_, h) => grid.reduce((s, r) => s + r[h], 0));
+      const byWeekday = grid.map(r => r.reduce((a, b) => a + b, 0));
+      const total = byHour.reduce((a, b) => a + b, 0);
+      const argmax = a => a.indexOf(Math.max(...a)), argmin = a => a.indexOf(Math.min(...a));
+      const night = byHour.slice(0, 5);
+      // a window shorter than a week leaves some weekdays out: those can't be the quietest day
+      const seen = new Set(), start = P((D.meta && (D.meta.since || D.meta.from)) || first);
+      for (let d = start; d <= P(to) && seen.size < 7; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) seen.add((d.getDay() + 6) % 7);
+      const inWindow = seen.size ? [...seen] : [0, 1, 2, 3, 4, 5, 6];
+      const quietWeekday = inWindow.length < 2 ? null : inWindow.reduce((b, w) => (byWeekday[w] < byWeekday[b] || (byWeekday[w] === byWeekday[b] && w < b) ? w : b));
+      heat = {
+        source, grid, byHour, byWeekday, total,
+        max: Math.max(...grid.flat()),
+        peakHour: argmax(byHour), quietHour: argmin(byHour),
+        peakWeekday: argmax(byWeekday), quietWeekday,                   // null when the window covers a single weekday
+        lateNight: night.reduce((a, b) => a + b, 0),          // 0:00-4:59
+        lateNightPeakHour: argmax(night), lateNightPeak: Math.max(...night),
+      };
+    }
+
+    // exponential fit of the cumulative count
+    let fit = null;
+    if (n >= 20 && spanDays >= 90) {
+      const t0 = +P(first), xs = [], ys = [];
+      items.forEach((it, k) => { if (k + 1 >= 3) { xs.push((+P(it.date) - t0) / DAY); ys.push(Math.log(k + 1)); } });
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+      if (sxx > 0) {
+        const b = xs.reduce((s, x, k) => s + (x - mx) * (ys[k] - my), 0) / sxx, a = my - b * mx;
+        const ssr = ys.reduce((s, y, k) => s + (y - (a + b * xs[k])) ** 2, 0), sst = ys.reduce((s, y) => s + (y - my) ** 2, 0);
+        const r2 = sst ? 1 - ssr / sst : 0;
+        if (b > 0 && r2 >= 0.85) {
+          const target = n < 100 ? 100 : n < 1000 ? 1000 : 10000;
+          const tt = (Math.log(target) - a) / b;
+          fit = { a, b, r2, doubling: Math.LN2 / b, t0: first, target, targetDate: ymd(new Date(t0 + tt * DAY)) };
+        }
+      }
+    }
+
+    // a short span reads as a newcomer's first steps, except in a follow-up issue (meta.issue.prev):
+    // there the window is short by design and the size of the work decides. Same rule in render.py gallery().
+    const followUp = !!(D.meta && D.meta.issue && D.meta.issue.prev);
+    const tier = n < 10 || (spanDays < 42 && !followUp) ? "small" : n < 40 ? "medium" : "large";
+    const stage = classified ? "C" : scanned ? "B" : "A";
+    return {
+      n, first, to, spanDays, monthly, peakMonth, byDay,
+      topDay: topDay ? { date: topDay[0], items: topDay[1], n: topDay[1].length } : null,
+      cats, classified, hasStatus, status, fams, inFam, sequel, motifs,
+      commits, prompts, topCommit, noGit, named, scanned, heat, fit, tier, stage,
+      ruins: D.ruins || [], milestones: D.milestones || [],
+    };
+  })();
+
+  const gates = {
+    timeline: agg.n >= 1,
+    monthly: agg.monthly.length >= 3,
+    fit: !!agg.fit,
+    families: agg.fams.length >= 3,
+    sequel: agg.fams.length >= 3 && agg.n >= 20,
+    categories: agg.classified,
+    status: agg.hasStatus,
+    motifs: agg.motifs.length >= 3,
+    heat: !!agg.heat && agg.heat.total >= 30,
+    milestones: agg.milestones.length >= 3,
+    ruins: agg.ruins.length > 0,
+  };
+
+  /* ---------- svg helpers ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tx(parent, x, y, s, cls, attrs) {
+    const t = el("text", Object.assign({ x, y }, cls ? { class: cls } : {}, attrs || {}), parent);
+    t.textContent = s;
+    return t;
+  }
+  function svg(box, w, h) {
+    box.innerHTML = "";
+    return el("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img" }, box);
+  }
+
+  /* ---------- tooltip ---------- */
+  let tipEl = null;
+  function tipNode() {
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.className = "vj-tip";
+      tipEl.hidden = true;
+      tipEl.setAttribute("role", "tooltip");
+      document.body.appendChild(tipEl);
+      addEventListener("scroll", hide, { passive: true });
+    }
+    return tipEl;
+  }
+  function move(e) {
+    const t = tipNode(), pad = 14, r = t.getBoundingClientRect();
+    let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad;
+    t.style.left = Math.max(8, x) + "px";
+    t.style.top = Math.max(8, y) + "px";
+  }
+  function show(e, html) { const t = tipNode(); t.innerHTML = html; t.hidden = false; move(e); }
+  function hide() { if (tipEl) tipEl.hidden = true; }
+  function bind(node, html) {
+    node.addEventListener("pointerenter", e => show(e, typeof html === "function" ? html() : html));
+    node.addEventListener("pointermove", move);
+    node.addEventListener("pointerleave", hide);
+  }
+
+  /* ---------- save as image ----------
+   * render.py --images screenshots the whole page at phone and desktop width and sets window.__VJ_IMG__ =
+   * {phone, wide, name}. Screenshots rather than capturing in the page: html2canvas-style capture loses vertical
+   * text, gradient-clipped text and masks, and inside an artifact it can't fetch the web fonts to embed.
+   * The button saves the image matching the view through the artifact viewer's downloads capability; a saved
+   * file, or a page the viewer doesn't serve, shows the image instead, to long-press or right-click. */
+  const IMG = window.__VJ_IMG__;
+  if (IMG) {
+    const L = lang === "zh"
+      ? { btn: "存图", busy: "准备中…", done: "已保存", phone: "手机", wide: "电脑", close: "关闭", touch: "长按图片保存。", mouse: "右键图片，选「图片另存为」。" }
+      : { btn: "Save image", busy: "Preparing…", done: "Saved", phone: "phone", wide: "desktop", close: "Close", touch: "Long-press the image to save it.", mouse: "Right-click the image and choose Save image as." };
+    const C = window.claude;
+    const viewer = C && typeof C.use === "function" ? C.use("downloads").catch(() => null) : Promise.resolve(null);
+    let shot = null;
+    const closeShot = () => { if (shot && !shot.hidden) { shot.hidden = true; document.documentElement.style.overflow = ""; } };
+    const showShot = url => {
+      if (!shot) {
+        shot = document.createElement("div");
+        shot.className = "vj-shot";
+        shot.id = "vj-shot";
+        shot.setAttribute("role", "dialog");
+        shot.innerHTML = `<div class="vj-shot-bar"><p>${matchMedia("(pointer: coarse)").matches ? L.touch : L.mouse}</p><button type="button">${L.close}</button></div><div class="vj-shot-sc"><img alt=""></div>`;
+        shot.querySelector("button").addEventListener("click", closeShot);
+        addEventListener("keydown", e => { if (e.key === "Escape") closeShot(); });
+        document.body.appendChild(shot);
+      }
+      shot.querySelector("img").src = url;
+      shot.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      shot.querySelector("button").focus();
+    };
+    async function save(btn, label) {
+      const which = innerWidth < 700 ? "phone" : "wide", url = IMG[which];
+      btn.disabled = true;
+      label.textContent = L.busy;
+      try {
+        const dl = await Promise.race([viewer, new Promise(r => setTimeout(r, 3000, null))]);
+        if (dl) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(res.status);
+            await dl.save({ filename: `${IMG.name} · ${L[which]}.png`, data: await res.blob() });
+            label.textContent = L.done;
+            setTimeout(() => { label.textContent = L.btn; }, 2000);
+            return;
+          } catch (e) {
+            if (e && (e.code === "declined" || e.code === "rate_limited")) return;   // the viewer said no: leave it
+          }
+        }
+        showShot(url);
+      } finally {
+        btn.disabled = false;
+        if (label.textContent === L.busy) label.textContent = L.btn;
+      }
+    }
+    const mount = () => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vj-save";
+      btn.id = "vj-save";
+      btn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/></svg><span>${L.btn}</span>`;
+      btn.addEventListener("click", () => save(btn, btn.querySelector("span")));
+      document.body.appendChild(btn);
+    };
+    if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
+  }
+
+  // short layout for text-heavy styles: on by default unless the data is already small;
+  // meta.short = true / false (render.py --short / --full) forces it
+  const short = D.meta && D.meta.short != null ? !!D.meta.short : agg.tier !== "small";
+
+  window.VJ = {
+    data: D, lang, items, agg, gates, short, shot: !!window.__VJ_SHOT__, DAY, WD: WD[lang],
+    P, ymd, fmtDate, fmtMonth, num, esc, i18n, text,
+    el, tx, svg,
+    tip: { bind, show, hide, move },
+  };
+})();
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, esc, num } = VJ;
+  const zh = lang === "zh";
+  const t = VJ.i18n({
+    zh: {
+      brand: "VIBE 回顾", issue: v => `第 ${v.no} 期`,
+      bannerA: "预览：还在扫描项目，门类、母题和完成度稍后出现。", bannerB: v => `预览：已读懂 ${v.k} / ${v.n} 个项目，其余还在扫描。`,
+      coverSay: "这一天，你的第一个点子出生了。",
+      coverName: v => `项目叫「${v.name}」${v.line ? "：" + v.line : ""}。`,
+      coverNext: v => v.n >= 40 ? `后来的 ${v.d} 天，事情一发不可收拾。往下滑。` : v.small ? `接下来的 ${v.d} 天，你把它们一个个往深里做。往下滑。` : `后来的 ${v.d} 天，点子一个接一个。往下滑。`,
+      cntK: v => `这 ${v.d} 天里，你一共冒出了`, cntUnit: "个点子。", cntPer: v => `平均 ${v.per} 天一个。`,
+      cntSmall: v => `数量不多，但每一个都认真开了工，平均 ${v.per} 天一个。`,
+      cntFoot: v => `其中 ${v.u} 个打开就能玩、能用，${v.s} 个已经挂到了网上。`,
+      depK: "你和 AI 一共聊了", depUnit: "条", depSay: v => `平均每个项目 ${v.per} 条。`, depSmall: v => `${v.n} 个项目，平均每个聊了 ${v.per} 条。数量不多，深度在这里。`,
+      depLong: v => `最耐玩的是「${v.name}」，从 ${v.a} 一直做到 ${v.b}，跨了 ${v.d} 天。`,
+      depFoot: v => `留下了 ${v.s} 段还能翻到的会话记录。`, depTop: "话最多的项目",
+      monK: "你的爆发月", monSay: v => `一个月出生了 <b>${v.n}</b> 个新点子，占全部的 ${v.p}%。`, monBig: v => `${v.m}月`,
+      monFoot: v => v.empty ? `有 ${v.empty} 个月一个点子都没有出生。` : "每个月都有新点子出生，一个月都没落下。",
+      motK: "你最离不开的母题", motSay: v => `${v.n} 个点子里都有它。你给它换了一身又一身皮。`, motFoot: v => `紧随其后：${v.rest}`,
+      famK: "你的点子会生孩子", famSay: v => `${v.n} 个点子里，有 ${v.k} 个能找到亲戚，组成了 ${v.f} 个家族。`,
+      famBig: v => `最大的是<b>${v.name}</b>家族，${v.n} 个成员。`, famLong: v => `最长寿的是<b>${v.name}</b>家族，从第一个点子一路延续了 ${v.d} 天：`,
+      nightK: "深夜档案", nightSay: v => `凌晨 ${v.h} 点，你和你的 AI 还${v.act} <b class="hl-butter">${v.n}</b> ${v.u}。`,
+      peakSay: v => `你最活跃的时刻是 ${v.h} 点，一共 <b class="hl-butter">${v.n}</b> ${v.u}。`,
+      nightSm: v => `最忙是 ${v.p} 点（${v.pn} ${v.u}），最安静是 ${v.q} 点（${v.qn} ${v.u}）。`,
+      nightFoot: v => v.src === "commits" ? `共 ${v.n} 次 git 提交，含 AI 替你提交的部分。` : `共 ${v.n} 条输入，按你在 Claude Code 里打字的时间统计。`,
+      actCommits: "提交了", actPrompts: "敲了", uC: "次", uP: "条", noNight: "整晚都没动静，作息健康得有点可疑。",
+      wkK: "一周里", wkDay: v => `周${v.d}`, wkSay: v => `是你最勤快的一天，${v.n} ${v.u}。${v.l ? `周${v.l}最懒，只有 ${v.m} ${v.u}。` : ""}`,
+      dayK: "最疯狂的一天", daySay: v => `一天开了 ${v.n} 个新坑${v.k ? `，其中 ${v.k} 个跟「${v.tag}」有关` : ""}。`, dayMore: v => `……还有 ${v.n} 个`,
+      seqK: "你变了", seqSay: "续作率：新点子里，有多少是接着老点子长出来的。",
+      seqUp: v => `${v.a}，每 10 个新点子里有 ${v.ka} 个是续作。到了 ${v.b}，有 ${v.kb} 个。`, seqDown: v => `${v.a}，每 10 个新点子里有 ${v.ka} 个是续作。到了 ${v.b}，是 ${v.kb} 个，新坑的诱惑更大了。`,
+      msK: "你的第一次", msFoot: "每一行都是你第一次做某类东西的日子。",
+      ruinK: "遗址", ruinSay: v => `还有 ${v.n} 个名字，只在会话记录里留下过痕迹。`, ruinFoot: "对应的文件夹已经不在了，内容无从考证。",
+      perK: "你的人格", perWas: "开坑型选手",
+      perBasis: v => `判定依据：${v.b}。判定方法：我们觉得像。`,
+      pn_series: "养系列型造物者", pw_series: "点子多，动手快，还会回头接着做。", pn_night: "深夜型创作者", pw_night: "白天好像只是夜晚的预告片。",
+      pn_deep: "深潜型选手", pw_deep: "不爱数量，爱一个项目聊到底。", pn_burst: "爆发型选手", pw_burst: "一旦开窍，一个月顶别人一年。", pn_steady: "细水长流型", pw_steady: "稳稳地，一个接一个。",
+      b_series: v => `续作率 ${v.a}% → ${v.b}%`, b_night: v => `凌晨活动 ${v.n} ${v.u}`, b_deep: v => `平均每个项目 ${v.n} 条输入`, b_burst: v => `${v.m}一个月就占了 ${v.p}%`, b_steady: v => `${v.n} 个点子，节奏平稳`,
+      endFitK: "明年见", endFitSay: v => `照现在的速度，点子数每 ${v.d} 天翻一番。`, endFitSay2: v => `第 ${v.t} 个点子，会在 <b class="hl-butter">${v.date}</b> 出现。`,
+      endK: "故事还在继续", endSay: v => `下一个，会是第 ${v.n} 个。`, endSmall: "才刚开始。",
+      endArc: v => `第一个是「${v.a}」，最近的是「${v.b}」。下一个是什么，只有你知道。`, endNoArc: "下一个是什么，只有你知道。",
+      endFoot: v => `数据：${v.n} 个项目文件夹${v.x}。分类和完成度为粗判，外推请勿当真。`, xCommits: v => `、${v.n} 次 git 提交`, xPrompts: v => `、${v.n} 条输入`,
+      hourTxt: v => `${v.h}`, wk: "一,二,三,四,五,六,日", sep: "、", nProj: v => `${v.n} 个项目`, hourChip: v => `${v.h} 点`,
+      footer: v => `数据截至 ${v.to}。项目日期以首次提交、首次会话和文件夹创建时间中较早者为准。`,
+    },
+    en: {
+      brand: "VIBE WRAPPED", issue: v => `Issue ${v.no}`,
+      bannerA: "Preview: still scanning. Categories, motifs and status will appear shortly.", bannerB: v => `Preview: ${v.k} of ${v.n} projects read so far.`,
+      coverSay: "This is the day your first idea was born.",
+      coverName: v => `It was called "${v.name}"${v.line ? ": " + v.line : ""}.`,
+      coverNext: v => v.n >= 40 ? `Over the next ${v.d} days, things got out of hand. Keep scrolling.` : v.small ? `Over the next ${v.d} days you dug deeper into each one. Keep scrolling.` : `Over the next ${v.d} days the ideas kept coming. Keep scrolling.`,
+      cntK: v => `In ${v.d} days you came up with`, cntUnit: v => (v.n === 1 ? "project." : "projects."), cntPer: v => `That's one every ${v.per} days.`,
+      cntSmall: v => `Not a huge number, but every one got real work. One every ${v.per} days.`,
+      cntFoot: v => `${v.u} of them open and work, and ${v.s} made it online.`,
+      depK: "You and your AI exchanged", depUnit: "prompts", depSay: v => `That's about ${v.per} per project.`, depSmall: v => `Across ${v.n} projects that's ${v.per} each. Not a big number, but this is what depth looks like.`,
+      depLong: v => `The one with staying power: "${v.name}", worked on from ${v.a} to ${v.b}, ${v.d} days in all.`,
+      depFoot: v => `${v.s} sessions are still on disk.`, depTop: "Most talked-about projects",
+      monK: "Your breakout month", monSay: v => `<b>${v.n}</b> new ideas were born in one month, ${v.p}% of the total.`, monBig: v => v.m,
+      monFoot: v => (v.empty ? `${v.empty} ${v.empty === 1 ? "month" : "months"} had no new idea at all.` : "Not a single month went by without a new idea."),
+      motK: "The motif you can't quit", motSay: v => `It shows up in ${v.n} projects. You keep giving it new skins.`, motFoot: v => `Runners-up: ${v.rest}`,
+      famK: "Your ideas have children", famSay: v => `${v.k} of your ${v.n} ideas have relatives, forming ${v.f} families.`,
+      famBig: v => `The biggest is <b>${v.name}</b>, with ${v.n} members.`, famLong: v => `The longest-lived is <b>${v.name}</b>, running ${v.d} days from its first idea:`,
+      nightK: "Late-night file", nightSay: v => `At ${v.h}, you and your AI still ${v.act} <b class="hl-butter">${v.n}</b> ${v.u}.`,
+      peakSay: v => `Your peak hour is ${v.h}, with <b class="hl-butter">${v.n}</b> ${v.u}.`,
+      nightSm: v => `Busiest at ${v.p} (${v.pn} ${v.u}), quietest at ${v.q} (${v.qn} ${v.u}).`,
+      nightFoot: v => (v.src === "commits" ? `${v.n} git commits in total, including ones the AI made for you.` : `${v.n} prompts in total, by when you typed into Claude Code.`),
+      actCommits: "committed", actPrompts: "typed", uC: v => (v.n === 1 ? "commit" : "commits"), uP: v => (v.n === 1 ? "prompt" : "prompts"), noNight: "Nothing at all overnight. Suspiciously healthy.",
+      wkK: "Over the week", wkDay: v => v.d, wkSay: v => `is your busiest day, with ${v.n} ${v.u}.${v.l ? ` ${v.l} is the laziest, just ${v.m}.` : ""}`,
+      dayK: "Your wildest day", daySay: v => `${v.n} new projects in a single day${v.k ? `, ${v.k} of them tagged "${v.tag}"` : ""}.`, dayMore: v => `... and ${v.n} more`,
+      seqK: "You changed", seqSay: "Sequel rate: how many new ideas grew out of an older one.",
+      seqUp: v => `${v.a}: ${v.ka} of every 10 new ideas were sequels. By ${v.b}: ${v.kb}.`, seqDown: v => `${v.a}: ${v.ka} of every 10 new ideas were sequels. By ${v.b}: ${v.kb}. New starts got more tempting.`,
+      msK: "Your firsts", msFoot: "Each line is the day you first made that kind of thing.",
+      ruinK: "Ruins", ruinSay: v => `${v.n} more ${v.n === 1 ? "name survives" : "names survive"} only in session records.`, ruinFoot: "The folders are gone, so nobody can say what was inside.",
+      perK: "Your personality", perWas: "The starter",
+      perBasis: v => `Based on: ${v.b}. Method: it felt right.`,
+      pn_series: "The Series Builder", pw_series: "Lots of ideas, fast hands, and you come back to finish.", pn_night: "The Night Owl", pw_night: "Daytime is just the trailer for the night.",
+      pn_deep: "The Deep Diver", pw_deep: "Less about count, more about one project all the way down.", pn_burst: "The Burst Maker", pw_burst: "Once it clicks, one month beats someone else's year.", pn_steady: "The Steady Hand", pw_steady: "Calm, regular, one after another.",
+      b_series: v => `sequel rate ${v.a}% to ${v.b}%`, b_night: v => `${v.n} late-night ${v.u}`, b_deep: v => `${v.n} prompts per project`, b_burst: v => `${v.p}% of everything in ${v.m}`, b_steady: v => `${v.n} ideas at an even pace`,
+      endFitK: "See you next year", endFitSay: v => `At this pace, your idea count doubles every ${v.d} days.`, endFitSay2: v => `Idea number ${v.t} will arrive around <b class="hl-butter">${v.date}</b>.`,
+      endK: "The story continues", endSay: v => `Next up: number ${v.n}.`, endSmall: "Just getting started.",
+      endArc: v => `The first was "${v.a}", the latest "${v.b}". What comes next is up to you.`, endNoArc: "What comes next is up to you.",
+      endFoot: v => `Data: ${v.n} project folders${v.x}. Categories and status are rough calls; don't take extrapolations seriously.`, xCommits: v => `, ${v.n} git commits`, xPrompts: v => `, ${v.n} prompts`,
+      hourTxt: v => (v.h === 0 ? "12 am" : v.h < 12 ? `${v.h} am` : v.h === 12 ? "12 pm" : `${v.h - 12} pm`), wk: "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday", sep: ", ", nProj: v => `${v.n} projects`, hourChip: v => t("hourTxt", { h: v.h }),
+      footer: v => `Data as of ${v.to}. Project dates use the earliest of first commit, first session and folder creation.`,
+    },
+  });
+  const meta = data.meta || {};
+  document.title = `${t("brand")} · ${agg.n}`;
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const dot = d => VJ.fmtDate(d, "dot");
+  const dayDiff = (a, b) => Math.round((VJ.P(b) - VJ.P(a)) / VJ.DAY);
+  const sizeCls = s => (String(s).length <= 3 ? "xl" : String(s).length <= 5 ? "l" : String(s).length <= 7 ? "m" : "s");
+  const wkNames = t("wk").split(",");
+  const zhBig = (s, extra) => { // shrink long words so they fit the card
+    let em = 0; for (const c of String(s)) em += /[⺀-￿]/.test(c) ? 1 : 0.62;
+    const px = Math.max(30, Math.min(88, Math.floor(300 / Math.max(1, em))));
+    return `<p class="zh-big ${extra || ""}" style="font-size:${px}px">${esc(s)}</p>`;
+  };
+  const heatUnit = k => (agg.heat && agg.heat.source === "commits" ? t("uC", { n: k }) : t("uP", { n: k }));
+
+  function bars(rows, hi, cls, labelFn) {
+    const max = Math.max(1, ...rows.map(r => r[1]));
+    return `<div class="bars ${cls || ""}" role="img" aria-label="${esc(rows.map(r => r[0] + " " + r[1]).join(", "))}">` +
+      rows.map((r, i) => `<div class="b${hi.includes(i) ? " hi" : ""}">${hi.includes(i) && cls !== "h24" ? `<span class="v">${r[1]}</span>` : ""}<i style="height:${Math.max(2, 100 * r[1] / max)}%"></i><em>${esc(labelFn ? labelFn(r, i) : r[0])}</em></div>`).join("") + `</div>`;
+  }
+  const cards = [];
+  let idx = 0;
+  const card = (color, html) => cards.push(`<section class="card c-${color}">${html}<div class="ghost" aria-hidden="true">${String(++idx).padStart(2, "0")}</div></section>`);
+  const n = agg.n, small = agg.tier === "small";
+  const per = n ? (agg.spanDays / n).toFixed(1).replace(/\.0$/, "") : "0";
+  const first = items[0], last = items[n - 1];
+  const ppp = n && agg.prompts ? Math.round(agg.prompts / n) : 0;
+  const kLine = s => `<div class="k">${esc(s)}</div>`;
+
+  /* ---- cover ---- */
+  if (first) {
+    card("cobalt", `${kLine(`${t("brand")} · ${dot(agg.first)} — ${dot(agg.to)}${meta.issue && meta.issue.no ? " · " + t("issue", { no: meta.issue.no }) : ""}`)}
+      <p class="big m hl-butter" style="opacity:.8">${first.date.slice(0, 4)}</p>
+      <p class="big l hl-butter" style="margin-top:-8px">${first.date.slice(5).replace("-", ".")}</p>
+      <p class="say">${esc(t("coverSay"))}</p>
+      <p class="sm">${esc(t("coverName", { name: first.name, line: first.line }))}</p>
+      <p class="sm push">${esc(t("coverNext", { d: agg.spanDays, n, small }))}</p>`);
+  }
+
+  /* ---- how many ---- */
+  if (n) {
+    const cats = agg.classified ? agg.cats.filter(c => c.n).sort((a, b) => b.n - a.n) : [];
+    const usable = agg.status[2] + agg.status[3];
+    card("butter", `${kLine(t("cntK", { d: agg.spanDays }))}
+      <p class="big ${sizeCls(n)}">${n}</p>
+      <p class="say">${esc(t("cntUnit", { n }))} ${esc(small ? t("cntSmall", { per }) : t("cntPer", { per }))}</p>
+      ${cats.length ? `<div class="chips push">${cats.map((c, i) => `<span class="chip${i === 0 ? " solid" : ""}">${esc(c.name)} ${c.n}</span>`).join("")}</div>` : ""}
+      ${gates.status ? `<p class="foot${cats.length ? "" : " push"}">${esc(t("cntFoot", { u: usable, s: agg.status[3] }))}</p>` : ""}`);
+  }
+
+  /* ---- depth: prompts per project (the star of the small tier) ---- */
+  if (agg.prompts > 0 && n) {
+    const topP = items.filter(i => i.prompts > 0).sort((a, b) => b.prompts - a.prompts).slice(0, 3);
+    const longest = items.slice().sort((a, b) => dayDiff(b.date, b.last) - dayDiff(a.date, a.last))[0];
+    const longD = longest ? dayDiff(longest.date, longest.last) : 0;
+    const sessions = items.reduce((s, i) => s + (i.sessions || 0), 0);
+    card("mint", `${kLine(t("depK"))}
+      <p class="big ${sizeCls(num(agg.prompts))}">${num(agg.prompts)}</p>
+      <p class="say">${esc(t("depUnit"))}${zh ? "。" : ". "}${esc(small ? t("depSmall", { n, per: ppp }) : t("depSay", { per: ppp }))}</p>
+      ${longD >= 2 ? `<p class="sm">${esc(t("depLong", { name: longest.name, a: VJ.fmtDate(longest.date, "short"), b: VJ.fmtDate(longest.last, "short"), d: longD }))}</p>` : ""}
+      <ul class="rank push" aria-label="${esc(t("depTop"))}">${topP.map(i => `<li><div class="r"><span>${esc(i.name)}</span><span>${i.prompts}</span></div><u style="width:${Math.max(4, Math.round(100 * i.prompts / topP[0].prompts))}%"></u></li>`).join("")}</ul>
+      ${sessions ? `<p class="foot">${esc(t("depFoot", { s: sessions }))}</p>` : ""}`);
+  }
+
+  /* ---- breakout month ---- */
+  if (gates.monthly && agg.peakMonth && agg.peakMonth.n >= 2 && !small) {
+    const pm = agg.peakMonth, ms = agg.monthly;
+    let i0 = 0;
+    if (ms.length > 12) { const pi = ms.indexOf(pm); i0 = Math.max(0, Math.min(ms.length - 12, pi - 6)); }
+    const win = ms.slice(i0, i0 + 12), hi = [win.indexOf(pm)];
+    const mnum = +pm.ym.slice(5), yr = pm.ym.slice(0, 4);
+    const big = zh ? t("monBig", { m: mnum }) : MONTHS_EN[mnum - 1];
+    card("tomato", `${kLine(`${t("monK")} · ${yr}`)}
+      ${zhBig(big)}
+      <p class="say">${t("monSay", { n: pm.n, p: pct(pm.n, n) })}</p>
+      <div class="push">${bars(win.map(m => [m.ym, m.n]), hi, "", r => VJ.fmtMonth(r[0], "short"))}</div>
+      <p class="foot">${esc(t("monFoot", { empty: ms.filter(m => m.n === 0).length }))}</p>`);
+  }
+
+  /* ---- favourite motif ---- */
+  if (gates.motifs) {
+    const top = agg.motifs[0], rest = agg.motifs.slice(1, 5).map(m => `${m.tag} ${m.n}`);
+    card("rose", `${kLine(t("motK"))}
+      ${zhBig(top.tag)}
+      <p class="say">${esc(t("motSay", { n: top.n }))}</p>
+      <div class="chips push">${top.items.slice(0, 14).map(i => `<span class="chip">${esc(i.name)}</span>`).join("")}</div>
+      ${rest.length ? `<p class="foot">${esc(t("motFoot", { rest: rest.join(" · ") }))}</p>` : ""}`);
+  }
+
+  /* ---- families ---- */
+  if (gates.families) {
+    const f = agg.fams, big = f.slice().sort((a, b) => b.items.length - a.items.length)[0];
+    const span = x => dayDiff(x.items[0].date, x.items[x.items.length - 1].date);
+    const lg = f.slice().sort((a, b) => span(b) - span(a))[0];
+    card("mint", `${kLine(t("famK"))}
+      <p class="say">${esc(t("famSay", { n, k: agg.inFam, f: f.length }))}</p>
+      <p class="sm">${t("famBig", { name: esc(big.name), n: big.items.length })}${span(lg) > 0 ? `<br>${t("famLong", { name: esc(lg.name), d: span(lg) })}` : ""}</p>
+      <ul class="chain push">${lg.items.slice(0, 7).map(i => `<li>${esc(i.name)}<small>${dot(i.date)}</small></li>`).join("")}</ul>`);
+  }
+
+  /* ---- late night / peak hour, weekday ---- */
+  if (gates.heat) {
+    const H = agg.heat;
+    const late = H.lateNight > 0, hh = late ? H.lateNightPeakHour : H.peakHour, hn = H.byHour[hh];
+    const hs = h => t("hourTxt", { h });
+    const hi = late ? [hh, H.peakHour] : [H.peakHour];
+    card("night", `${kLine(t("nightK"))}
+      <p class="big l hl-rose">${String(hh).padStart(2, "0")}:00</p>
+      <p class="say">${late ? t("nightSay", { h: hs(hh), act: H.source === "commits" ? t("actCommits") : t("actPrompts"), n: hn, u: heatUnit(hn) }) : t("peakSay", { h: hs(hh), n: hn, u: heatUnit(hn) })}</p>
+      <div class="push hl-rose">${bars(H.byHour.map((v, h) => [h + ":00", v]), hi, "h24", (r, i) => (i % 6 === 0 ? i : ""))}</div>
+      <p class="sm">${esc(t("nightSm", { p: hs(H.peakHour), pn: H.byHour[H.peakHour], q: hs(H.quietHour), qn: H.byHour[H.quietHour], u: heatUnit(2) }))}${late ? "" : " " + esc(t("noNight"))}</p>
+      <p class="foot">${esc(t("nightFoot", { src: H.source, n: num(H.total) }))}</p>`);
+    const pk = H.byWeekday[H.peakWeekday], qk = H.byWeekday[H.quietWeekday];
+    card("cobalt", `${kLine(t("wkK"))}
+      <p class="zh-big hl-butter" style="font-size:${zh ? 88 : 56}px">${esc(zh ? t("wkDay", { d: wkNames[H.peakWeekday] }) : wkNames[H.peakWeekday])}</p>
+      <p class="say">${esc(t("wkSay", { n: pk, u: heatUnit(pk), l: wkNames[H.quietWeekday], m: qk }))}</p>
+      <div class="push hl-butter">${bars(H.byWeekday.map((v, i) => [wkNames[i], v]), [H.peakWeekday], "", (r, i) => (zh ? wkNames[i] : VJ.WD[i]))}</div>`);
+  }
+
+  /* ---- wildest day ---- */
+  if (agg.topDay && agg.topDay.n > 1) {
+    const td = agg.topDay, tagCount = {};
+    td.items.forEach(i => (i.tags || []).forEach(g => (tagCount[g] = (tagCount[g] || 0) + 1)));
+    const bt = Object.entries(tagCount).sort((a, b) => b[1] - a[1])[0];
+    const shown = td.items.slice(0, 8), more = td.items.length - shown.length;
+    card("butter", `${kLine(t("dayK"))}
+      <p class="big m" style="opacity:.7">${td.date.slice(0, 4)}</p>
+      <p class="big l" style="margin-top:-8px">${td.date.slice(5).replace("-", ".")}</p>
+      <p class="say">${esc(t("daySay", { n: td.n, k: bt && bt[1] >= 2 ? bt[1] : 0, tag: bt ? bt[0] : "" }))}</p>
+      <ol class="list push">${shown.map((i, k) => `<li><span>${k + 1}</span>${esc(i.name)}</li>`).join("")}${more > 0 ? `<li><span></span>${esc(t("dayMore", { n: more }))}</li>` : ""}</ol>`);
+  }
+
+  /* ---- sequel rate ---- */
+  const sq = agg.sequel;
+  const seqOk = gates.sequel && sq.length === 4 && sq[0].rate != null && sq[3].rate != null;
+  const sA = seqOk ? Math.round(100 * sq[0].rate) : null, sB = seqOk ? Math.round(100 * sq[3].rate) : null;
+  if (seqOk) {
+    const lab = s => VJ.fmtMonth(s.from.slice(0, 7), "short");
+    card("tomato", `${kLine(t("seqK"))}
+      <p class="say">${esc(t("seqSay"))}</p>
+      <div class="vs"><span class="from">${sA}%</span><span class="arrow">→</span><span class="to">${sB}%</span></div>
+      <p class="sm">${esc(t(sB >= sA ? "seqUp" : "seqDown", { a: lab(sq[0]), b: lab(sq[3]), ka: Math.round(10 * sq[0].rate), kb: Math.round(10 * sq[3].rate) }))}</p>
+      <div class="push">${bars(sq.map(s => [lab(s), Math.round(100 * (s.rate || 0))]), [3], "", r => r[0])}</div>`);
+  }
+
+  /* ---- firsts, ruins ---- */
+  if (gates.milestones) {
+    card("rose", `${kLine(t("msK"))}
+      <ul class="miles">${agg.milestones.slice(0, 6).map(([d, a, b]) => `<li><time>${esc(dot(d))}</time><div>${esc(a)}${b ? `<small>${esc(b)}</small>` : ""}</div></li>`).join("")}</ul>
+      <p class="foot push">${esc(t("msFoot"))}</p>`);
+  }
+  if (gates.ruins) {
+    card("night", `${kLine(t("ruinK"))}
+      <p class="say">${esc(t("ruinSay", { n: agg.ruins.length }))}</p>
+      <div class="chips push hl-rose">${agg.ruins.slice(0, 16).map(r => `<span class="chip">${esc(r)}</span>`).join("")}</div>
+      <p class="foot">${esc(t("ruinFoot"))}</p>`);
+  }
+
+  /* ---- persona ---- */
+  if (n) {
+    const H = agg.heat, bm = agg.peakMonth;
+    let key = "steady", basis = { n };
+    if (seqOk && sB >= 50 && sB > sA) { key = "series"; basis = { a: sA, b: sB }; }
+    else if (H && H.total >= 30 && H.lateNight / H.total >= 0.12) { key = "night"; basis = { n: H.lateNight, u: heatUnit(H.lateNight) }; }
+    else if (small || ppp >= 40) { key = "deep"; basis = { n: ppp }; }
+    else if (bm && n >= 10 && bm.n >= 0.4 * n) { key = "burst"; basis = { m: VJ.fmtMonth(bm.ym), p: pct(bm.n, n) }; }
+    const ps = VJ.text("persona", null);
+    const custom = ps && typeof ps === "object" && ps.name;
+    const name = custom ? ps.name : t("pn_" + key), why = custom ? ps.why || "" : t("pw_" + key);
+    const chips = [];
+    if (agg.motifs.length) chips.push(agg.motifs[0].tag);
+    if (agg.fams.length) chips.push(agg.fams.slice().sort((a, b) => b.items.length - a.items.length)[0].name);
+    if (agg.classified) { const c = agg.cats.slice().sort((a, b) => b.n - a.n)[0]; if (c && c.n) chips.push(c.name); }
+    if (H) chips.push(t("hourChip", { h: H.peakHour }));
+    if (!chips.length) chips.push(t("nProj", { n }));
+    card("rose", `${kLine(t("perK"))}
+      ${key === "series" && !custom ? `<p class="was">${esc(t("perWas"))}</p>` : ""}
+      <span class="tag">${esc(name)}</span>
+      ${why ? `<p class="say">${esc(why)}</p>` : ""}
+      <div class="chips push">${chips.slice(0, 4).map(c => `<span class="chip solid">${esc(c)}</span>`).join("")}</div>
+      <p class="foot">${esc(t("perBasis", { b: t("b_" + key, basis) }))}</p>`);
+  }
+
+  /* ---- closing ---- */
+  if (n) {
+    const x = agg.commits ? t("xCommits", { n: num(agg.commits) }) : agg.prompts ? t("xPrompts", { n: num(agg.prompts) }) : "";
+    const arc = n >= 2 && first.name !== last.name ? t("endArc", { a: first.name, b: last.name }) : t("endNoArc");
+    if (gates.fit) {
+      const f = agg.fit;
+      card("night", `${kLine(t("endFitK"))}
+        <p class="say">${esc(t("endFitSay", { d: Math.round(f.doubling) }))}</p>
+        <p class="big ${sizeCls(num(f.target))} hl-mint">${num(f.target)}</p>
+        <p class="say">${t("endFitSay2", { t: num(f.target), date: esc(VJ.fmtMonth(f.targetDate.slice(0, 7))) })}</p>
+        <p class="sm push">${esc(arc)}</p>
+        <p class="foot">${esc(t("endFoot", { n, x }))}</p>`);
+    } else {
+      card("night", `${kLine(t("endK"))}
+        <p class="big l hl-mint">#${n + 1}</p>
+        <p class="say">${esc(small ? t("endSmall") + " " + t("endSay", { n: n + 1 }) : t("endSay", { n: n + 1 }))}</p>
+        <p class="sm push">${esc(arc)}</p>
+        <p class="foot">${esc(t("endFoot", { n, x }))}</p>`);
+    }
+  }
+
+  /* ---- assemble ---- */
+  document.getElementById("top").innerHTML = `<b>${esc(t("brand"))}</b><span>${esc(meta.subject || (zh ? "你" : "you"))}</span>`;
+  const main = document.getElementById("main");
+  if (agg.stage !== "C") {
+    const b = document.createElement("div"); b.className = "banner";
+    b.textContent = agg.stage === "A" ? t("bannerA") : t("bannerB", { k: agg.scanned, n });
+    main.parentNode.insertBefore(b, main);
+  }
+  main.innerHTML = cards.join("\n");
+  document.getElementById("end").textContent = t("footer", { to: VJ.fmtDate(agg.to) });
+})();
+</script>
+</body>
+</html>

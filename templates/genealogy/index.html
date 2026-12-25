@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>灵感氏族谱</title>
+<!--
+  Style: genealogy (a thread-bound Chinese clan register; English = "The Family Register of Vibe", horizontal).
+  Text slots (all optional, each has a data-driven default):
+    preface   string | string[]   序 / preface paragraphs (a string is split on newlines).
+  Needs families (stage C). With stage A or fewer than 2 families the page shows "the register is being
+  compiled": members listed by root folder (item.where) as provisional branches, plus a banner.
+  Pedigree rule (also printed in the footnote): inside a family, members are ordered by birth; each member's
+  parent is the most recent earlier member of the same family that shares a tag, otherwise the founder.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@500;700;900&family=IM+Fell+English:ital@0;1&display=swap">
+<!--VJ:HEAD-->
+<style>
+:root {
+  --desk: #1b2a4b; --desk-2: #243660;
+  --paper: #e6ecec; --paper-2: #d8e0e1; --card: #f3f6f5;
+  --ink: #12161d; --ink-2: #3a4553; --muted: #6a7684;
+  --rule: #b3bfc4; --seal: #b3261e; --seal-ink: #f7e6e1; --thread: #c0392b;
+  --kai: "Ma Shan Zheng", "STKaiti", "KaiTi", "楷体", "Noto Serif SC", serif;
+  --song: "Noto Serif SC", "Songti SC", "STSong", "SimSun", "宋体", serif;
+  --ui: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --vj-tip-bg: #12161d; --vj-tip-fg: #e6ecec; --vj-tip-border: #b3261e;
+  color-scheme: light;
+}
+html[lang="en"] {
+  --kai: "IM Fell English", Georgia, "Times New Roman", serif;
+  --song: Georgia, "Times New Roman", "Noto Serif SC", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: var(--song); color: var(--ink); line-height: 1.7; font-size: 15px;
+  background-color: var(--desk);
+  background-image: linear-gradient(45deg, var(--desk-2) 25%, transparent 25%, transparent 75%, var(--desk-2) 75%), linear-gradient(45deg, var(--desk-2) 25%, transparent 25%, transparent 75%, var(--desk-2) 75%);
+  background-size: 22px 22px; background-position: 0 0, 11px 11px;
+  padding: 28px 12px 56px;
+}
+.book {
+  position: relative; max-width: 1040px; margin: 0 auto; background: var(--paper);
+  padding: 30px 64px 34px 30px; box-shadow: 0 0 0 1px #0b1226, 8px 10px 0 -2px #c9d3d4, 10px 14px 28px rgba(0,0,0,.5);
+}
+.book::before { /* 四周双边 */
+  content: ""; position: absolute; inset: 12px 40px 12px 12px; border: 3px double var(--ink); pointer-events: none;
+}
+.stitch { /* 线装：右侧四眼 + 红线 */
+  position: absolute; top: 0; bottom: 0; right: 14px; width: 18px; pointer-events: none;
+}
+.stitch i { position: absolute; right: 0; width: 18px; height: 3px; background: var(--thread); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.stitch u { position: absolute; top: 0; bottom: 0; right: 8px; width: 2px; background: var(--thread); opacity: .55; }
+.inner { position: relative; padding: 18px 22px 8px 22px; min-width: 0; }
+@media (max-width: 700px) {
+  body { padding: 12px 6px 40px; }
+  .book { padding: 14px 30px 18px 12px; }
+  .book::before { inset: 6px 20px 6px 6px; }
+  .stitch { right: 6px; width: 14px; }
+  .inner { padding: 12px 8px 4px; }
+}
+
+/* cover */
+.cover { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: 24px; align-items: stretch; padding-bottom: 22px; border-bottom: 1px solid var(--ink); }
+.cover .tag { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 10px; background: var(--paper-2); border: 1px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 3px; }
+.cover .words { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-width: 0; }
+h1.title { margin: 0; font-family: var(--kai); font-weight: 400; font-size: 54px; line-height: 1.15; letter-spacing: .1em; writing-mode: vertical-rl; max-height: 420px; color: var(--ink); }
+html[lang="en"] h1.title { writing-mode: horizontal-tb; letter-spacing: .01em; font-size: 27px; max-height: none; text-align: center; overflow-wrap: anywhere; }
+.seal { display: inline-grid; place-items: center; width: 58px; height: 58px; background: var(--seal); color: var(--seal-ink); font-family: var(--kai); font-size: 23px; line-height: 1.05; padding: 4px; border-radius: 4px; transform: rotate(-4deg); box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3.5px rgba(247,230,225,.7); writing-mode: vertical-rl; letter-spacing: 0; white-space: nowrap; }
+html[lang="en"] .seal { writing-mode: horizontal-tb; font-size: 17px; text-align: center; letter-spacing: .04em; }
+.kicker { font-family: var(--ui); font-size: 12px; letter-spacing: .24em; color: var(--muted); text-transform: uppercase; }
+.sub { font-family: var(--kai); font-size: 26px; line-height: 1.3; margin: 0; }
+.byl { font-size: 14px; color: var(--ink-2); margin: 4px 0 0; }
+@media (max-width: 700px) {
+  .cover { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .cover .tag { grid-column: 1; grid-row: 1; flex-direction: row; justify-content: space-between; padding: 12px 14px; }
+  .cover .words { grid-column: 1; grid-row: 2; }
+  h1.title { writing-mode: horizontal-tb; font-size: 38px; max-height: none; letter-spacing: .1em; }
+  html[lang="en"] h1.title { font-size: 28px; }
+  .sub { font-size: 21px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seal { animation: stamp .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+  @keyframes stamp { from { transform: rotate(-4deg) scale(1.7); opacity: 0; } to { transform: rotate(-4deg) scale(1); opacity: 1; } }
+}
+.banner { margin: 16px 0 0; padding: 9px 14px; border: 1px dashed var(--seal); color: var(--seal); background: rgba(179,38,30,.06); font-family: var(--ui); font-size: 13.5px; line-height: 1.6; }
+.banner b { font-family: var(--kai); font-weight: 400; font-size: 17px; margin-right: 8px; letter-spacing: .1em; }
+
+/* section headings */
+section { margin-top: 38px; min-width: 0; }
+h2.sec { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-family: var(--kai); font-weight: 400; font-size: 28px; letter-spacing: .14em; }
+html[lang="en"] h2.sec { letter-spacing: .02em; font-size: 26px; }
+h2.sec::before { content: ""; width: 10px; height: 26px; background: var(--seal); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); flex: none; } /* 鱼尾 */
+h2.sec::after { content: ""; flex: 1; height: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding-top: 2px; min-width: 20px; }
+.lead { color: var(--ink-2); margin: 0 0 12px; font-size: 14.5px; }
+.note { font-family: var(--ui); font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+
+/* preface */
+.pref { display: flex; flex-direction: row-reverse; gap: 22px; align-items: flex-start; }
+.pref-box { min-width: 0; flex: 1; overflow-x: auto; padding: 4px 0; }
+.pref-txt { writing-mode: vertical-rl; height: 330px; font-size: 18px; line-height: 36px; margin: 0 0 0 auto; width: max-content; max-width: none; background: repeating-linear-gradient(to left, var(--rule) 0 1px, transparent 1px 36px); text-align: justify; }
+.pref-txt p { margin: 0 0 0 36px; text-indent: 2em; }
+.pref-txt p:last-child { margin-left: 0; }
+.pref-sign { writing-mode: vertical-rl; font-family: var(--kai); font-size: 18px; color: var(--seal); letter-spacing: .15em; align-self: flex-end; }
+html[lang="en"] .pref-txt, .pref.h .pref-txt { writing-mode: horizontal-tb; height: auto; width: auto; font-size: 16px; line-height: 1.9; background: none; }
+html[lang="en"] .pref-txt p, .pref.h .pref-txt p { margin: 0 0 10px; text-indent: 0; font-style: normal; }
+html[lang="en"] .pref-sign { writing-mode: horizontal-tb; align-self: auto; letter-spacing: 0; font-size: 16px; font-style: italic; }
+html[lang="en"] .pref, .pref.h { display: block; }
+html[lang="en"] .pref-sign, .pref.h .pref-sign { display: block; text-align: right; margin-top: 4px; }
+.pref.h .pref-sign { writing-mode: horizontal-tb; letter-spacing: .1em; }
+@media (max-width: 700px) {
+  .pref { display: block; }
+  .pref-txt { writing-mode: horizontal-tb; height: auto; width: auto; font-size: 16px; line-height: 1.9; background: none; }
+  .pref-txt p { margin: 0 0 10px; text-indent: 2em; }
+  html[lang="en"] .pref-txt p { text-indent: 0; }
+  .pref-sign { writing-mode: horizontal-tb; display: block; text-align: right; margin-top: 4px; }
+}
+
+/* overview */
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--ink); background: var(--card); }
+.stats.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stat { padding: 12px 12px 10px; text-align: center; min-width: 0; }
+.stat + .stat { border-left: 1px solid var(--rule); }
+.stat .l { font-family: var(--kai); font-size: 18px; letter-spacing: .3em; color: var(--seal); }
+html[lang="en"] .stat .l { letter-spacing: .06em; font-size: 15px; }
+.stat .v { font-size: 26px; font-weight: 700; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
+.stat .v.d { font-size: 18px; padding-top: 6px; }
+.stat .v small { font-size: 13px; font-weight: 500; margin-left: 2px; color: var(--ink-2); }
+.stat .s { font-family: var(--ui); font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 2px; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .stats, .stats.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { border-top: 1px solid var(--rule); }
+  .stat:nth-child(-n+2) { border-top: 0; }
+  .stat + .stat { border-left: 0; }
+  .stat:nth-child(even) { border-left: 1px solid var(--rule); }
+  .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+/* legend and status marker */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--ui); font-size: 12.5px; color: var(--ink-2); margin: 0 0 12px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mk { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--ink); background: transparent; }
+.mk.m0 { border-style: dashed; border-color: var(--muted); }
+.mk.m1 { background: linear-gradient(to right, var(--ink) 50%, transparent 50%); }
+.mk.m2 { background: var(--ink); }
+.mk.m3 { background: var(--seal); border-color: var(--seal); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--seal); }
+.mk.mx { border: 1.5px dotted var(--muted); }
+
+/* member cards */
+.card { position: relative; background: var(--card); border: 1px solid var(--ink); border-top: 3px solid var(--ink); padding: 6px 9px 6px; min-width: 0; overflow: hidden; }
+.card.founder { border-top-color: var(--seal); background: #f8f1ef; }
+.card .top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.card .nm { font-size: 14.5px; font-weight: 700; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.card .dt { font-family: var(--ui); font-size: 11.5px; color: var(--muted); letter-spacing: .04em; display: flex; gap: 8px; align-items: center; }
+.card .bd { color: var(--seal); border: 1px solid var(--seal); font-size: 11px; padding: 0 4px; line-height: 1.5; font-family: var(--kai); letter-spacing: .1em; }
+.card .gn { display: none; }
+.card .ln { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card.flat { height: auto; }
+
+/* family block */
+.fam { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px 14px; margin-top: 26px; padding-top: 20px; border-top: 1px dashed var(--rule); }
+.fam:first-of-type { margin-top: 10px; border-top: 0; padding-top: 0; }
+.fam-h { grid-column: 2; grid-row: 1; writing-mode: vertical-rl; max-height: 380px; display: flex; gap: 8px; align-self: start; justify-self: end; }
+.fam-h .nm { font-family: var(--kai); font-size: 34px; line-height: 1.2; letter-spacing: .12em; color: var(--ink); border-left: 2px solid var(--seal); padding-left: 10px; }
+.fam-h .sb { font-size: 13px; color: var(--muted); letter-spacing: .12em; font-family: var(--ui); }
+.fam-b { grid-column: 1; grid-row: 1; min-width: 0; }
+.poem { font-family: var(--ui); font-size: 13px; color: var(--ink-2); margin: 0 0 10px; }
+.poem b { font-family: var(--kai); font-size: 18px; font-weight: 400; color: var(--seal); letter-spacing: .3em; margin-left: 6px; }
+html[lang="en"] .fam { grid-template-columns: minmax(0, 1fr); }
+html[lang="en"] .fam-h { grid-column: 1; grid-row: 1; writing-mode: horizontal-tb; max-height: none; align-items: baseline; flex-wrap: wrap; justify-self: stretch; }
+html[lang="en"] .fam-h .nm { font-size: 28px; letter-spacing: 0; border-left: 0; padding-left: 0; }
+html[lang="en"] .fam-b { grid-row: 2; }
+.tw { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; border: 1px solid var(--rule); background: rgba(255,255,255,.35); }
+.tw-in { position: relative; margin: 0 auto; }
+.tw-in .cv { position: absolute; inset: 0; pointer-events: none; }
+.tw-in .cv svg { display: block; overflow: visible; }
+.tw-in .card { position: absolute; }
+.tw-in .gl { position: absolute; left: 6px; width: 64px; font-family: var(--kai); font-size: 17px; color: var(--seal); line-height: 1.25; }
+.tw-in .gl small { display: block; font-family: var(--ui); font-size: 11px; color: var(--muted); }
+.tw-in path.el { fill: none; stroke: var(--ink-2); stroke-width: 1.4; }
+.tw-in path.row { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 2 4; fill: none; }
+.hint { font-family: var(--ui); font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+.tn { display: none; }
+.tn ul { list-style: none; margin: 0; padding: 0; }
+.tn ul ul { margin-left: 10px; border-left: 1.5px solid var(--ink-2); }
+.tn li { position: relative; padding: 4px 0 4px 14px; }
+.tn > ul > li { padding-left: 0; }
+.tn ul ul > li::before { content: ""; position: absolute; left: 0; top: 24px; width: 12px; border-top: 1.5px solid var(--ink-2); }
+.tn .card .gn { display: inline; font-family: var(--kai); font-size: 13px; color: var(--seal); }
+@media (max-width: 700px) {
+  .fam, html[lang="en"] .fam { grid-template-columns: minmax(0, 1fr); }
+  .fam-h, html[lang="en"] .fam-h { grid-column: 1; grid-row: 1; writing-mode: horizontal-tb; max-height: none; align-items: baseline; flex-wrap: wrap; justify-self: stretch; }
+  .fam-h .nm { font-size: 27px; border-left: 0; padding-left: 0; }
+  .fam-b { grid-row: 2; }
+  .tw, .hint { display: none; }
+  .tn { display: block; }
+}
+
+/* kin, provisional branches, lost */
+.grp { margin-top: 16px; }
+.grp h3 { margin: 0 0 8px; font-family: var(--kai); font-weight: 400; font-size: 20px; letter-spacing: .1em; display: flex; gap: 10px; align-items: baseline; }
+html[lang="en"] .grp h3 { letter-spacing: .01em; font-size: 19px; }
+.grp h3 small { font-family: var(--ui); font-size: 12.5px; color: var(--muted); letter-spacing: .04em; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+@media (max-width: 700px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.lost { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.lost span { font-family: var(--ui); font-size: 13.5px; padding: 3px 12px; border: 1px dashed var(--muted); color: var(--muted); background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(106,118,132,.12) 6px 7px); overflow-wrap: anywhere; }
+footer { margin-top: 44px; padding-top: 12px; border-top: 1px solid var(--ink); }
+footer p { margin: 0 0 6px; }
+
+/* short register: clan tree overview */
+.stats.cp .stat { padding: 8px 8px 7px; }
+.stats.cp .stat .v { font-size: 22px; }
+.stats.cp .stat .v.d { font-size: 16px; padding-top: 5px; }
+h2.sec.sec2 { margin-top: 26px; font-size: 22px; }
+html[lang="en"] h2.sec.sec2 { font-size: 21px; }
+.ct { position: relative; width: 100%; }
+.ct .cv, .ct .ctn { position: absolute; inset: 0; }
+.ct .cv { pointer-events: none; }
+.ct .cv svg { display: block; overflow: visible; }
+.ct path.ln2 { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: square; }
+.ct-root { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--seal); color: var(--seal-ink); border-radius: 4px; box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3.5px rgba(247,230,225,.7); transform: rotate(-1deg); }
+.ct-root .r1 { font-family: var(--kai); font-size: 23px; letter-spacing: .2em; line-height: 1.2; }
+html[lang="en"] .ct-root .r1 { letter-spacing: .04em; font-size: 20px; }
+.ct-root .r2 { font-family: var(--ui); font-size: 12px; opacity: .9; }
+.ct-root .r2 b { font-size: 15px; }
+.ct-n { position: absolute; background: var(--card); border: 1px solid var(--ink); border-top: 3px solid var(--ink); padding: 7px 10px 8px; min-width: 0; overflow: hidden; box-shadow: 2px 3px 0 -1px #c9d3d4; }
+.ct-n.top { border-top-color: var(--seal); background: #f8f1ef; }
+.ct-n .c1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ct-n .cn { font-family: var(--kai); font-size: 22px; line-height: 1.2; letter-spacing: .08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+html[lang="en"] .ct-n .cn { font-size: 18px; letter-spacing: 0; }
+.ct-n .bd { flex: none; color: var(--seal); border: 1px solid var(--seal); font-size: 11px; padding: 0 4px; line-height: 1.5; font-family: var(--kai); letter-spacing: .1em; }
+.ct-n .c2 { font-family: var(--ui); font-size: 12px; color: var(--ink-2); }
+.ct-n .c2 b { font-family: var(--song); font-size: 20px; color: var(--seal); margin-right: 2px; }
+.ct-n .c3 { font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-n .c4 { font-family: var(--ui); font-size: 11px; color: var(--muted); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-n .bar { display: block; height: 3px; margin-top: 5px; background: var(--rule); }
+.ct-n .bar u { display: block; height: 3px; background: var(--ink); text-decoration: none; }
+.ct-n.top .bar u { background: var(--seal); }
+p.omit { margin: 14px 0 0; text-align: center; font-family: var(--kai); font-size: 17px; letter-spacing: .12em; color: var(--muted); }
+html[lang="en"] p.omit { letter-spacing: .02em; font-style: italic; font-size: 16px; }
+p.omit::before, p.omit::after { content: "—"; margin: 0 10px; color: var(--seal); }
+p.one { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 0; padding-top: 12px; border-top: 1px dashed var(--rule); font-size: 14.5px; color: var(--ink-2); min-width: 0; }
+p.one .mk { align-self: center; }
+p.one.lost1 { margin-top: 10px; padding-top: 0; border-top: 0; }
+p.one .tx { overflow-wrap: anywhere; min-width: 0; }
+body.short section { margin-top: 26px; }
+body.short .cover { padding-bottom: 14px; }
+body.short h1.title { font-size: 44px; max-height: 250px; }
+body.short .seal { width: 50px; height: 50px; font-size: 20px; }
+body.short .cover .tag { padding: 10px; }
+body.short h2.sec { font-size: 24px; margin-bottom: 10px; }
+body.short footer { margin-top: 24px; }
+@media (max-width: 700px) { body.short h1.title { font-size: 32px; } body.short .fam { margin-top: 12px; } }
+</style>
+</head>
+<body>
+<div class="book"><div class="stitch" id="stitch"></div><div class="inner" id="app"></div></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, gates, items, data, lang, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      title: "灵感氏族谱", titleSmall: "小户家谱", kicker: "VIBE · 族谱",
+      sub: v => `${v.s}家 · 凡 ${v.n} 人`, byl: v => `修谱：Claude　　截至 ${v.to}`,
+      sealZ: "族谱", sealE: "VIBE",
+      revise: "族谱修订中",
+      bannerA: "项目还在扫描，支派和世代要等归类完成才排得出来。下面先按所在文件夹暂分各房，按出生先后列出。",
+      bannerB: v => `已读懂 ${v.k} / ${v.n} 个项目，支派尚未划定。下面先按所在文件夹暂分各房。`,
+      bannerFew: "同族的点子还不够多，凑不出两个支派。下面先按所在文件夹暂分各房，等有了续作再正式编修。",
+      sPreface: "序", sOverview: "族况", sOverviewSmall: "户况", sTree: "世系", sProv: "暂分房支", sKin: "散居族人", sLost: "失传",
+      lFound: "肇基", lBranch: "支派", lGen: "世代", lMember: "丁口", lKin: "散居", lProvBranch: "暂分房", lPending: "待修订",
+      uBranch: "支", uGen: "世", uMember: "人", uKin: "人", uRoom: "房",
+      subFound: v => `始祖：${v.name}`, subBranch: v => `最大一支：${v.name}`, subGen: "按出生先后分世", subMember: "凡在册者", subKin: "未入支派", subProv: "按所在文件夹", subPending: "归类后才排得出",
+      famTitle: v => `${v.name}支`, famSub: v => `第 ${v.no} 支 · ${v.n} 人`, poem: "字辈",
+      gen: v => `${v.g}世`, founder: "始祖",
+      legend: "状态：", unknown: "待定",
+      scrollHint: "图较宽，可左右拖动。",
+      kinLead: v => `未能并入任何支派的 ${v.n} 位族人，按门类列后。`, uncat: "未分门类", grpSub: v => `${v.n} 人`,
+      provLead: v => `家谱未成，先按所在文件夹分作 ${v.k} 房，各房族人按出生先后排列。`, room: v => `${v.name}房`,
+      lostLead: "下面这些名字只在 AI 工具的会话记录里留下过痕迹，对应的目录已经不在，世系无从考证，列入失传。",
+      noteH: "附注", noteRule: "世系编排规则：各支派内的成员按出生先后排列；每位成员的父辈，取同一支派中更早出生、且与其共享标签的最近一位，没有则归始祖名下。字辈取自该支派的母题（标签）首字，无母题时用天干。支派按始祖的出生先后排序。",
+      footer: v => `数据截至 ${v.to}。出生日期以首次提交、首次会话和文件夹创建时间中较早者为准。`,
+      sign: v => `Claude 谨识　${v.d}`,
+      pf1: v => `${v.s}开基于 ${v.a}，至 ${v.b}，凡 ${v.n} 人（项目）${v.full ? `，分 ${v.f} 支，历 ${v.g} 世${v.k ? `，散居 ${v.k} 人` : ""}` : "，支派尚待修订"}${v.lost ? `，另有 ${v.lost} 脉失传` : ""}。`,
+      pf2: v => `其中「${v.name}」一支最盛，丁口 ${v.n}，自 ${v.a} 绵延至 ${v.b}。`,
+      pf3: "点子不问出身，只问做不做得出来。谨按出生先后编次成谱，后之览者，可知源流。",
+      pf3s: "小户人家，丁口不多，亦录之以备查考。",
+      tipSt: "状态",
+      sClan: "支派总图", rootZ: "灵感氏族", nodeName: v => `${v.name}支`, nodeRoom: v => `${v.name}房`, nodeFounder: v => `始祖 ${v.name}`, nodeN: "人",
+      sPedTop: "最盛一支世系", omit: v => `其余 ${v.n} 支谱牒从略`, omitRoom: v => `其余 ${v.n} 房名册从略`, big: "最盛",
+      kinOne: v => `散居族人 ${v.n} 人，未入任何支派。`, lostOne: v => `失传 ${v.n} 脉：${v.names}`, lostEtc: "等",
+      shortFooter: v => `数据截至 ${v.to}。世系按出生先后编排。`,
+    },
+    en: {
+      title: "The Family Register of Vibe", titleSmall: "A Small Household Register", kicker: "Vibe · Clan register",
+      sub: v => `A household of ${v.n} members`, byl: v => `Compiled by Claude · as of ${v.to}`,
+      sealZ: "族谱", sealE: "VIBE",
+      revise: "Being compiled",
+      bannerA: "Projects are still being scanned; branches and generations can only be drawn once they are classified. For now, members are listed by root folder in birth order.",
+      bannerB: v => `${v.k} of ${v.n} projects read so far; branches are not settled yet. Members are listed by root folder for now.`,
+      bannerFew: "Not enough related ideas to form two branches yet. Members are listed by root folder until sequels appear.",
+      sPreface: "Preface", sOverview: "The clan at a glance", sOverviewSmall: "The household at a glance", sTree: "Pedigrees", sProv: "Provisional branches", sKin: "Unregistered kin", sLost: "Lost lineages",
+      lFound: "Founded", lBranch: "Branches", lGen: "Generations", lMember: "Members", lKin: "Unregistered", lProvBranch: "Provisional", lPending: "pending",
+      uBranch: " ", uGen: " ", uMember: " ", uKin: " ", uRoom: " ",
+      subFound: v => `Founder: ${v.name}`, subBranch: v => `Largest: ${v.name}`, subGen: "by order of birth", subMember: "all on the register", subKin: "in no branch", subProv: "by root folder", subPending: "once classified",
+      famTitle: v => `The ${v.name} branch`, famSub: v => `Branch ${v.no} · ${v.n} members`, poem: "Generation names",
+      gen: v => `Gen. ${v.g}`, founder: "Founder",
+      legend: "Status: ", unknown: "unknown",
+      scrollHint: "Wide chart: drag sideways to see more.",
+      kinLead: v => `${v.n} members belong to no branch, listed by category.`, uncat: "Uncategorised", grpSub: v => `${v.n}`,
+      provLead: v => `The register is unfinished. Members are grouped into ${v.k} provisional branches by root folder, in birth order.`, room: v => v.name,
+      lostLead: "These names survive only in AI tool session records. Their folders are gone and their line cannot be traced: lost lineages.",
+      noteH: "Note", noteRule: "How the trees are drawn: inside each family, members are ordered by birth. A member's parent is the most recent earlier member of the same family that shares a tag with it; if none, the founder. Generation names come from the family's motifs (tags), or the numeral if there are none. Families are ordered by their founder's birth.",
+      footer: v => `Data as of ${v.to}. Birth date is the earliest of first commit, first session and folder creation.`,
+      sign: v => `Claude, ${v.d}`,
+      pf1: v => `${v.s.charAt(0).toUpperCase() + v.s.slice(1)} founded the line on ${v.a}. By ${v.b} it counted ${v.n} members (projects)${v.full ? `, in ${v.f} branches over ${v.g} generations${v.k ? `, with ${v.k} living apart from any branch` : ""}` : ", its branches still to be settled"}${v.lost ? `, and ${v.lost} lineages lost` : ""}.`,
+      pf2: v => `The "${v.name}" branch is the largest, with ${v.n} members, running from ${v.a} to ${v.b}.`,
+      pf3: "No idea is asked where it came from, only whether it got built. Entered here in order of birth, so later readers may trace the source.",
+      pf3s: "A small household with few hands, but worth writing down.",
+      tipSt: "Status",
+      sClan: "The clan tree", rootZ: "Vibe clan", nodeName: v => v.name, nodeRoom: v => v.name, nodeFounder: v => `Founder: ${v.name}`, nodeN: "members",
+      sPedTop: "The largest branch", omit: v => `${v.n} other branch${v.n === 1 ? "" : "es"} omitted`, omitRoom: v => `${v.n} other folder${v.n === 1 ? "" : "s"} omitted`, big: "largest",
+      kinOne: v => `${v.n} unregistered kin, in no branch.`, lostOne: v => `${v.n} lost lineage${v.n === 1 ? "" : "s"}: ${v.names}`, lostEtc: " and more",
+      shortFooter: v => `Data as of ${v.to}. Members are ordered by birth.`,
+    },
+  });
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const fmtD = s => VJ.fmtDate(s);
+  const subj = meta.subject || (lang === "zh" ? "你" : "you");
+  const stNames = data.status_names || [];
+  const stName = s => (s == null ? "" : stNames[s] || "");
+  const catName = id => ((agg.cats.find(c => c.id === id) || {}).name) || "";
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+  function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+
+  const small = agg.tier === "small";
+  const SHORT = !!VJ.short;
+  if (SHORT) document.body.classList.add("short");
+  const clip = txt => {
+    if (lang === "zh") return txt.length > 80 ? txt.slice(0, 79) + "…" : txt;
+    const w = txt.split(/\s+/); return w.length > 50 ? w.slice(0, 50).join(" ") + "…" : txt;
+  };
+  const famNames = new Set(agg.fams.map(f => f.name));
+  const full = agg.fams.length >= 2;
+  const kin = items.filter(i => !(i.fam && famNames.has(i.fam)));
+  const ZN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+  const numZh = n => (n <= 10 ? ZN[n] : n < 20 ? "十" + ZN[n - 10] : n < 100 ? ZN[Math.floor(n / 10)] + "十" + ZN[n % 10] : String(n));
+  const ROM = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  const roman = n => { let s = ""; ROM.forEach(([v, r]) => { while (n >= v) { s += r; n -= v; } }); return s; };
+  const genNo = g => (lang === "zh" ? numZh(g) : roman(g));
+  const TG = "甲乙丙丁戊己庚辛壬癸";
+
+  /* ---------- pedigree model ---------- */
+  function build(f) {
+    const nodes = f.items.map(it => ({ it, kids: [], depth: 0, parent: null }));
+    for (let i = 1; i < nodes.length; i++) {
+      let p = 0;
+      const tags = nodes[i].it.tags || [];
+      for (let j = i - 1; j >= 0; j--) {
+        if ((nodes[j].it.tags || []).some(x => tags.includes(x))) { p = j; break; }
+      }
+      nodes[i].parent = nodes[p]; nodes[i].depth = nodes[p].depth + 1; nodes[p].kids.push(nodes[i]);
+    }
+    return nodes;
+  }
+  function poemOf(f) {
+    const cnt = new Map();
+    f.items.forEach(i => (i.tags || []).forEach(tg => cnt.set(tg, (cnt.get(tg) || 0) + 1)));
+    const tags = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
+    if (lang === "en") return tags;
+    const chars = [];
+    tags.forEach(tg => { const m = String(tg).match(/[一-鿿]/); if (m && !chars.includes(m[0])) chars.push(m[0]); });
+    return chars;
+  }
+  const genChar = (poem, g) => (poem.length ? poem[(g - 1) % poem.length] : lang === "zh" ? TG[(g - 1) % 10] : "");
+  const fams = full ? agg.fams.map(f => {
+    const nodes = build(f), poem = poemOf(f);
+    return { f, nodes, poem, depth: Math.max(...nodes.map(n => n.depth)) + 1 };
+  }) : [];
+  const maxGen = fams.reduce((m, x) => Math.max(m, x.depth), 0);
+
+  /* ---------- pieces ---------- */
+  const itemTip = it => `<b>${esc(it.name)}</b>　<span class="m">${it.date}</span>` + (it.line ? `<br>${esc(it.line)}` : "") +
+    `<br><span class="m">${[catName(it.cat), stName(it.st), it.fam || "", it.commits ? `${it.commits} commits` : ""].filter(Boolean).map(esc).join(" · ")}</span>`;
+  function cardEl(it, o) {
+    o = o || {};
+    const c = h("div", "card" + (o.founder ? " founder" : "") + (o.flat ? " flat" : ""));
+    const sn = stName(it.st);
+    c.innerHTML = `<div class="top"><span class="mk ${it.st == null ? "mx" : "m" + it.st}" title="${esc(sn || t("unknown"))}"></span><span class="nm" title="${esc(it.name)}">${esc(it.name)}</span></div>` +
+      `<div class="dt">${o.gen ? `<span class="gn">${esc(o.gen)}</span>` : ""}<span>${VJ.fmtDate(it.date, "dot")}</span>${o.founder ? `<span class="bd">${t("founder")}</span>` : ""}</div>` +
+      (it.line ? `<div class="ln">${esc(it.line)}</div>` : "");
+    VJ.tip.bind(c, itemTip(it));
+    return c;
+  }
+  function genLabel(poem, g) {
+    const ch = genChar(poem, g);
+    return lang === "zh" ? t("gen", { g: genNo(g) }) + (ch ? "" : "") : t("gen", { g: genNo(g) });
+  }
+  function legend() {
+    if (!gates.status) return null;
+    const l = h("div", "legend");
+    l.innerHTML = `<span>${t("legend")}</span>` + stNames.map((n, i) => `<span><i class="mk m${i}"></i>${esc(n)}</span>`).join("");
+    return l;
+  }
+
+  /* wide pedigree chart: HTML cards over an SVG of elbow connectors */
+  const CW = 148, CH = 92, GX = 14, GY = 38, PAD = 14, GUT = 78;
+  function wideTree(fm) {
+    const root = fm.nodes[0];
+    let slot = 0;
+    (function place(n) {
+      if (!n.kids.length) { n.x = slot++; return; }
+      n.kids.forEach(place);
+      n.x = (n.kids[0].x + n.kids[n.kids.length - 1].x) / 2;
+    })(root);
+    const W = GUT + PAD * 2 + Math.max(1, slot) * (CW + GX) - GX, Hh = PAD * 2 + fm.depth * (CH + GY) - GY;
+    const tw = h("div", "tw"), inn = h("div", "tw-in");
+    inn.style.width = W + "px"; inn.style.height = Hh + "px";
+    const cv = h("div", "cv"); inn.appendChild(cv);
+    const s = VJ.svg(cv, W, Hh);
+    const px = n => GUT + PAD + n.x * (CW + GX), py = n => PAD + n.depth * (CH + GY);
+    for (let g = 0; g < fm.depth; g++) {
+      const y = py({ depth: g });
+      VJ.el("path", { class: "row", d: `M${GUT - 4},${y + CH / 2}H${W - 6}` }, s);
+      const gl = h("div", "gl", `${esc(genLabel(fm.poem, g + 1))}${genChar(fm.poem, g + 1) ? `<small>${esc(genChar(fm.poem, g + 1))}</small>` : ""}`);
+      gl.style.top = y + CH / 2 - 14 + "px"; inn.appendChild(gl);
+    }
+    fm.nodes.forEach(n => {
+      if (!n.parent) return;
+      const x1 = px(n.parent) + CW / 2, y1 = py(n.parent) + CH, x2 = px(n) + CW / 2, y2 = py(n), my = y1 + GY / 2;
+      VJ.el("path", { class: "el", d: `M${x1},${y1}V${my}H${x2}V${y2}` }, s);
+    });
+    fm.nodes.forEach(n => {
+      const c = cardEl(n.it, { founder: !n.parent });
+      c.style.left = px(n) + "px"; c.style.top = py(n) + "px"; c.style.width = CW + "px"; c.style.height = CH + "px";
+      inn.appendChild(c);
+    });
+    tw.appendChild(inn);
+    return tw;
+  }
+  /* phone variant: indented outline */
+  function narrowTree(fm) {
+    const box = h("div", "tn");
+    const CAP = 5;
+    function node(n, level) {
+      const li = h("li");
+      li.appendChild(cardEl(n.it, { founder: !n.parent, gen: genLabel(fm.poem, n.depth + 1) }));
+      let after = [];
+      if (n.kids.length) {
+        if (level < CAP) { const ul = h("ul"); n.kids.forEach(k => node(k, level + 1).forEach(e => ul.appendChild(e))); li.appendChild(ul); }
+        else n.kids.forEach(k => (after = after.concat(node(k, level))));
+      }
+      return [li].concat(after);
+    }
+    const ul = h("ul"); node(fm.nodes[0], 0).forEach(e => ul.appendChild(e)); box.appendChild(ul);
+    return box;
+  }
+
+  /* ---------- short: one overview chart, each family (or provisional room) a node under the root ---------- */
+  function clanTree(nodes, bigName) {
+    const box = h("div", "ct"), cv = h("div", "cv"), nd = h("div", "ctn");
+    box.appendChild(cv); box.appendChild(nd);
+    const maxN = Math.max(...nodes.map(n => n.n));
+    const root = h("div", "ct-root", `<span class="r1">${esc(lang === "zh" ? t("rootZ") : t("rootZ"))}</span><span class="r2"><b>${agg.n}</b> ${esc(t("nodeN"))}</span>`);
+    nd.appendChild(root);
+    const els = nodes.map(n => {
+      const e = h("div", "ct-n" + (n.name === bigName ? " top" : ""),
+        `<div class="c1"><span class="cn">${esc(n.label)}</span>${n.name === bigName ? `<span class="bd">${esc(t("big"))}</span>` : ""}</div>` +
+        `<div class="c2"><b>${n.n}</b> ${esc(t("nodeN"))}</div>` +
+        `<div class="c3">${esc(t("nodeFounder", { name: n.founder }))}</div>` +
+        `<div class="c4">${esc(n.span)}</div><i class="bar"><u style="width:${Math.max(6, Math.round(n.n / maxN * 100))}%"></u></i>`);
+      VJ.tip.bind(e, `<b>${esc(n.label)}</b>　<span class="m">${n.n} ${esc(t("nodeN"))}</span><br>${esc(t("nodeFounder", { name: n.founder }))}<br><span class="m">${esc(n.span)}</span>`);
+      nd.appendChild(e); return e;
+    });
+    function draw() {
+      const W = box.clientWidth; if (!W) return;
+      const RW = 168, RH = 52, NH = 112, STEM = 30, RG = 34, G = 12, L = 10;
+      const mob = W < 520, minW = mob ? 140 : 168;
+      const cols = Math.max(1, Math.min(nodes.length, Math.floor((W - L + G) / (minW + G))));
+      const nw = Math.min(230, (W - L - G * (cols - 1)) / cols);
+      const rows = Math.ceil(nodes.length / cols);
+      const y0 = RH + STEM;
+      const H = y0 + rows * NH + (rows - 1) * RG;
+      box.style.height = H + "px";
+      cv.innerHTML = "";
+      const s = VJ.svg(cv, W, H);
+      const cx = i => L + (i % cols) * (nw + G) + nw / 2;
+      const rowLast = r => Math.min(nodes.length, (r + 1) * cols) - 1;
+      const rcx = (cx(0) + cx(rowLast(0))) / 2;
+      root.style.width = RW + "px"; root.style.height = RH + "px"; root.style.left = Math.max(0, Math.min(W - RW, rcx - RW / 2)) + "px"; root.style.top = "0px";
+      VJ.el("path", { class: "ln2", d: `M${rcx},${RH}V${y0 - STEM / 2}` }, s);
+      els.forEach((e, i) => {
+        const r = Math.floor(i / cols), top = y0 + r * (NH + RG);
+        e.style.width = nw + "px"; e.style.height = NH + "px"; e.style.left = cx(i) - nw / 2 + "px"; e.style.top = top + "px";
+        VJ.el("path", { class: "ln2", d: `M${cx(i)},${top - STEM / 2}V${top}` }, s);
+      });
+      for (let r = 0; r < rows; r++) {
+        const by = y0 + r * (NH + RG) - STEM / 2;
+        const a = rows > 1 ? 3 : cx(0), b = Math.max(cx(rowLast(r)), r === 0 ? rcx : 0);
+        VJ.el("path", { class: "ln2", d: `M${a},${by}H${b}` }, s);
+      }
+      if (rows > 1) VJ.el("path", { class: "ln2", d: `M3,${y0 - STEM / 2}V${y0 + (rows - 1) * (NH + RG) - STEM / 2}` }, s);
+      nodes.forEach((n, i) => { if (n.name === bigName) VJ.el("circle", { cx: cx(i), cy: y0 - STEM / 2, r: 4, fill: "var(--seal)" }, s); });
+      VJ.el("circle", { cx: rcx, cy: RH, r: 3.5, fill: "var(--seal)" }, s);
+    }
+    draw(); addEventListener("resize", draw);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+    return box;
+  }
+  const span = its => `${VJ.fmtDate(its[0].date, "dot")} – ${VJ.fmtDate(its[its.length - 1].date, "dot")}`;
+
+  /* ---------- cover ---------- */
+  const titleTxt = small ? t("titleSmall") : t("title");
+  document.title = titleTxt;
+  const cover = h("header", "cover");
+  const tag = h("div", "tag");
+  tag.innerHTML = `<h1 class="title">${esc(titleTxt)}</h1><div class="seal" aria-hidden="true">${lang === "zh" ? t("sealZ") : "VI<br>BE"}</div>`;
+  cover.appendChild(tag);
+  const words = h("div", "words");
+  words.innerHTML = `<div class="kicker">${esc(t("kicker"))}</div><p class="sub">${esc(t("sub", { s: subj, n: agg.n }))}</p><p class="byl">${esc(t("byl", { to: fmtD(agg.to) }))}</p>`;
+  cover.appendChild(words);
+  app.appendChild(cover);
+  if (!full || agg.stage !== "C") {
+    const msg = agg.stage === "A" ? t("bannerA") : agg.stage === "B" ? t("bannerB", { k: agg.scanned, n: agg.n }) : t("bannerFew");
+    app.appendChild(h("div", "banner", `<b>${t("revise")}</b>${esc(msg)}`));
+  }
+
+  /* ---------- preface ---------- */
+  {
+    const s = h("section"); s.id = "s-preface";
+    s.appendChild(h("h2", "sec", esc(t("sPreface"))));
+    const big = full ? agg.fams.slice().sort((a, b) => b.items.length - a.items.length)[0] : null;
+    const def = [t("pf1", { s: subj, a: fmtD(agg.first), b: fmtD(agg.to), n: agg.n, full, f: agg.fams.length, g: maxGen, k: kin.length, lost: agg.ruins.length })];
+    if (big && !SHORT) def.push(t("pf2", { name: big.name, n: big.items.length, a: fmtD(big.items[0].date), b: fmtD(big.items[big.items.length - 1].date) }));
+    def.push(small ? t("pf3s") : t("pf3"));
+    let paras = VJ.text("preface", SHORT ? [def[0]] : def);
+    if (typeof paras === "string") paras = paras.split(/\n+/).filter(Boolean);
+    if (SHORT) paras = [clip(paras.join(" "))];
+    const wrap = h("div", "pref");
+    const long = SHORT || paras.join("").length > 330;
+    if (long) wrap.classList.add("h");
+    const pbox = h("div", "pref-box"), txt = h("div", "pref-txt");
+    txt.innerHTML = paras.map(p => `<p>${esc(p)}</p>`).join("");
+    pbox.appendChild(txt); wrap.appendChild(pbox);
+    wrap.appendChild(h("div", "pref-sign", esc(t("sign", { d: fmtD(agg.to) }))));
+    s.appendChild(wrap); app.appendChild(s);
+  }
+
+  /* ---------- overview ---------- */
+  {
+    const s = h("section"); s.id = "s-overview";
+    s.appendChild(h("h2", "sec", esc(small ? t("sOverviewSmall") : t("sOverview"))));
+    const wheres = []; items.forEach(i => { const w = i.where || "—"; if (!wheres.includes(w)) wheres.push(w); });
+    const big = full ? agg.fams.slice().sort((a, b) => b.items.length - a.items.length)[0] : null;
+    const cells = [
+      [t("lFound"), `<div class="v d">${esc(fmtD(agg.first))}</div>`, t("subFound", { name: items[0] ? items[0].name : "—" })],
+      full ? [t("lBranch"), `<div class="v">${agg.fams.length}<small>${t("uBranch")}</small></div>`, t("subBranch", { name: big.name })]
+        : [t("lProvBranch"), `<div class="v">${wheres.length}<small>${t("uRoom")}</small></div>`, t("subProv")],
+      full ? [t("lGen"), `<div class="v">${maxGen}<small>${t("uGen")}</small></div>`, t("subGen")]
+        : [t("lGen"), `<div class="v">—</div>`, `${t("lPending")} · ${t("subPending")}`],
+      [t("lMember"), `<div class="v">${agg.n}<small>${t("uMember")}</small></div>`, t("subMember")],
+    ];
+    if (full) cells.push([t("lKin"), `<div class="v">${kin.length}<small>${t("uKin")}</small></div>`, t("subKin")]);
+    const st = h("div", "stats" + (cells.length === 4 ? " n4" : "") + (SHORT ? " cp" : ""));
+    st.innerHTML = cells.map(c => `<div class="stat"><div class="l">${esc(c[0])}</div>${c[1]}${SHORT ? "" : `<div class="s">${esc(c[2])}</div>`}</div>`).join("");
+    s.appendChild(st); app.appendChild(s);
+  }
+
+  /* ---------- pedigrees / provisional ---------- */
+  const groupsOf = () => {
+    const groups = [];
+    items.forEach(i => { const w = i.where || "—"; let g = groups.find(x => x.w === w); if (!g) groups.push((g = { w, items: [] })); g.items.push(i); });
+    return groups;
+  };
+  if (full) {
+    const s = h("section"); s.id = "s-tree";
+    const hints = [];
+    function famBlock(fm, k) {
+      const f = fm.f, blk = h("div", "fam");
+      blk.appendChild(h("div", "fam-h", `<span class="nm">${esc(t("famTitle", { name: f.name }))}</span><span class="sb">${esc(t("famSub", { no: lang === "zh" ? numZh(k + 1) : k + 1, n: f.items.length }))}</span>`));
+      const body = h("div", "fam-b");
+      if (fm.poem.length) body.appendChild(h("p", "poem", `${esc(t("poem"))}<b>${esc(lang === "zh" ? fm.poem.join("") : "")}</b>${lang === "zh" ? "" : esc(fm.poem.join(" · "))}`));
+      const wt = wideTree(fm); body.appendChild(wt);
+      const hint = h("p", "hint", esc(t("scrollHint"))); hint.hidden = true; body.appendChild(hint); hints.push([wt, hint]);
+      body.appendChild(narrowTree(fm));
+      blk.appendChild(body); return blk;
+    }
+    if (SHORT) {
+      s.appendChild(h("h2", "sec", esc(t("sClan"))));
+      const order = fams.map((fm, k) => ({ fm, k })).sort((a, b) => b.fm.f.items.length - a.fm.f.items.length || a.k - b.k);
+      const nodes = fams.map(fm => ({ name: fm.f.name, label: t("nodeName", { name: fm.f.name }), n: fm.f.items.length, founder: fm.f.items[0].name, span: span(fm.f.items) }));
+      s.appendChild(clanTree(nodes, order[0].fm.f.name));
+      const top = order.slice(0, order.length > 1 && order[0].fm.f.items.length + order[1].fm.f.items.length <= 7 ? 2 : 1).sort((a, b) => a.k - b.k);
+      s.appendChild(h("h2", "sec sec2", esc(t("sPedTop"))));
+      const lg = legend(); if (lg) s.appendChild(lg);
+      top.forEach(o => s.appendChild(famBlock(o.fm, o.k)));
+      if (fams.length > top.length) s.appendChild(h("p", "omit", esc(t("omit", { n: fams.length - top.length }))));
+    } else {
+      s.appendChild(h("h2", "sec", esc(t("sTree"))));
+      const lg = legend(); if (lg) s.appendChild(lg);
+      fams.forEach((fm, k) => s.appendChild(famBlock(fm, k)));
+    }
+    app.appendChild(s);
+    const upd = () => hints.forEach(([w, hh]) => (hh.hidden = !(w.scrollWidth > w.clientWidth + 2)));
+    upd(); addEventListener("resize", upd);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(upd);
+  } else if (SHORT) {
+    const s = h("section"); s.id = "s-prov";
+    s.appendChild(h("h2", "sec", esc(t("sProv"))));
+    const groups = groupsOf();
+    const bigG = groups.slice().sort((a, b) => b.items.length - a.items.length)[0];
+    s.appendChild(clanTree(groups.map(g => ({ name: g.w, label: t("nodeRoom", { name: g.w }), n: g.items.length, founder: g.items[0].name, span: span(g.items) })), bigG.w));
+    s.appendChild(h("p", "omit", esc(t("omitRoom", { n: groups.length }))));
+    app.appendChild(s);
+  } else {
+    const s = h("section"); s.id = "s-prov";
+    s.appendChild(h("h2", "sec", esc(t("sProv"))));
+    const groups = groupsOf();
+    s.appendChild(h("p", "lead", esc(t("provLead", { k: groups.length }))));
+    const lg = legend(); if (lg) s.appendChild(lg);
+    groups.forEach(g => {
+      const box = h("div", "grp");
+      box.appendChild(h("h3", "", `${esc(t("room", { name: g.w }))}<small>${esc(t("grpSub", { n: g.items.length }))}</small>`));
+      const gr = h("div", "grid"); g.items.forEach((it, k) => gr.appendChild(cardEl(it, { flat: true, founder: k === 0 })));
+      box.appendChild(gr); s.appendChild(box);
+    });
+    app.appendChild(s);
+  }
+
+  /* ---------- unregistered kin ---------- */
+  if (full && kin.length && SHORT) {
+    app.appendChild(h("p", "one", `<span class="mk mx"></span>${esc(t("kinOne", { n: kin.length }))}`));
+  } else if (full && kin.length) {
+    const s = h("section"); s.id = "s-kin";
+    s.appendChild(h("h2", "sec", esc(t("sKin"))));
+    s.appendChild(h("p", "lead", esc(t("kinLead", { n: kin.length }))));
+    const groups = agg.cats.map(c => ({ name: c.name, items: kin.filter(i => i.cat === c.id) }));
+    const known = new Set(agg.cats.map(c => c.id));
+    groups.push({ name: t("uncat"), items: kin.filter(i => i.cat == null || !known.has(i.cat)) });
+    groups.filter(g => g.items.length).forEach(g => {
+      const box = h("div", "grp");
+      box.appendChild(h("h3", "", `${esc(g.name)}<small>${esc(t("grpSub", { n: g.items.length }))}</small>`));
+      const gr = h("div", "grid"); g.items.forEach(it => gr.appendChild(cardEl(it, { flat: true })));
+      box.appendChild(gr); s.appendChild(box);
+    });
+    app.appendChild(s);
+  }
+
+  /* ---------- lost lineages ---------- */
+  if (gates.ruins && SHORT) {
+    const sep = lang === "zh" ? "、" : ", ";
+    app.appendChild(h("p", "one lost1", `<span class="mk m0"></span><span class="tx">${esc(t("lostOne", { n: agg.ruins.length, names: agg.ruins.slice(0, 4).join(sep) + (agg.ruins.length > 4 ? t("lostEtc") : "") }))}</span>`));
+  } else if (gates.ruins) {
+    const s = h("section"); s.id = "s-lost";
+    s.appendChild(h("h2", "sec", esc(t("sLost"))));
+    s.appendChild(h("p", "lead", esc(t("lostLead"))));
+    s.appendChild(h("div", "lost", agg.ruins.map(r => `<span>${esc(r)}</span>`).join("")));
+    app.appendChild(s);
+  }
+
+  /* ---------- footnote ---------- */
+  {
+    const f = h("footer");
+    f.innerHTML = SHORT ? `<p class="note">${esc(t("shortFooter", { to: fmtD(agg.to) }))}</p>` : `<p class="note"><b>${esc(t("noteH"))}</b>　${esc(t("noteRule"))}</p><p class="note">${esc(t("footer", { to: fmtD(agg.to) }))}</p>`;
+    app.appendChild(f);
+  }
+
+  /* ---------- thread stitching on the spine ---------- */
+  function stitch() {
+    const box = document.getElementById("stitch"), H = box.parentNode.offsetHeight;
+    const n = Math.max(4, Math.round(H / 420));
+    let html = "<u></u>";
+    for (let k = 0; k < n; k++) {
+      const y = Math.round(((k + 0.5) * H) / n);
+      html += `<i style="top:${y - 22}px"></i><i style="top:${y + 20}px"></i><b style="position:absolute;right:7px;top:${y - 3}px;width:6px;height:6px;border-radius:50%;background:#0d1730"></b>`;
+    }
+    box.innerHTML = html;
+  }
+  stitch(); addEventListener("load", stitch);
+  let rt, lastW = innerWidth;
+  addEventListener("resize", () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(stitch, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(stitch);
+})();
+</script>
+</body>
+</html>

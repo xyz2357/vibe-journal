@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The VIBE Awards</title>
+<!--
+  Style: awards (an award-ceremony night: curtains, spotlight, nominees, a winner and a speech per award).
+  Text slots (all optional, each has a data-driven default):
+    opening   string               host's opening line under the title
+    speeches  {awardKey: string}   acceptance speech per award. Keys: worker, chatter, veteran, newcomer,
+                                   marathon, busiest, owl, cat_<categoryId>, sequel, lifetime, shipped
+    closing   string               closing line at the bottom
+  Winners are shown by default; the "replay" button veils them again and each card can be opened by click/tap.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<!--VJ:HEAD-->
+<style>
+/* 版式：深色夜场 + 金色。所有颜色都写死，不跟系统深浅色走。 */
+:root {
+  --night: #120d0c; --stage: #1c1513; --card: #241b18; --card-2: #2c211d; --line: #4a3a2e;
+  --ink: #f6ecd9; --ink-2: #cdbfa6; --muted: #9a8b75;
+  --gold: #e7b74a; --gold-hi: #fbe39a; --gold-lo: #a97a1e; --velvet: #8c1a2b; --velvet-lo: #5a0f1c; --velvet-hi: #b3283c;
+  --vj-tip-bg: #2c211d; --vj-tip-fg: #f6ecd9; --vj-tip-border: #4a3a2e;
+  --f-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, "Times New Roman", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { color-scheme: dark; }
+body { margin: 0; background: var(--night); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.7; overflow-x: hidden; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 16px 64px; }
+
+/* ---------- 舞台 ---------- */
+.stagehead { position: relative; margin: 0 -16px; padding: 56px 16px 40px; text-align: center; overflow: hidden; background: linear-gradient(#0b0807, #1c1513 70%, var(--night)); isolation: isolate; }
+.curtain { position: absolute; top: 0; bottom: 0; width: 17%; z-index: -1;
+  background: repeating-linear-gradient(90deg, var(--velvet-lo) 0, var(--velvet) 14px, var(--velvet-hi) 22px, var(--velvet) 30px, var(--velvet-lo) 44px); }
+.curtain.l { left: 0; border-bottom-right-radius: 60% 22%; box-shadow: 8px 0 24px rgba(0,0,0,.6); }
+.curtain.r { right: 0; border-bottom-left-radius: 60% 22%; box-shadow: -8px 0 24px rgba(0,0,0,.6); }
+.valance { position: absolute; top: 0; left: 0; right: 0; height: 22px; z-index: -1; background: linear-gradient(var(--velvet-lo), var(--velvet)); border-bottom: 3px solid var(--gold-lo); }
+.beam { position: absolute; top: 0; width: 38%; height: 100%; z-index: -1; opacity: .5; transform-origin: 50% 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(251,227,154,.55), rgba(251,227,154,0) 85%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
+.beam.a { left: 14%; animation: sway 9s ease-in-out infinite alternate; }
+.beam.b { right: 14%; animation: sway 11s ease-in-out infinite alternate-reverse; }
+@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.bulbs { display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; }
+.bulbs i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 8px var(--gold); animation: blink 2.4s infinite; }
+.bulbs i:nth-child(even) { animation-delay: 1.2s; }
+@keyframes blink { 50% { opacity: .35; } }
+.presents { font-size: 12.5px; letter-spacing: .32em; color: var(--gold); text-transform: uppercase; margin: 0 0 6px; }
+h1 { margin: 0; font-family: var(--f-display); font-weight: 900; line-height: 1.12; font-size: clamp(34px, 8.4vw, 68px); text-wrap: balance; color: var(--gold-hi);
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold) 55%, var(--gold-lo)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.sub { margin: 12px auto 0; max-width: 560px; color: var(--ink-2); font-size: 15px; }
+.opening { margin: 18px auto 0; max-width: 600px; font-family: var(--f-display); font-weight: 600; font-size: 16px; line-height: 1.9; color: var(--ink); background: rgba(18,13,12,.62); border-radius: 8px; padding: 10px 14px; }
+.tonight { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 26px; margin: 22px auto 0; }
+.tonight div { text-align: center; background: rgba(18,13,12,.62); border-radius: 8px; padding: 4px 14px; }
+.tonight b { display: block; font-family: var(--f-display); font-size: 26px; color: var(--gold); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tonight span { font-size: 12.5px; color: var(--ink-2); }
+.replay { margin-top: 20px; font: inherit; font-size: 13.5px; color: var(--gold-hi); background: rgba(18,13,12,.7); border: 1px solid var(--gold-lo); border-radius: 999px; padding: 6px 16px; cursor: pointer; }
+.replay:hover { background: var(--gold-lo); color: var(--night); }
+.replay:focus-visible, .env:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.banner { margin: 18px 0 0; padding: 9px 14px; border: 1px dashed var(--gold-lo); color: var(--gold-hi); font-size: 13.5px; border-radius: 6px; background: rgba(231,183,74,.06); }
+
+/* ---------- 幕 ---------- */
+.act { margin-top: 44px; }
+.act > h2 { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; font-family: var(--f-display); font-weight: 900; font-size: 20px; color: var(--gold); letter-spacing: .06em; }
+.act > h2::before, .act > h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-lo)); }
+.act > h2::after { background: linear-gradient(270deg, transparent, var(--gold-lo)); }
+.act > h2 span { text-align: center; text-wrap: balance; }
+.cards { display: grid; gap: 18px; }
+
+/* ---------- 奖项卡 ---------- */
+.card { position: relative; min-width: 0; background: linear-gradient(180deg, var(--card-2), var(--card)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi), var(--gold-lo)); }
+.card header { padding: 18px 20px 4px; }
+.card h3 { margin: 0; font-family: var(--f-display); font-weight: 900; font-size: 22px; line-height: 1.3; color: var(--gold-hi); text-wrap: balance; }
+.card .crit { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.tag { display: inline-block; vertical-align: 2px; margin-left: 8px; font-family: var(--f-body); font-weight: 500; font-size: 11.5px; letter-spacing: .06em; color: var(--night); background: var(--gold); border-radius: 3px; padding: 0 7px; }
+.body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 8px 24px; padding: 12px 20px 20px; align-items: start; }
+@media (max-width: 720px) { .body { grid-template-columns: minmax(0, 1fr); } }
+
+.winner { position: relative; min-width: 0; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 14px; align-items: start; }
+.winner .cup { width: 56px; height: 70px; filter: drop-shadow(0 0 10px rgba(231,183,74,.45)); }
+.winner .and { font-size: 12px; letter-spacing: .22em; color: var(--gold); margin: 2px 0 0; }
+.winner .wn { font-family: var(--f-display); font-weight: 900; font-size: clamp(22px, 5vw, 28px); line-height: 1.25; margin: 0; overflow-wrap: anywhere; color: var(--ink); }
+.winner .wl { margin: 2px 0 0; font-size: 13.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.winner .wv { margin: 4px 0 0; font-family: var(--f-display); font-weight: 600; font-size: 15px; color: var(--gold); overflow-wrap: anywhere; }
+.speech { grid-column: 1 / -1; margin: 10px 0 0; padding: 10px 14px; border-left: 3px solid var(--gold-lo); background: rgba(231,183,74,.07); border-radius: 0 6px 6px 0; font-size: 14.5px; color: var(--ink); line-height: 1.8; overflow-wrap: anywhere; }
+.speech small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+
+.noms { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.noms .hd { font-size: 12px; letter-spacing: .2em; color: var(--muted); padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.noms li:not(.hd) { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 8px 0 6px; border-bottom: 1px solid rgba(74,58,46,.6); position: relative; }
+.noms .rk { font-family: var(--f-display); font-weight: 900; color: var(--muted); font-size: 14px; }
+.noms .nm { min-width: 0; font-weight: 500; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.noms .ns { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.noms .nv { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.noms .bar { grid-column: 2 / -1; height: 4px; border-radius: 2px; background: rgba(205,191,166,.14); overflow: hidden; }
+.noms .bar i { display: block; height: 100%; background: var(--line); border-radius: 2px; }
+.card:not(.veiled) .noms li.w .rk { color: var(--gold); }
+.card:not(.veiled) .noms li.w .nm { color: var(--gold-hi); }
+.card:not(.veiled) .noms li.w .nv { color: var(--gold); }
+.card:not(.veiled) .noms li.w .bar i { background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
+
+/* 蒙住 / 揭晓 */
+.env { display: none; }
+.card.veiled .winner > *:not(.env) { visibility: hidden; }
+.card.veiled .speech { display: none; }
+.card.veiled .env { display: flex; position: absolute; inset: 0; align-items: center; justify-content: center; font: inherit; font-family: var(--f-display); font-weight: 900; font-size: 16px; color: var(--night);
+  background: linear-gradient(135deg, var(--gold-hi), var(--gold)); border: 0; border-radius: 8px; cursor: pointer; min-height: 70px; }
+.card.veiled .noms li.w .nm::after { content: ""; }
+.card.opened .winner { animation: pop .7s ease-out; }
+@keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.lock { border-style: dashed; background: transparent; }
+.lock::before { display: none; }
+.lock p { margin: 0; padding: 18px 20px; color: var(--ink-2); font-size: 14.5px; }
+.lock ul { list-style: none; margin: 0; padding: 0 20px 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.lock li { border: 1px dashed var(--line); border-radius: 999px; padding: 1px 12px; font-size: 13px; color: var(--muted); }
+.thanks { margin-top: 52px; text-align: center; }
+.thanks p { margin: 0 auto; max-width: 600px; font-family: var(--f-display); font-weight: 600; font-size: 17px; line-height: 1.9; color: var(--ink); text-wrap: pretty; }
+.thanks .cup { width: 44px; height: 55px; margin-bottom: 8px; }
+footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); text-align: center; }
+.empty { text-align: center; color: var(--ink-2); padding: 40px 0; }
+@media (prefers-reduced-motion: reduce) {
+  .beam, .bulbs i, .card.opened .winner { animation: none !important; }
+}
+@media print { .replay { display: none; } .card { break-inside: avoid; } .card.veiled .winner > * { visibility: visible !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gold-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe39a"/><stop offset=".5" stop-color="#e7b74a"/><stop offset="1" stop-color="#a97a1e"/></linearGradient>
+    <symbol id="cup" viewBox="0 0 56 70">
+      <path d="M14 4h28v20c0 10-6 17-14 17S14 34 14 24z" fill="url(#gold-g)"/>
+      <path d="M14 9H5c0 12 4 18 11 20M42 9h9c0 12-4 18-11 20" fill="none" stroke="#e7b74a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M25 41h6v10h-6z" fill="#e7b74a"/>
+      <path d="M17 51h22l3 8H14z" fill="url(#gold-g)"/>
+      <rect x="11" y="59" width="34" height="8" rx="2" fill="#a97a1e"/>
+      <path d="M28 12l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="#fff3c4" opacity=".85"/>
+    </symbol>
+  </defs>
+</svg>
+<div class="wrap" id="app"></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, items, data, lang, P, DAY, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      title: v => `第 ${v.no} 届 VIBE 颁奖典礼`, presents: "今夜星光 · 只为你的点子", pageTitle: v => `第 ${v.no} 届 VIBE 颁奖典礼`,
+      sub: v => `${v.subject}的作品，${v.from} 至 ${v.to}`,
+      opening: v => `欢迎来到颁奖现场。今晚有 ${v.n} 位提名者（全部来自${v.roots}），共 ${v.k} 个奖项，每个奖项公布提名名单、得主和获奖感言。`,
+      tNom: "提名者", tAwards: "奖项", tCommits: "次提交",
+      replay: "重播揭晓", revealAll: "全部揭晓", open: "点击揭晓得主",
+      bannerA: "预览：还在评审。今晚先颁发用数字就能算出的奖，分类奖项稍后补发。",
+      act1: "第一幕 · 数据说话", act2: "第二幕 · 门类大奖", act3: "第三幕 · 特别荣誉",
+      lockedP: "评委还在看作品。门类、完成度和家族判定完成之后，下面这些奖项会补发：",
+      lockBest: "各门类最佳", lockSeq: "最佳续作", lockLife: "终身成就奖", lockShip: "最佳上线奖",
+      and: "获奖者是", nominees: "提名名单", uncontested: "无人竞争", uncDesc: "唯一提名者，轻松拿奖",
+      pending: "鉴定中",
+      u_commits: "次提交", u_prompts: "条输入", u_days: "天", u_members: "个成员", u_items: "个项目", u_times: v => `${v.n} 次${v.src === "commits" ? "提交" : "输入"}`,
+      // awards
+      a_worker: "最勤奋奖", c_worker: "提交次数最多的项目",
+      a_chatter: "话痨奖", c_chatter: "敲给 AI 的输入最多的项目",
+      a_veteran: "元老奖", c_veteran: "出生最早的项目",
+      a_newcomer: "最佳新人奖", c_newcomer: "出生最晚的项目",
+      a_marathon: "马拉松奖", c_marathon: "从开工到最后一次动静，跨度最长",
+      a_busiest: "最热闹的一天", c_busiest: "一天之内开了最多新坑",
+      a_owl: "夜猫子奖", c_owl: "凌晨 0–5 点最活跃的钟点",
+      a_cat: v => `最佳${v.cat}`, c_cat: v => `「${v.cat}」门类里，先看完成度，再看提交次数`,
+      a_sequel: "最佳续作奖", c_sequel: "后来才出生的家族成员，先看完成度，再看提交次数",
+      a_lifetime: "终身成就奖", c_lifetime: "最大的家族，奖杯颁给始祖",
+      a_shipped: "最佳上线奖", c_shipped: "已上线的项目，按提交次数排",
+      sequelOf: v => `续「${v.first}」`, famOf: v => `${v.fam}家族`, founder: v => `始祖：${v.name}`,
+      nItems: v => `当天 ${v.n} 个：${v.names}`, more: v => `等 ${v.k} 个`, sep: "、",
+      born: v => `${v.d}出生`, lastSeen: v => `最后一次动静 ${v.d}`,
+      spanVal: v => `${v.n} 天`, hour: h => h === 0 ? "午夜 0 点" : `凌晨 ${h} 点`,
+      speechBy: v => `${v.name} 的获奖感言`,
+      // default speeches
+      s_worker: v => `感谢 Claude，感谢每一次「再改一点点」。${v.n} 次提交，次次都算数。`,
+      s_chatter: v => `一共敲了 ${v.n} 条输入。我话多，但每一句都是为了让它跑起来。`,
+      s_veteran: v => `${v.d}，一切从这里开始。后来的项目，都算我的晚辈。`,
+      s_newcomer: v => `我是 ${v.d} 才来的，请前辈们多关照，别把我卷没了。`,
+      s_marathon: v => `从 ${v.a} 到 ${v.b}，一共 ${v.n} 天。感谢 Claude 没有嫌我烦。`,
+      s_busiest: v => `${v.d}那天一口气开了 ${v.n} 个坑。感谢当天的自己，也感谢第二天来收拾的自己。`,
+      s_owl: v => `感谢${v.hour}。白天想不出来的东西，到那个点总会冒出来。`,
+      s_cat: v => `「${v.cat}」这一行，我接下了。感谢每一个陪我熬过半成品阶段的夜晚。`,
+      s_sequel: v => `我是「${v.first}」的续作。续作好不好，全看有没有吃够前作的亏。`,
+      s_lifetime: v => `「${v.fam}」从 ${v.d} 开始，已经长出 ${v.n} 个成员。感谢每一个愿意被接着做的点子。`,
+      s_shipped: () => "我走到了上线这一步。感谢 Claude，也感谢每次发布前多看的那一眼。",
+      s_unc: "无人竞争，也是一种实力。",
+      closing: v => `感谢 ${v.n} 个点子${v.commits ? `、${v.commits} 次提交` : ""}，感谢 Claude，感谢熬过的每一个夜。明年颁奖礼，我们再见。`,
+      footer: v => `数据截至 ${v.to}。奖项全由统计与评委主观判定得出，不接受申诉。`,
+      none: "数据不足，今晚没有可颁发的奖项。",
+    },
+    en: {
+      title: v => `The ${v.ord} VIBE Awards`, presents: "Tonight, in the spotlight: your ideas", pageTitle: v => `The ${v.ord} VIBE Awards`,
+      sub: v => `${v.subject}: the work of ${v.from} to ${v.to}`,
+      opening: v => `Welcome to the ceremony. ${v.n} nominees tonight, all from ${v.roots}, across ${v.k} awards. Each one gets a shortlist, a winner and a speech.`,
+      tNom: "Nominees", tAwards: "Awards", tCommits: "Commits",
+      replay: "Replay the reveals", revealAll: "Reveal all", open: "Tap to reveal the winner",
+      bannerA: "Preview: the judges are still reading. Awards that can be counted are given tonight; category awards follow.",
+      act1: "Act I · The numbers speak", act2: "Act II · The category awards", act3: "Act III · Special honours",
+      lockedP: "The judges are still reading. Once projects are sorted by category, status and family, these will be handed out:",
+      lockBest: "Best of each category", lockSeq: "Best Sequel", lockLife: "Lifetime Achievement", lockShip: "Best Shipped",
+      and: "AND THE WINNER IS", nominees: "NOMINEES", uncontested: "Uncontested", uncDesc: "the only nominee, an easy win",
+      pending: "judging",
+      u_commits: "commits", u_prompts: "prompts", u_days: "days", u_members: "members", u_items: "projects", u_times: v => `${v.n} ${v.src === "commits" ? "commits" : "prompts"}`,
+      a_worker: "Hardest Worker", c_worker: "Most commits",
+      a_chatter: "Chatterbox", c_chatter: "Most prompts typed to the AI",
+      a_veteran: "Veteran", c_veteran: "Earliest project",
+      a_newcomer: "Best Newcomer", c_newcomer: "Latest project",
+      a_marathon: "Marathon", c_marathon: "Longest stretch from start to last activity",
+      a_busiest: "Busiest Day", c_busiest: "Most new projects begun in a single day",
+      a_owl: "Night Owl Award", c_owl: "The busiest hour between midnight and 5 a.m.",
+      a_cat: v => `Best ${v.cat}`, c_cat: v => `Within "${v.cat}": status first, then commits`,
+      a_sequel: "Best Sequel", c_sequel: "Family members born later; status first, then commits",
+      a_lifetime: "Lifetime Achievement", c_lifetime: "The largest family; the trophy goes to its founder",
+      a_shipped: "Best Shipped", c_shipped: "Shipped projects, ranked by commits",
+      sequelOf: v => `Sequel to ${v.first}`, famOf: v => `The ${v.fam} family`, founder: v => `Founder: ${v.name}`,
+      nItems: v => `${v.n} that day: ${v.names}`, more: v => `and ${v.k} more`, sep: ", ",
+      born: v => `Born ${v.d}`, lastSeen: v => `Last seen ${v.d}`,
+      spanVal: v => `${v.n} days`, hour: h => h === 0 ? "midnight" : `${h} a.m.`,
+      speechBy: v => `Acceptance speech, ${v.name}`,
+      s_worker: v => `Thank you Claude, and thank you to every "just one more tweak". ${v.n} commits, and each one counted.`,
+      s_chatter: v => `${v.n} prompts typed. I talk a lot, but every sentence was to make it run.`,
+      s_veteran: v => `It all started on ${v.d}. Everything that came after is my junior.`,
+      s_newcomer: v => `I only arrived on ${v.d}. Seniors, please be gentle with me.`,
+      s_marathon: v => `From ${v.a} to ${v.b}, ${v.n} days. Thank you Claude for never finding me annoying.`,
+      s_busiest: v => `On ${v.d} we opened ${v.n} projects at once. Thanks to that day's me, and to the next day's me who cleaned up.`,
+      s_owl: v => `Thank you, ${v.hour}. What I can't think of by day always shows up then.`,
+      s_cat: v => `I'll take the "${v.cat}" crown. Thanks to every night that carried me through the half-finished stage.`,
+      s_sequel: v => `I'm the sequel to ${v.first}. A sequel is only as good as the mistakes it learned from.`,
+      s_lifetime: v => `The ${v.fam} family began on ${v.d} and now has ${v.n} members. Thank you to every idea that agreed to be continued.`,
+      s_shipped: () => "I made it all the way to shipped. Thank you Claude, and thank you to the last look before every release.",
+      s_unc: "No competition is also a kind of strength.",
+      closing: v => `Thank you to ${v.n} ideas${v.commits ? `, ${v.commits} commits` : ""}, to Claude, and to every late night. See you at next year's ceremony.`,
+      footer: v => `Data through ${v.to}. Winners come from counting and the judges' taste. No appeals.`,
+      none: "Not enough data: no awards tonight.",
+    },
+  });
+
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+  const app = document.getElementById("app");
+  const meta = data.meta || {};
+  const no = (meta.issue && meta.issue.no) || 1;
+  const ord = n => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+  const subject = meta.subject || (lang === "en" ? "you" : "你");
+  document.title = t("pageTitle", { no, ord: ord(no) });
+
+  const stNames = data.status_names || [];
+  const stName = i => (i != null && stNames[i]) ? stNames[i] : null;
+  const LIM = agg.n < 10 ? 3 : 5;
+  const dayDiff = (a, b) => Math.round((P(b) - P(a)) / DAY);
+  const dateS = d => VJ.fmtDate(d);
+  const nameOf = i => i.name || i.id;
+  const sg = (n, a, b) => (n === 1 ? a : b);
+
+  /* ---------- awards ---------- */
+  // nominee: {name, sub, val, score, bar}  (bar: number to scale, or null)
+  function itemNom(i, score, val, sub) {
+    return { name: nameOf(i), sub: sub != null ? sub : (i.line || ""), val, score, bar: score };
+  }
+  const withSt = i => (i.st == null ? -1 : i.st);
+  const byStThenCommits = (a, b) => withSt(b) - withSt(a) || (b.commits || 0) - (a.commits || 0) || (b.prompts || 0) - (a.prompts || 0);
+  const commitsVal = i => {
+    const parts = [];
+    if (i.commits) parts.push(`${num(i.commits)} ${t("u_commits")}`);
+    const s = stName(i.st);
+    if (s) parts.push(s);
+    return parts.join(" · ") || t("pending");
+  };
+  const awards = [];
+  function add(a) {
+    a.noms = a.noms.slice(0, LIM);
+    if (!a.noms.length) return;
+    a.unc = a.noms.length === 1;
+    awards.push(a);
+  }
+
+  // ---- act 1: script data
+  const gitItems = items.filter(i => (i.commits || 0) > 0);
+  add({ key: "worker", act: 1, name: t("a_worker"), crit: t("c_worker"), vars: null,
+    noms: gitItems.slice().sort((a, b) => b.commits - a.commits).map(i => itemNom(i, i.commits, `${num(i.commits)} ${t("u_commits")}`)),
+    speechVars: w => ({ n: num(w.raw.commits) }), raw: gitItems.slice().sort((a, b) => b.commits - a.commits) });
+
+  const talkItems = items.filter(i => (i.prompts || 0) > 0).sort((a, b) => b.prompts - a.prompts);
+  add({ key: "chatter", act: 1, name: t("a_chatter"), crit: t("c_chatter"), raw: talkItems,
+    noms: talkItems.map(i => itemNom(i, i.prompts, `${num(i.prompts)} ${t("u_prompts")}`)),
+    speechVars: w => ({ n: num(w.raw.prompts) }) });
+
+  if (agg.n >= 2) {
+    const early = items.slice();   // already sorted by date, id
+    add({ key: "veteran", act: 1, name: t("a_veteran"), crit: t("c_veteran"), raw: early,
+      noms: early.map(i => itemNom(i, null, dateS(i.date))), speechVars: w => ({ d: dateS(w.raw.date) }) });
+    const late = items.slice().reverse().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    add({ key: "newcomer", act: 1, name: t("a_newcomer"), crit: t("c_newcomer"), raw: late,
+      noms: late.map(i => itemNom(i, null, dateS(i.date))), speechVars: w => ({ d: dateS(w.raw.date) }) });
+  }
+
+  const span = i => (i.last && i.date ? Math.max(0, dayDiff(i.date, i.last)) : 0);
+  const longItems = items.filter(i => span(i) > 0).sort((a, b) => span(b) - span(a));
+  add({ key: "marathon", act: 1, name: t("a_marathon"), crit: t("c_marathon"), raw: longItems,
+    noms: longItems.map(i => itemNom(i, span(i), t("spanVal", { n: num(span(i)) }), `${VJ.fmtDate(i.date, "short")} → ${VJ.fmtDate(i.last, "short")}`)),
+    speechVars: w => ({ a: dateS(w.raw.date), b: dateS(w.raw.last), n: num(span(w.raw)) }) });
+
+  const days = Object.entries(agg.byDay).filter(e => e[1].length >= 2)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  add({ key: "busiest", act: 1, name: t("a_busiest"), crit: t("c_busiest"), raw: days,
+    noms: days.map(([d, its]) => {
+      const shown = its.slice(0, 3).map(nameOf).join(t("sep")), rest = its.length - 3;
+      return { name: dateS(d), sub: shown + (rest > 0 ? t("sep") + t("more", { k: rest }) : ""), val: `${its.length} ${t("u_items")}`, score: its.length, bar: its.length };
+    }),
+    speechVars: w => ({ d: dateS(w.raw[0]), n: w.raw[1].length }) });
+
+  if (agg.heat && agg.heat.lateNight > 0) {
+    const hrs = agg.heat.byHour.slice(0, 5).map((c, h) => ({ h, c })).filter(x => x.c > 0).sort((a, b) => b.c - a.c || a.h - b.h);
+    add({ key: "owl", act: 1, name: t("a_owl"), crit: t("c_owl"), raw: hrs,
+      noms: hrs.map(x => ({ name: t("hour", x.h), sub: "", val: t("u_times", { n: num(x.c), src: agg.heat.source }), score: x.c, bar: x.c })),
+      speechVars: w => ({ hour: t("hour", w.raw.h) }) });
+  }
+
+  // ---- act 2 / 3: needs stage C
+  if (agg.classified) {
+    agg.cats.slice(0, 5).forEach(c => {
+      if (!c.items.length) return;
+      const r = c.items.slice().sort(byStThenCommits);
+      add({ key: "cat_" + c.id, act: 2, name: t("a_cat", { cat: c.name }), crit: t("c_cat", { cat: c.name }), raw: r,
+        noms: r.map(i => itemNom(i, i.commits || 0, commitsVal(i))), speechVars: () => ({ cat: c.name }) });
+    });
+  }
+  if (agg.fams.length) {
+    const seq = [];
+    agg.fams.forEach(f => f.items.slice(1).forEach(i => seq.push({ i, first: f.items[0] })));
+    seq.sort((a, b) => byStThenCommits(a.i, b.i));
+    add({ key: "sequel", act: 3, name: t("a_sequel"), crit: t("c_sequel"), raw: seq,
+      noms: seq.map(s => itemNom(s.i, s.i.commits || 0, commitsVal(s.i), t("sequelOf", { first: nameOf(s.first) }))),
+      speechVars: w => ({ first: nameOf(w.raw.first) }) });
+    const fl = agg.fams.slice().sort((a, b) => b.items.length - a.items.length || a.items[0].date.localeCompare(b.items[0].date));
+    add({ key: "lifetime", act: 3, name: t("a_lifetime"), crit: t("c_lifetime"), raw: fl,
+      noms: fl.map(f => ({ name: f.name, sub: t("founder", { name: nameOf(f.items[0]) }), val: `${f.items.length} ${t("u_members")}`, score: f.items.length, bar: f.items.length })),
+      winName: w => nameOf(w.raw.items[0]), winSub: w => t("famOf", { fam: w.raw.name }),
+      speechVars: w => ({ fam: w.raw.name, d: dateS(w.raw.items[0].date), n: w.raw.items.length }) });
+  }
+  if (agg.hasStatus) {
+    const sh = items.filter(i => i.st === 3).sort((a, b) => (b.commits || 0) - (a.commits || 0) || (b.prompts || 0) - (a.prompts || 0));
+    add({ key: "shipped", act: 3, name: t("a_shipped"), crit: t("c_shipped"), raw: sh,
+      noms: sh.map(i => itemNom(i, i.commits || 0, commitsVal(i))), speechVars: () => ({}) });
+  }
+
+  /* ---------- rendering ---------- */
+  const barMax = a => Math.max(...a.noms.map(n => n.bar || 0), 0);
+  function speechOf(a, w) {
+    const slot = VJ.text("speeches", null);
+    const custom = slot && typeof slot === "object" ? slot[a.key] : null;
+    let v = a.speechVars ? a.speechVars({ raw: a.raw[0] }) : {};
+    const sk = a.key.startsWith("cat_") ? "s_cat" : "s_" + a.key;
+    let s = custom != null && String(custom).trim() ? String(custom) : t(sk, v);
+    if (!custom && a.unc) s = t("s_unc") + (lang === "en" ? " " : "") + s;
+    return s;
+  }
+  function card(a, idx) {
+    const first = a.noms[0];
+    const winName = a.winName ? a.winName({ raw: a.raw[0] }) : first.name;
+    const winSub = a.winSub ? a.winSub({ raw: a.raw[0] }) : first.sub;
+    const bm = barMax(a);
+    const lis = a.noms.map((n, k) => `<li class="${k === 0 ? "w" : ""}"><span class="rk">${k + 1}</span><span class="nm">${esc(n.name)}${n.sub ? `<span class="ns" title="${esc(n.sub)}">${esc(n.sub)}</span>` : ""}</span><span class="nv">${esc(n.val)}</span>${bm > 0 && n.bar > 0 ? `<span class="bar"><i style="width:${Math.max(4, Math.round(n.bar / bm * 100))}%"></i></span>` : ""}</li>`).join("");
+    return `<article class="card" id="aw-${esc(a.key)}">
+      <header><h3>${esc(a.name)}${a.unc ? `<span class="tag" title="${esc(t("uncDesc"))}">${esc(t("uncontested"))}</span>` : ""}</h3><p class="crit">${esc(a.crit)}</p></header>
+      <div class="body">
+        <div class="winner">
+          <svg class="cup" aria-hidden="true"><use href="#cup"/></svg>
+          <div><p class="and">${esc(t("and"))}</p><p class="wn">${esc(winName)}</p>${winSub ? `<p class="wl">${esc(winSub)}</p>` : ""}<p class="wv">${esc(first.val)}</p></div>
+          <button class="env" type="button">${esc(t("open"))}</button>
+          <p class="speech">${esc(speechOf(a))}<small>${esc(t("speechBy", { name: winName }))}</small></p>
+        </div>
+        <ol class="noms"><li class="hd">${esc(t("nominees"))}</li>${lis}</ol>
+      </div></article>`;
+  }
+
+  function render() {
+    const root = (meta.roots && meta.roots.length ? meta.roots : []).join(lang === "en" ? ", " : "、");
+    const rootsTxt = root || (lang === "en" ? "your folders" : "你的文件夹");
+    const k = awards.length;
+    let h = `<div class="stagehead"><div class="valance"></div><div class="curtain l"></div><div class="curtain r"></div><div class="beam a"></div><div class="beam b"></div>
+      <div class="bulbs" aria-hidden="true">${"<i></i>".repeat(9)}</div>
+      <p class="presents">${esc(t("presents"))}</p>
+      <h1>${esc(t("title", { no, ord: ord(no) }))}</h1>
+      <p class="sub">${esc(t("sub", { subject, from: VJ.fmtDate(agg.first), to: VJ.fmtDate(agg.to) }))}</p>`;
+    if (k) {
+      const opening = VJ.text("opening", t("opening", { n: agg.n, roots: rootsTxt, k }));
+      h += `<p class="opening">${esc(opening)}</p>
+      <div class="tonight"><div><b>${num(agg.n)}</b><span>${esc(t("tNom"))}</span></div><div><b>${num(k)}</b><span>${esc(t("tAwards"))}</span></div>${agg.commits ? `<div><b>${num(agg.commits)}</b><span>${esc(t("tCommits"))}</span></div>` : ""}</div>
+      <button class="replay" type="button" id="replay">${esc(t("replay"))}</button>`;
+    }
+    h += `</div>`;
+    if (!agg.classified) h += `<div class="banner">${esc(t("bannerA"))}</div>`;
+    if (!k) h += `<p class="empty">${esc(t("none"))}</p>`;
+
+    const acts = [[1, "act1"], [2, "act2"], [3, "act3"]];
+    let n = 0;
+    acts.forEach(([a, key]) => {
+      const list = awards.filter(x => x.act === a);
+      if (!list.length) return;
+      h += `<section class="act"><h2><span>${esc(t(key))}</span></h2><div class="cards">${list.map(x => card(x, n++)).join("")}</div></section>`;
+    });
+    if (!agg.classified && k) {
+      h += `<section class="act"><h2><span>${esc(t("act2"))}</span></h2><div class="card lock"><p>${esc(t("lockedP"))}</p><ul><li>${esc(t("lockBest"))}</li><li>${esc(t("lockSeq"))}</li><li>${esc(t("lockLife"))}</li><li>${esc(t("lockShip"))}</li></ul></div></section>`;
+    }
+    if (k) {
+      const closing = VJ.text("closing", t("closing", { n: num(agg.n), commits: agg.commits ? num(agg.commits) : "" }));
+      h += `<div class="thanks"><svg class="cup" aria-hidden="true"><use href="#cup"/></svg><p>${esc(closing)}</p></div>`;
+    }
+    h += `<footer>${esc(t("footer", { to: VJ.fmtDate(agg.to) }))}</footer>`;
+    app.innerHTML = h;
+
+    const cards = [...app.querySelectorAll(".card:not(.lock)")];
+    const btn = document.getElementById("replay");
+    let veiled = false;
+    const setVeil = on => {
+      veiled = on;
+      cards.forEach(c => { c.classList.toggle("veiled", on); c.classList.remove("opened"); });
+      if (btn) btn.textContent = t(on ? "revealAll" : "replay");
+    };
+    if (btn) btn.addEventListener("click", () => setVeil(!veiled));
+    cards.forEach(c => {
+      const b = c.querySelector(".env");
+      if (b) b.addEventListener("click", () => { c.classList.remove("veiled"); c.classList.add("opened"); });
+    });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

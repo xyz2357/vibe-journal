@@ -1,0 +1,23 @@
+{
+  "id": "receipt",
+  "order": 9,
+  "stage": "A",
+  "name": {
+    "zh": "购物小票",
+    "en": "Receipt"
+  },
+  "desc": {
+    "zh": "VIBE 便利店小票：每个项目一行，按提交数计价，没用 git 的算赠品，附夜猫折扣和条形码。",
+    "en": "A convenience-store receipt: one line per project priced by commits, free gifts, night-owl discounts and a barcode."
+  },
+  "slots": [
+    "footer"
+  ],
+  "fit": [
+    "small",
+    "medium"
+  ],
+  "kind": "overview",
+  "density": "text",
+  "art": "ok"
+}

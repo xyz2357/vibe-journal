@@ -1,0 +1,25 @@
+# 原型里全是作者本人的真实项目数据，不能进仓库
+_prototype/
+# 每次运行的工作目录和生成结果，里面是真实数据
+work/
+out/
+*.pdf
+__pycache__/
+# 样稿里贴的是真实数据
+mock/
+# 写的是作者自己的情况，不是给使用者看的
+CLAUDE.md
+CLAUDE.local.md
+DESIGN.md
+# 每周周报：接在作者自己电脑上的别的工具里
+weekly/
+scripts/weekly.py
+scripts/netease.py
+tests/test_weekly*.py
+tests/test_netease.py
+# 别的
+node_modules/
+.env*
+!.env.example
+*.tmp
+.DS_Store

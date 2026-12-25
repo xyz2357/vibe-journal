@@ -1,0 +1,26 @@
+{
+  "id": "journal",
+  "order": 1,
+  "stage": "A",
+  "name": {
+    "zh": "期刊",
+    "en": "Journal"
+  },
+  "desc": {
+    "zh": "仿学术期刊：摘要、图表、利益冲突声明。",
+    "en": "A mock academic journal: abstract, figures, conflict-of-interest statement."
+  },
+  "slots": [
+    "abstract",
+    "intro",
+    "stories",
+    "conclusion"
+  ],
+  "fit": [
+    "medium",
+    "large"
+  ],
+  "kind": "report",
+  "density": "mixed",
+  "art": "ok"
+}

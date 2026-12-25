@@ -1,0 +1,24 @@
+{
+  "id": "wrapped",
+  "order": 2,
+  "stage": "A",
+  "name": {
+    "zh": "年度回顾",
+    "en": "Wrapped"
+  },
+  "desc": {
+    "zh": "仿音乐年度总结：手机宽的整屏竖卡，一张卡一个大数字，往下滑着看。",
+    "en": "A year-end-recap style story: tall phone-width cards, one big number per card, swipe down."
+  },
+  "slots": [
+    "persona"
+  ],
+  "fit": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "kind": "overview",
+  "density": "mixed",
+  "art": "ok"
+}

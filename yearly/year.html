@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>年度报告</title>
+<meta name="claude:search" content="一年用 Claude 做东西的回顾，像音乐软件的年度听歌报告：一屏一句，点一下翻页，讲第一句话、说得最多的一天、每天的日历、做了多少项目，最后一张可以存成图的海报。底色从深夜慢慢变成黎明。年度报告、年终总结、year in review、wrapped。">
+<!-- 一屏一句、点一下翻页，最后一张海报；每一屏和海报都能存成图。
+     scripts/year.py 把这一年的数据和封面填进下面脚本里的占位那行。
+     底色从半夜慢慢走到天亮：--p 是翻到哪了（0 到 1），存出来的图也带着它。
+     发布成 Artifact 时声明 {downloads: true}：在 claude.ai 里存图走平台的保存，拿不到就把图铺在页面上（长按或右键保存）。 -->
+<style>
+:root {
+  --night: #0b0d1c; --ink: #f4efe6; --dim: rgba(244, 239, 230, .74); --faint: rgba(244, 239, 230, .16); --card: rgba(10, 10, 26, .34);
+  --red: #ff6a5c; --warm: #ffcf9e; --aside: #93d8c5; --bar: rgba(244, 239, 230, .26);
+  --sans: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --serif: Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: #05050b; color: var(--ink); font: 16px/1.6 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* 天色：夜在下，黎明在上，按 --p 透出来 */
+.yr { position: relative; overflow: hidden; isolation: isolate; color: var(--ink); font: 16px/1.6 var(--sans); --p: 0;
+  background: radial-gradient(120% 70% at 80% 0%, #25204a 0%, transparent 60%), radial-gradient(90% 60% at 0% 100%, #2c1530 0%, transparent 65%), var(--night); }
+.yr::before { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; opacity: var(--p); transition: opacity 1.1s ease;
+  background: linear-gradient(180deg, #161d42 0%, #37305f 38%, #7a4468 66%, #c96f5c 88%, #f0a86c 100%); }
+.yr::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: calc(.6 - var(--p) * .55); transition: opacity 1.1s ease;
+  background-image: radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 72% 9%, #fff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 88% 34%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 33% 41%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 54% 72%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 8% 66%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 91% 81%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 44% 12%, #fff 50%, transparent 51%); }
+
+.stage { height: 100%; width: 100%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (min-width: 600px) and (min-height: 640px) {
+  .stage { width: 430px; height: min(900px, calc(100% - 48px)); margin: 24px auto 0; border-radius: 28px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 30px 80px rgba(0, 0, 0, .6); }
+}
+.prog { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); left: 14px; right: 14px; z-index: 4; display: flex; gap: 3px; pointer-events: none; }
+.prog i { flex: 1; height: 2px; border-radius: 2px; background: rgba(244, 239, 230, .2); transition: background .4s; }
+.prog i.on { background: rgba(244, 239, 230, .85); }
+.top { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 0; right: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 10px 16px 0 22px; pointer-events: none; }
+.brand { font-size: 12px; letter-spacing: .14em; color: var(--dim); white-space: nowrap; }
+.save { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--faint); background: var(--card); font-size: 13px; }
+.save svg { width: 15px; height: 15px; }
+.save:disabled { opacity: .6; cursor: default; }
+.save:focus-visible, .go:focus-visible, .btns button:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+
+.pg { position: absolute; inset: 0; padding: 88px 28px 84px; display: flex; flex-direction: column; justify-content: center; gap: 13px;
+  opacity: 0; transform: translateY(28px); pointer-events: none; transition: opacity .5s ease, transform .5s ease; }
+.pg.on { opacity: 1; transform: none; pointer-events: auto; }
+.pg.up { transform: translateY(-28px); }
+.ln { margin: 0; font-size: 18px; line-height: 1.65; text-wrap: pretty; opacity: 0; transform: translateY(10px);
+  transition: opacity .8s ease, transform .8s ease; transition-delay: calc(var(--i, 0) * .5s + .2s); }
+.pg.on .ln { opacity: 1; transform: none; }
+.pg.all .ln { transition-delay: 0s; }
+.when { font-size: 14px; letter-spacing: .08em; color: var(--dim); }
+.num { font-size: 80px; font-weight: 200; line-height: 1; letter-spacing: -.02em; color: var(--red); font-variant-numeric: tabular-nums; }
+.num small { font-size: 18px; font-weight: 400; color: var(--ink); margin-left: 8px; letter-spacing: 0; }
+.huge { font-family: var(--serif); font-weight: 600; font-size: 104px; line-height: 1.12; color: var(--red); letter-spacing: .04em; }
+.clock { font-size: 54px; font-weight: 200; line-height: 1.1; }
+.pg b { color: var(--red); font-weight: 600; }
+.p { color: var(--warm); font-weight: 600; }
+q { display: block; font-family: var(--serif); font-size: 18px; line-height: 1.75; padding-left: 14px; border-left: 2px solid var(--red); quotes: "「" "」"; overflow-wrap: anywhere; }
+.sm { font-size: 14.5px; color: var(--dim); }
+.title { font-family: var(--serif); font-size: 42px; font-weight: 600; line-height: 1.25; letter-spacing: .04em; }
+.aside { color: var(--aside); font-size: 15.5px; margin-left: -.5em; }
+.me { align-self: flex-end; max-width: 90%; padding: 10px 15px; border-radius: 18px 18px 4px 18px; font-size: 16px;
+  background: rgba(255, 207, 158, .13); border: 1px solid rgba(255, 207, 158, .28); overflow-wrap: anywhere; }
+.go { margin-top: 18px; padding: 12px 32px; border-radius: 999px; border: 0; background: var(--red); color: #1a0d12; font-weight: 600; font-size: 16px; cursor: pointer; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tags span { font-size: 14px; padding: 3px 12px; border-radius: 999px; border: 1px solid rgba(244, 239, 230, .3); }
+.hint { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); margin: 0; text-align: center; font-size: 12px; color: var(--ink); opacity: .8; letter-spacing: .1em; pointer-events: none; }
+.hint::before { content: ""; display: block; width: 11px; height: 11px; margin: 0 auto 6px; border-left: 1.5px solid currentColor; border-top: 1.5px solid currentColor; transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) { .hint::before { animation: bob 1.6s ease-in-out infinite; } }
+@keyframes bob { 50% { translate: 0 -6px; } }
+
+/* 十二个月 */
+.months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; align-items: end; height: 150px; }
+.months div { display: grid; gap: 5px; justify-items: center; align-content: end; height: 100%; }
+.months i { width: 100%; border-radius: 3px 3px 0 0; background: var(--bar); min-height: 2px; }
+.months .hi i { background: var(--red); }
+.months em { font-style: normal; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.months .hi em { color: var(--ink); }
+
+/* 一年的日历：一行一个月 */
+.cal { display: grid; gap: 3px; }
+.cal div { display: grid; grid-template-columns: 20px repeat(31, 1fr); gap: 2px; align-items: center; }
+.cal em { font-style: normal; font-size: 10px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.cal i { aspect-ratio: 1; border-radius: 2px; background: rgba(244, 239, 230, .08); }
+.cal i.x { background: none; }
+.cal i.l1 { background: rgba(255, 106, 92, .32); } .cal i.l2 { background: rgba(255, 106, 92, .58); }
+.cal i.l3 { background: #ff6a5c; } .cal i.l4 { background: #ffcf9e; }
+
+.rows { display: grid; gap: 11px; }
+.rows .r { display: grid; grid-template-columns: 84px 1fr 34px; gap: 10px; align-items: center; font-size: 14.5px; }
+.rows .r span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 13.5px; }
+.rows .t { height: 10px; border-radius: 5px; background: rgba(244, 239, 230, .1); overflow: hidden; }
+.rows .t i { display: block; height: 100%; border-radius: 5px; background: var(--red); }
+.rows .d { position: relative; height: 12px; }
+.rows .d::before { content: ""; position: absolute; top: 5.5px; height: 1px; left: var(--a); right: calc(100% - var(--b)); background: rgba(255, 207, 158, .4); }
+.rows .d i { position: absolute; top: 1.5px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--warm); opacity: .82; }
+.axis { display: grid; grid-template-columns: 84px 1fr 34px; gap: 10px; font-size: 11px; color: var(--dim); }
+.axis span:nth-child(2) { display: flex; justify-content: space-between; }
+.dial { width: min(100%, 290px); margin: 0 auto; display: block; }
+.dial text { fill: rgba(244, 239, 230, .64); font: 11px var(--sans); }
+
+/* 封面 */
+.bg { position: absolute; inset: 0; z-index: -1; opacity: .3; -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 34%, transparent 70%, #000 100%); mask-image: linear-gradient(180deg, #000 0%, transparent 34%, transparent 70%, #000 100%); }
+.wall { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.wall .c { display: grid; gap: 7px; align-content: start; }
+.wall figure { margin: 0; }
+.wall img { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 7px; background: #1a1c30; }
+.wall figcaption { font-size: 11px; line-height: 1.3; color: var(--ink); padding: 3px 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg.walls { justify-content: flex-start; padding: 84px 14px 66px; gap: 10px; }
+.pg.walls > .ln:not(.win) { padding: 0 14px; }
+.win { flex: 1; min-height: 0; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 5%, #000 84%, transparent 98%); mask-image: linear-gradient(180deg, transparent 0, #000 5%, #000 84%, transparent 98%); }
+@media (prefers-reduced-motion: no-preference) {
+  .on .win .c { animation: drift var(--t, 60s) linear infinite alternate; }
+  .on .win .c:nth-child(2) { animation-direction: alternate-reverse; }
+}
+@keyframes drift { to { transform: translateY(var(--dy, -40%)); } }
+@media (prefers-reduced-motion: reduce) { .pg, .ln, .yr::before, .yr::after { transition: none; } .win { overflow-y: auto; } }
+
+/* 海报 */
+.at-last .top, .at-last .prog { display: none; }
+.pg.last { justify-content: flex-start; overflow-y: auto; padding: 26px 18px 28px; touch-action: pan-y; cursor: auto; scrollbar-width: none; }
+.pg.last::-webkit-scrollbar { display: none; }
+.poster { display: grid; gap: 11px; }
+.mast { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; }
+.mast b { font-size: 14px; letter-spacing: .14em; color: var(--ink); }
+.mast span { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.lead { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: end; padding: 6px 2px 4px; }
+.lead .w { font-family: var(--serif); font-weight: 600; font-size: 82px; line-height: 1; color: var(--red); }
+.lead small { display: block; font-size: 13px; color: var(--dim); }
+.lead p { margin: 2px 0 0; font-size: 15px; line-height: 1.5; }
+.card { background: var(--card); border: 1px solid var(--faint); border-radius: 16px; padding: 13px 15px; display: grid; gap: 7px; min-width: 0; align-content: start; }
+.card h5 { margin: 0; font-size: 12px; font-weight: 500; color: var(--dim); letter-spacing: .06em; }
+.three, .two { display: grid; gap: 9px; grid-template-columns: repeat(3, 1fr); }
+.three .card { padding: 12px; }
+.two { grid-template-columns: 1fr 1fr; }
+.t2 { font-size: 25px; font-weight: 300; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.t2 small { font-size: 12.5px; margin-left: 3px; color: var(--dim); }
+.d2 { font-size: 12.5px; color: var(--dim); line-height: 1.5; }
+.card q { font-size: 15px; line-height: 1.65; padding-left: 10px; }
+.label { font-family: var(--serif); font-weight: 600; font-size: 40px; line-height: 1.2; color: var(--red); letter-spacing: .02em; }
+.card .label { font-size: 27px; color: var(--warm); }
+ol.songs { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+ol.songs li { display: flex; gap: 10px; align-items: baseline; font-size: 14.5px; }
+ol.songs i { font-style: normal; width: 1.2em; flex: none; color: var(--red); font-variant-numeric: tabular-nums; }
+ol.songs span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+ol.songs small { flex: none; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.strip img { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 5px; }
+/* 同一份数据做的别的风格，挂在海报下面，不进存出来的图 */
+.again { margin-top: 26px; display: grid; gap: 10px; }
+.again h4 { margin: 0; font-size: 15px; font-weight: 500; }
+.again div { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.again a { color: inherit; text-decoration: none; font-size: 14px; display: grid; gap: 5px; border-radius: 10px; }
+.again a:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
+.again img { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 10px; border: 1px solid var(--faint); }
+.foot { margin: 0; padding: 0 4px; font-size: 12px; line-height: 1.6; color: var(--ink); opacity: .78; }
+.btns { display: flex; gap: 10px; margin-top: 14px; }
+.btns button { flex: 1; min-height: 46px; border-radius: 999px; cursor: pointer; border: 1px solid rgba(244, 239, 230, .5); background: rgba(10, 10, 26, .3); font-size: 15px; }
+.btns .red { background: var(--red); border-color: var(--red); color: #1a0d12; font-weight: 600; }
+
+/* 存出来的图：一屏 390×780，海报按内容高度 */
+.shot { width: 390px; height: 780px; }
+.shot .top { top: 0; padding: 18px 22px 0; }
+.shot .pg, .shot .ln { opacity: 1; transform: none; transition: none; }
+.shot .pg { padding-top: 70px; padding-bottom: 50px; }
+.win.few { display: grid; align-content: center; -webkit-mask-image: none; mask-image: none; }      /* 十来张封面不用滚，摆在中间 */
+.shot .pg.walls { padding: 62px 14px 0; }
+.shot .c { animation: none !important; }
+.shot.tall { height: auto; padding: 26px 18px 26px; }
+.shot.yr::before, .shot.yr::after { transition: none; }
+.shotview { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: #05050b; }
+.shotview .bar { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; color: var(--dim); font-size: 13.5px; }
+.shotview .bar p { flex: 1; min-width: 0; margin: 0; }
+.shotview .bar button { min-height: 40px; padding: 0 16px; border: 1px solid var(--faint); border-radius: 10px; background: rgba(255, 255, 255, .07); cursor: pointer; }
+.shotview .sc { flex: 1; min-height: 0; overflow: auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.shotview img { display: block; width: min(100%, 390px); height: auto; margin: 0 auto; border-radius: 8px; }
+</style>
+
+<div class="stage yr" id="stage"></div>
+
+<script>
+const D = __DATA__;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const md = iso => iso.slice(5).replace("-", ".");
+const span = `${D.year}.${md(D.from)} — ${md(D.to)}`;
+const sum = a => a.reduce((x, y) => x + y, 0);
+const fmt = n => n.toLocaleString("en-US");
+function zhTime(hm) {
+  let [h, m] = hm.split(":").map(Number);
+  const part = h < 5 ? "凌晨" : h < 9 ? "早上" : h < 12 ? "上午" : h < 14 ? "中午" : h < 18 ? "下午" : "晚上";
+  if (h > 12) h -= 12;
+  return `${part} ${h}:${String(m).padStart(2, "0")}`;
+}
+const hourWord = h => (h < 5 ? "凌晨 " : h < 9 ? "早上 " : h < 12 ? "上午 " : h < 14 ? "中午 " : h < 18 ? "下午 " : "晚上 ") + (h > 12 ? h - 12 : h) + " 点";
+const L = (i, html, cls = "") => `<p class="ln ${cls}" style="--i:${i}">${html}</p>`;
+const Q = (i, text) => `<q class="ln" style="--i:${i}">${esc(text)}</q>`;
+const X = (i, html, cls = "") => `<div class="ln ${cls}" style="--i:${i}">${html}</div>`;
+const P = name => `<span class="p">${esc(name)}</span>`;
+const at = m => `${m.day} · ${zhTime(m.time)}`;
+
+/* ---------- 图 ---------- */
+const maxM = Math.max(...D.months.map(m => m.turns));
+const lastMonth = +D.to.slice(5, 7);
+const monthBars = () => `<div class="months">${D.months.slice(0, lastMonth).map((m, k) =>
+  `<div class="${m.turns === maxM ? "hi" : ""}"><i style="height:${Math.max(2, Math.round(m.turns / maxM * 118))}px"></i><em>${k + 1}</em></div>`).join("")}</div>`;
+// 亮度按这个人自己的多少分档：说话少的人，最忙的几天也该是亮的
+const busy = D.per_day.filter(Boolean).sort((a, b) => a - b), cut = q => busy[Math.min(busy.length - 1, Math.floor(busy.length * q))];
+const lv = n => n === 0 ? "" : n <= cut(.35) ? "l1" : n <= cut(.65) ? "l2" : n <= cut(.88) ? "l3" : "l4";
+function calendar() {
+  let k = 0, out = "";
+  for (let m = 0; m < 12; m++) {
+    const len = new Date(D.year, m + 1, 0).getDate();
+    let row = `<em>${m + 1}</em>`;
+    for (let d = 0; d < 31; d++) row += d < len ? `<i class="${k < D.per_day.length ? lv(D.per_day[k]) : "x"}"></i>` + (k++, "") : `<i class="x"></i>`;
+    out += `<div>${row}</div>`;
+  }
+  return `<div class="cal" role="img" aria-label="一年里每天说了多少">${out}</div>`;
+}
+const dayPos = iso => (Date.parse(iso) - Date.parse(D.year + "-01-01")) / 864e5 / 365 * 100;
+const kept = D.families;
+const longest = [...kept].sort((a, b) => (dayPos(b[1][b[1].length - 1][0]) - dayPos(b[1][0][0])) - (dayPos(a[1][a[1].length - 1][0]) - dayPos(a[1][0][0])))[0];
+const famRows = () => `<div class="rows">${kept.map(([f, v]) =>
+  `<div class="r"><span>${esc(f)}</span><span class="d" style="--a:${dayPos(v[0][0]).toFixed(1)}%;--b:${dayPos(v[v.length - 1][0]).toFixed(1)}%">${v.map(x => `<i style="left:${dayPos(x[0]).toFixed(1)}%"></i>`).join("")}</span><span>${v.length} 个</span></div>`).join("")}</div>
+  <div class="axis" style="margin-top:6px"><span></span><span><span>1 月</span><span>6 月</span><span>12 月</span></span><span></span></div>`;
+const catRows = () => `<div class="rows">${D.cats.map(([n, c]) =>
+  `<div class="r"><span>${esc(n)}</span><span class="t"><i style="width:${c / D.cats[0][1] * 100}%"></i></span><span>${c}</span></div>`).join("")}</div>`;
+const peak = D.hours.indexOf(Math.max(...D.hours)), quiet = D.hours.indexOf(Math.min(...D.hours)), never = D.hours.filter(n => !n).length;
+function dial() {
+  const top = Math.max(...D.hours), pt = (h, r) => { const a = h / 24 * 2 * Math.PI - Math.PI / 2; return [(150 + r * Math.cos(a)).toFixed(1), (150 + r * Math.sin(a)).toFixed(1)]; };
+  const bars = D.hours.map((n, h) => { const [x1, y1] = pt(h, 48), [x2, y2] = pt(h, 50 + n / top * 74);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${h === peak ? "#ff6a5c" : h < 5 ? "#93d8c5" : "rgba(244,239,230,.42)"}" stroke-width="9" stroke-linecap="round"/>`; }).join("");
+  const lab = [0, 6, 12, 18].map(h => { const [x, y] = pt(h, 142); return `<text x="${x}" y="${+y + 4}" text-anchor="middle">${h}</text>`; }).join("");
+  return `<svg class="dial" viewBox="0 0 300 300" role="img" aria-label="一天 24 小时各说了多少">${bars}${lab}</svg>`;
+}
+const front = [...(D.front || []).map(n => D.wall.find(w => w.name === n)).filter(Boolean), ...D.wall.filter(w => !(D.front || []).includes(w.name))];
+function wallCols(cap) {
+  const cols = [[], [], []];
+  // 开场的墙中间被遮住，好看的封面排在露出来的头三行和后几行
+  (cap ? D.wall : [...front.slice(0, 9), ...front.slice(12, 21), ...front.slice(9, 21)]).forEach((w, k) => cols[k % 3].push(w));
+  return `<div class="wall">${cols.map((c, j) => `<div class="c" style="--t:${46 + j * 9}s">${c.map(w =>
+    `<figure><img src="${w.src}" alt="${esc(w.name)}">${cap ? `<figcaption>${esc(w.name)}</figcaption>` : ""}</figure>`).join("")}</div>`).join("")}</div>`;
+}
+
+/* ---------- 每一屏 ---------- */
+// 说得最多的那天，抵得上年初几个月
+let beat = 0;
+for (let s = 0, k = 0; k < 12; k++) { s += D.months[k].turns; if (s >= D.top_day.turns) break; beat = k + 1; }
+const lateShare = D.turns / D.late;
+const one = Math.round(lateShare);
+
+const PAGES = [
+  ["开场", `${D.wall.length >= 9 ? `<div class="bg">${wallCols(false)}</div>` : ""}${L(0, span, "when")}${L(1, `你的 vibe<br>年度报告`, "title")}${L(2, "这一年，你和 Claude 一起做的事", "sm")}
+    <p class="ln" style="--i:3"><button class="go" type="button" data-next>点击开启</button></p>`],
+  ["第一句", `${L(0, at(D.first), "when")}${L(1, "今年你跟 Claude 说的第一件事")}${Q(2, D.first.said)}
+    ${D.first.project ? L(3, `说的是 ${P(D.first.project)}`) : ""}`],
+  D.silence && D.silence.days >= 14 && ["沉默", `${L(0, `${D.silence.a} — ${D.silence.b}`, "when")}${L(1, "然后你走了")}${L(2, `${D.silence.days}<small>天，一句话都没有</small>`, "num")}
+    ${L(3, "回来的第一句是")}${Q(4, D.silence.back.said)}${L(5, "（它没问你去哪了）", "aside")}`],
+  ["那一天", `${L(0, `${D.top_day.day} · ${D.top_day.weekday}`, "when")}${L(1, `那天你说了 <b>${D.top_day.turns}</b> 句`)}
+    ${L(2, beat >= 2 ? `比 1 月到 ${beat} 月加起来还多` : "一年里最多的一天")}${X(3, monthBars())}${L(4, "每个月说了多少句", "sm")}`],
+  ["总量", `${L(0, "这一年，你对 Claude 说了")}${L(1, `${fmt(D.turns)}<small>句话</small>`, "num")}${L(2, `${D.per_day.length} 天里，有 <b>${D.days}</b> 天你都来过`)}
+    ${D.note ? L(3, esc(D.note), "sm") : ""}`],
+  D.streak.days < 14 && D.days >= 14 && ["日历", `${L(0, "亮着的，是你来过的日子")}${X(1, calendar())}${L(2, "一行一个月，一格一天。越亮，那天说得越多", "sm")}
+    ${D.streak.days >= 3 ? L(3, `最长的一次，连着来了 <b>${D.streak.days}</b> 天`) : ""}`],
+  D.streak.days >= 14 && ["日历", `${L(0, `从 ${D.streak.a}${D.streak.open ? "到今天" : "起"}`)}${L(1, `${D.streak.days}<small>天，一天都没断</small>`, "num")}
+    ${X(2, calendar())}${L(3, "一行一个月，一格一天。越亮，那天说得越多", "sm")}`],
+  ["项目", `${L(0, "这一年，你动手做了")}${L(1, `${D.projects}<small>个项目</small>`, "num")}${X(2, catRows())}${L(3, D.born === D.projects ? "全是今年新开的" : `其中 ${D.born} 个是今年新开的`, "sm")}`],
+  D.births && D.births.n >= 3 && ["开坑", `${L(0, `${D.births.day} · ${D.births.weekday}`, "when")}${L(1, "一天之内，你开了")}${L(2, `${D.births.n}<small>个新项目</small>`, "num")}
+    <div class="ln tags" style="--i:3">${D.births.names.slice(0, 12).map(n => `<span>${esc(n)}</span>`).join("")}</div>
+    ${L(4, `整个 ${D.births.month} 月开了 ${D.months[D.births.month - 1].born} 个`, "sm")}`],
+  kept.length >= 2 && ["老念头", `${L(0, "有些念头，你一直没放下")}${X(1, famRows())}
+    ${L(2, `最久的是${P(longest[0])}：从${esc(longest[1][0][1])}，做到了${esc(longest[1][longest[1].length - 1][1])}`, "sm")}`],
+  D.fav && ["单曲循环", `${L(0, at(D.fav.first), "when")}${L(1, `你第一次说起 ${P(D.fav.name)}`)}${Q(2, D.fav.first.said)}
+    ${L(3, `前前后后 <b>${D.fav.days}</b> 天，说了 <b>${fmt(D.fav.turns)}</b> 句`)}${L(4, "它是你今年的单曲循环", "sm")}`],
+  D.latest && ["深夜", `${L(0, D.latest.day, "when")}${L(1, zhTime(D.latest.time), "clock")}${L(2, D.latest.project ? `你还在问 ${P(D.latest.project)}` : "你还没睡")}${Q(3, D.latest.said)}
+    ${L(4, `这一年有 <b>${fmt(D.late)}</b> 句话是凌晨说的${one >= 2 && one <= 9 ? `，差不多每${"一两三四五六七八九"[one - 1]}句就有一句` : ""}`)}`],
+  ["时段", `${L(0, "你最常在这个时候说话")}${L(1, hourWord(peak), "clock")}${X(2, dial())}${L(3, (never ? `有 ${never} 个钟点，你一句话也没说过` : `${hourWord(quiet)}最安静，一年只有 ${D.hours[quiet]} 句`) + `。绿的是凌晨`, "sm")}`],
+  D.phrases.length && ["口头禅", `${L(0, D.phrases[0][0].length === 1 ? "你整句只说一个字，也够用" : "你最常一整句只说")}${L(1, esc(D.phrases[0][0]), "huge")}${L(2, `<b>${D.phrases[0][1]}</b> 次`)}
+    ${D.phrases[1] ? L(3, `其次是${D.phrases.slice(1, 3).map(([w, n]) => `「${esc(w)}」${n} 次`).join("、")}`, "sm") : ""}`],
+  D.keyword && ["关键词", `${L(0, "你今年的关键词")}${L(1, esc(D.keyword.word), "huge")}${L(2, `<b>${fmt(D.keyword.n)}</b> 句话里都有它`)}${D.keyword.line ? L(3, esc(D.keyword.line).replace(/\n/g, "<br>"), "sm") : ""}`],
+  D.wall.length >= 9 && ["封面墙", `${L(0, "它们长这样")}${X(1, wallCols(true), D.wall.length <= 12 ? "win few" : "win")}`, "walls"],
+  D.done && ["做完的", `${L(0, `从 ${D.done.from}算起`)}${L(1, "做完、交到你手上的事")}${L(2, `${D.done.n}<small>件</small>`, "num")}
+    ${D.done.empty === 0 ? L(3, `<b>${D.done.nights}</b> 天，没有一天是空的`) : ""}${D.shipped ? L(4, `有 ${D.shipped} 个项目，现在就能点开`, "sm") : ""}`],
+  ["人格", `${L(0, "今年的你，是一位")}${L(1, esc(D.persona.name), "label")}${L(2, esc(D.persona.why), "sm")}`],
+  D.last && ["最后一句", `${L(0, at(D.last), "when")}${L(1, "到今天为止，你说的最后一句是")}${Q(2, D.last.said)}${L(3, "剩下的，明年再说")}`],
+].filter(Boolean);
+
+// 手写的几屏（stories.json）插到指定的那屏后面；跟现成的一屏同名就换掉它
+const KIND = { L: "", when: "when", sm: "sm", num: "num", title: "title", huge: "huge", A: "aside", clock: "clock" };
+for (const s of D.stories || []) {
+  const html = s.lines.map(([k, v], i) => k === "Q" ? Q(i, v) : k === "me" ? `<p class="ln me" style="--i:${i}">${esc(v)}</p>` : L(i, k === "A" ? `（${v}）` : v, KIND[k])).join("");
+  const own = PAGES.findIndex(p => p[0] === s.name);
+  if (own >= 0) { PAGES[own] = [s.name, html]; continue; }
+  const j = PAGES.findIndex(p => p[0] === s.after);
+  PAGES.splice(j < 0 ? PAGES.length : j + 1, 0, [s.name, html]);
+}
+
+function poster() {
+  const strip = D.wall.length >= 15 ? front.slice(0, 15) : [];
+  return `<div class="poster">
+    <div class="mast"><b>VIBE ${D.year}</b><span>${span}</span></div>
+    <div class="lead">${D.keyword ? `<span class="w">${esc(D.keyword.word)}</span><div><small>年度关键词</small><p>${fmt(D.keyword.n)} 句话里都有它<br>做了 ${D.projects} 个项目</p></div>`
+      : `<span class="w">${D.projects}</span><div><small>个项目</small><p>今年新开 ${D.born} 个</p></div>`}</div>
+    ${strip.length ? `<div class="strip">${strip.map(w => `<img src="${w.src}" alt="${esc(w.name)}">`).join("")}</div>` : ""}
+    <div class="three">
+      <div class="card"><h5>说了</h5><div class="t2">${fmt(D.turns)}<small>句</small></div></div>
+      <div class="card"><h5>来了</h5><div class="t2">${D.days}<small>天</small></div></div>
+      <div class="card"><h5>连着没断</h5><div class="t2">${D.streak.days}<small>天</small></div></div>
+    </div>
+    <div class="card"><h5>这一年</h5>${calendar()}</div>
+    <div class="card"><h5>年度歌单</h5><ol class="songs">${D.songs.slice(0, 7).map((s, k) => `<li><i>${k + 1}</i><span>${esc(s.name)}</span><small>${fmt(s.turns)} 句 · ${s.days} 天</small></li>`).join("")}</ol></div>
+    <div class="two">
+      ${D.latest ? `<div class="card"><h5>最晚的一次</h5><div class="t2">${D.latest.time}</div><div class="d2">${D.latest.day}，凌晨一共 ${fmt(D.late)} 句</div></div>` : ""}
+      ${D.done ? `<div class="card"><h5>做完交到手上</h5><div class="t2">${D.done.n}<small>件</small></div><div class="d2">从 ${D.done.from}算起，一共 ${D.done.nights} 天</div></div>`
+        : D.shipped ? `<div class="card"><h5>能点开的</h5><div class="t2">${D.shipped}<small>个</small></div></div>`
+        : D.silence && D.silence.days >= 14 ? `<div class="card"><h5>最长的沉默</h5><div class="t2">${D.silence.days}<small>天</small></div><div class="d2">${D.silence.b}回来的</div></div>`
+        : `<div class="card"><h5>做了</h5><div class="t2">${D.projects}<small>个项目</small></div></div>`}
+    </div>
+    <div class="card"><h5>今年的你</h5><span class="label">${esc(D.persona.name)}</span><span class="d2">${esc(D.persona.why)}</span></div>
+    <div class="card"><h5>第一件事</h5><q>${esc(D.first.said)}</q></div>
+    <p class="foot">${D.note ? "有些旧记录没留下来，句数只少不多。" : ""}项目的分类和完成度是 AI 粗判的。</p>
+  </div>`;
+}
+PAGES.push(["海报", `<div class="ln" style="--i:0">${poster()}</div>
+  <div class="ln btns" style="--i:1"><button class="red" type="button" data-save-poster>存海报</button><button type="button" data-restart>再看一遍</button></div>${(D.styles || []).length ? `
+  <div class="ln again" id="styles" style="--i:2"><h4>同一年，换个样子看</h4><div>${D.styles.map(s =>
+    `<a href="${esc(s.href)}">${s.src ? `<img src="${s.src}" alt="">` : ""}<span>${esc(s.name)}</span></a>`).join("")}</div></div>` : ""}`]);
+
+/* ---------- 翻页 ---------- */
+const stage = document.getElementById("stage"), last = PAGES.length - 1;
+const ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>`;
+stage.innerHTML = `<div class="prog" aria-hidden="true">${PAGES.slice(0, -1).map(() => "<i></i>").join("")}</div>
+  <div class="top"><span class="brand">VIBE ${D.year}</span><button class="save" type="button" data-save hidden>${ICON}<span>存这页</span></button></div>` +
+  PAGES.map(([, html, cls], i) => `<div class="pg ${cls || ""}${i === last ? " last" : ""}">${html}</div>`).join("") + `<p class="hint"></p>`;
+const pgs = [...stage.querySelectorAll(".pg")], hint = stage.querySelector(".hint"), saveBtn = stage.querySelector("[data-save]"), segs = [...stage.querySelectorAll(".prog i")];
+const light = i => Math.pow(i / last, 1.35);
+let cur = -1, shownAt = 0;
+function go(i) {
+  i = Math.max(0, Math.min(last, i));
+  if (i === cur) return;
+  pgs.forEach((p, j) => { p.classList.toggle("on", j === i); p.classList.toggle("up", j < i); p.classList.remove("all"); p.inert = j !== i; });
+  cur = i; shownAt = Date.now();
+  stage.style.setProperty("--p", light(i).toFixed(3));
+  segs.forEach((s, j) => s.classList.toggle("on", j <= i));
+  stage.classList.toggle("at-last", i === last);
+  saveBtn.hidden = i === 0 || i === last;
+  hint.hidden = i === 0 || i === last;
+  hint.textContent = i === 1 ? "点一下继续，点左边回上一页" : `${i} / ${last}`;
+  const w = pgs[i].querySelector(".win");
+  if (w) pgs[i].querySelectorAll(".c").forEach(c => c.style.setProperty("--dy", -Math.max(0, c.offsetHeight - w.offsetHeight) + "px"));
+  if (i === last) pgs[i].scrollTop = 0;
+}
+function next() {
+  const p = pgs[cur];
+  // 字还在一行行浮出来时，先点一下让它们全出来，再点才翻页
+  if (Date.now() - shownAt < p.querySelectorAll(".ln").length * 500 + 500 && !p.classList.contains("all")) { p.classList.add("all"); return; }
+  go(cur + 1);
+}
+
+/* ---------- 存图：把这一屏连同 <style> 放进 SVG foreignObject 画到 canvas---------- */
+const SHOT_W = 390;
+async function snap(i) {
+  const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n"), tall = i === last;
+  const box = document.createElement("div");
+  box.className = "yr shot" + (tall ? " tall" : "");
+  box.style.setProperty("--p", light(i).toFixed(3));
+  box.innerHTML = `<style>${css}</style>` + (tall ? poster()
+    : `<div class="top"><span class="brand">VIBE ${D.year}</span><span class="brand">${span}</span></div><div class="pg on all ${PAGES[i][2] || ""}">${PAGES[i][1]}</div>`);
+  let H = 780;
+  if (tall) {
+    box.style.cssText += ";position:fixed;left:-10000px;top:0";
+    document.body.appendChild(box);
+    H = Math.ceil(box.getBoundingClientRect().height);
+    box.remove();
+    box.style.position = box.style.left = box.style.top = "";
+    box.style.height = H + "px";
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SHOT_W}" height="${H}"><foreignObject width="100%" height="100%">` + new XMLSerializer().serializeToString(box) + `</foreignObject></svg>`;
+  const img = new Image();
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("svg")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+  const k = 2, cv = document.createElement("canvas"), g = cv.getContext("2d");
+  cv.width = SHOT_W * k; cv.height = H * k;
+  // Safari 第一次画 foreignObject 时里面的图片可能还没解码：带图的页等一下再画一遍
+  for (const wait of /<img/.test(svg) ? [0, 350] : [0]) {
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    g.fillStyle = "#0b0d1c"; g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(img, 0, 0, cv.width, cv.height);
+  }
+  return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error("png")), "image/png"));
+}
+function showImage(url) {
+  let v = document.querySelector(".shotview");
+  if (!v) {
+    v = document.createElement("div");
+    v.className = "shotview";
+    v.setAttribute("role", "dialog");
+    v.innerHTML = `<div class="bar"><p></p><button type="button">关闭</button></div><div class="sc"><img alt="存出来的图"></div>`;
+    v.querySelector("button").addEventListener("click", closeImage);
+    document.body.appendChild(v);
+  }
+  v.querySelector("p").textContent = matchMedia("(pointer: coarse)").matches ? "长按图片保存。" : "右键图片，选「图片另存为」。";
+  const img = v.querySelector("img");
+  if (img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+  img.src = url;
+  v.hidden = false;
+  v.querySelector("button").focus();
+}
+function closeImage() {
+  const v = document.querySelector(".shotview");
+  if (v && !v.hidden) { v.hidden = true; return true; }
+  return false;
+}
+async function saveImage(btn, i) {
+  if (btn.disabled) return;
+  const label = btn.querySelector("span") || btn, was = label.textContent;
+  btn.disabled = true;
+  label.textContent = "画图中…";
+  try {
+    const blob = await snap(i), filename = `vibe ${D.year} ${PAGES[i][0]}.png`;
+    const dl = window.claude && window.claude.use ? await window.claude.use("downloads").catch(() => null) : null;
+    if (dl) {
+      try { await dl.save({ filename, data: blob }); return; }
+      catch (e) { if (e && (e.code === "declined" || e.code === "rate_limited")) return; }
+    }
+    showImage(URL.createObjectURL(blob));
+  } catch (e) {
+    label.textContent = "没画出来";
+    setTimeout(() => { label.textContent = was; }, 2500);
+    return;
+  } finally {
+    btn.disabled = false;
+    if (label.textContent === "画图中…") label.textContent = was;
+  }
+}
+
+let y0 = null;
+stage.addEventListener("pointerdown", e => { y0 = e.clientY; });
+stage.addEventListener("pointercancel", () => { y0 = null; });
+stage.addEventListener("pointerup", e => {
+  if (y0 === null) return;
+  const dy = e.clientY - y0;
+  y0 = null;
+  if (e.target.closest("[data-save]")) return saveImage(saveBtn, cur);
+  if (e.target.closest("[data-save-poster]")) return saveImage(e.target.closest("button"), last);
+  if (e.target.closest("[data-restart]")) return go(0);
+  if (e.target.closest("[data-next]")) return go(1);
+  if (cur === last) return;
+  const r = stage.getBoundingClientRect();
+  if (dy < -40) go(cur + 1); else if (dy > 40) go(cur - 1);
+  else if (cur > 0 && e.clientX - r.left < r.width * .24) go(cur - 1); else next();
+});
+let wheelAt = 0;
+stage.addEventListener("wheel", e => {
+  if (cur === last && (e.deltaY > 0 || pgs[last].scrollTop > 0)) return;
+  e.preventDefault();
+  if (Date.now() - wheelAt < 700 || Math.abs(e.deltaY) < 20) return;
+  wheelAt = Date.now();
+  go(cur + (e.deltaY > 0 ? 1 : -1));
+}, { passive: false });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { closeImage(); return; }
+  const v = document.querySelector(".shotview");
+  if (v && !v.hidden) return;
+  if (e.target.closest && e.target.closest("button") && (e.key === "Enter" || e.key === " ")) return;
+  if (["ArrowDown", "ArrowRight", " ", "PageDown", "Enter"].includes(e.key)) { e.preventDefault(); if (cur < last) next(); }
+  if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+});
+stage.addEventListener("click", e => {      // 键盘按按钮时没有 pointerup
+  if (e.detail !== 0) return;
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.matches("[data-save]")) saveImage(saveBtn, cur);
+  else if (b.matches("[data-save-poster]")) saveImage(b, last);
+  else if (b.matches("[data-restart]")) go(0);
+  else if (b.matches("[data-next]")) go(1);
+});
+go(0);
+if (location.hash === "#styles") {        // 从某种风格点「年度总结」回来：直接到最后一页
+  go(last);
+  pgs[last].classList.add("all");
+  const s = document.getElementById("styles");
+  if (s) s.scrollIntoView();
+}
+window.VY = { go, snap, last, get cur() { return cur; }, pages: PAGES.map(p => p[0]) };
+</script>

@@ -1,0 +1,25 @@
+{
+  "id": "pokedex",
+  "order": 7,
+  "stage": "A",
+  "name": {
+    "zh": "点子图鉴",
+    "en": "Idea Dex"
+  },
+  "desc": {
+    "zh": "掌机图鉴：每个项目一张编号卡、像素图标、属性和稀有度，家族连成进化链，里程碑是成就。",
+    "en": "A handheld-style dex: every project a numbered card with a pixel icon, type and rarity; families become evolution chains, milestones become achievements."
+  },
+  "slots": [
+    "tagline",
+    "lead",
+    "ach_lead"
+  ],
+  "fit": [
+    "medium",
+    "large"
+  ],
+  "kind": "visual",
+  "density": "visual",
+  "art": "ok"
+}

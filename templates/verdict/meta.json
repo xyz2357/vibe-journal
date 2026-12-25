@@ -1,0 +1,25 @@
+{
+  "id": "verdict",
+  "order": 19,
+  "stage": "A",
+  "name": {
+    "zh": "法院判决书",
+    "en": "Court verdict"
+  },
+  "desc": {
+    "zh": "仿刑事判决书：指控连续开坑，证据清单列出全部项目，从轻情节看上线与续作，判决继续开坑。",
+    "en": "A mock criminal judgment: charged with serial project-starting, every project an exhibit, mitigation for what shipped, sentenced to keep building."
+  },
+  "slots": [
+    "opinion",
+    "sentence",
+    "appeal"
+  ],
+  "fit": [
+    "small",
+    "medium"
+  ],
+  "kind": "overview",
+  "density": "text",
+  "art": "ok"
+}

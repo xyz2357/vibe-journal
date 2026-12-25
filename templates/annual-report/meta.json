@@ -1,0 +1,24 @@
+{
+  "id": "annual-report",
+  "order": 4,
+  "stage": "A",
+  "name": {
+    "zh": "年报",
+    "en": "Annual report"
+  },
+  "desc": {
+    "zh": "点子控股年度报告：董事长致辞、财务摘要、分部报告、风险提示；项目少时变成天使轮融资说明书。",
+    "en": "A listed company's annual report for your ideas: chairman's letter, financials, segments, risk factors; becomes an angel-round pitch deck for small portfolios."
+  },
+  "slots": [
+    "chairman",
+    "motto"
+  ],
+  "fit": [
+    "medium",
+    "large"
+  ],
+  "kind": "report",
+  "density": "mixed",
+  "art": "ok"
+}

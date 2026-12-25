@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIBE</title>
+<!--
+  Style: credits (film end credits: black screen, slow upward scroll).
+  Text slots (all optional, each has a data-driven default):
+    title     string     film title on the title card (default "VIBE")
+    tagline   string     line under the title (default: "a feature film of N projects")
+    thanks    string[]   extra "special thanks" lines, shown under the late-night count
+  Behaviour: autoplays; play/pause button; wheel / touch / keys take over (pauses);
+  prefers-reduced-motion shows the same content as a static page.
+-->
+<!--VJ:HEAD-->
+<style>
+:root{--bg:#000;--fg:#f2efe8;--dim:#8d8a83;--faint:#55534e;--gold:#d9c28a;--vj-tip-bg:#1b1a18;--vj-tip-fg:#f2efe8;--vj-tip-border:#3a3834}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#f2efe8;overflow:hidden}
+body{font-family:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong","SimSun",Georgia,"Times New Roman",serif;-webkit-font-smoothing:antialiased}
+#scroller{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y}
+#scroller::-webkit-scrollbar{display:none}
+#vig,#vig2{position:fixed;left:0;right:0;pointer-events:none;z-index:3}
+#vig{top:0;height:14vh;background:linear-gradient(#000,transparent)}
+#vig2{bottom:0;height:14vh;background:linear-gradient(transparent,#000)}
+main{width:min(720px,100%);margin:0 auto;padding:100vh 16px calc(55vh + 80px);text-align:center}
+.static main{padding-top:72px;padding-bottom:96px}
+.title{font-size:clamp(56px,16vw,120px);letter-spacing:.5em;margin:0 0 0 .5em;font-weight:400;color:#f2efe8;line-height:1.15;overflow-wrap:anywhere}
+.title.m{font-size:clamp(38px,10vw,76px);letter-spacing:.25em;margin-left:.25em}
+.title.s{font-size:clamp(26px,7vw,46px);letter-spacing:.12em;margin-left:.12em}
+.sub{letter-spacing:.4em;color:#8d8a83;font-size:13px;margin:18px 0 0;line-height:1.8}
+.role{margin:72px 0 0;color:#8d8a83;letter-spacing:.3em;font-size:13px}
+.big{font-size:26px;letter-spacing:.3em;margin:10px 0 0;color:#f2efe8;overflow-wrap:anywhere}
+.total{margin-top:100px}
+.sec{margin:150px 0 40px;color:#d9c28a;letter-spacing:.5em;font-size:15px;padding-left:.5em}
+.sec small{display:block;color:#77746d;letter-spacing:.3em;font-size:11px;margin-top:10px;line-height:1.7}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;margin:0 0 16px;text-align:left;font-size:16px;line-height:1.5}
+.row .l{text-align:right;color:#8d8a83;letter-spacing:.14em;font-variant-numeric:tabular-nums;font-size:14px;padding-top:2px}
+.row .r{color:#f2efe8;letter-spacing:.06em;overflow-wrap:anywhere;word-break:break-word;min-width:0}
+.row .r em{display:block;font-style:normal;color:#77746d;font-size:12px;letter-spacing:.06em;margin-top:2px;line-height:1.5}
+.star .l{color:#d9c28a;font-size:15px}
+.star .r{font-size:18px}
+.cameo{color:#8d8a83;font-size:14px;line-height:2.1;letter-spacing:.08em;margin:0 auto;max-width:560px;overflow-wrap:anywhere}
+.cameo span+span::before{content:" · ";color:#55534e}
+.thanks{font-size:17px;line-height:2;letter-spacing:.12em;margin:0}
+.thanks b{font-weight:400;color:#d9c28a;font-size:34px;letter-spacing:.05em}
+.thanks .d{color:#8d8a83;font-size:14px;display:block;margin-top:1.2em}
+.joke{color:#8d8a83;letter-spacing:.14em;font-size:14px;line-height:2.2;margin:150px 0 0}
+.days{font-size:22px;letter-spacing:.2em;margin:150px 0 0;line-height:1.8}
+.days b{font-weight:400;color:#d9c28a;font-size:48px;letter-spacing:.05em;margin:0 .1em}
+.range{margin:20px 0 0;color:#8d8a83;letter-spacing:.3em;font-size:13px}
+.end{margin:220px 0 0;font-size:64px;letter-spacing:.3em;padding-left:.3em;color:#f2efe8}
+.en .sec,.en .role,.en .sub,.en .big{letter-spacing:.2em}
+.en .end{font-size:48px;letter-spacing:.2em}
+.en .row .l,.en .row .r{letter-spacing:.04em}
+#ctl{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5}
+#ctl button{font:13px/1 system-ui,sans-serif;letter-spacing:.2em;color:#f2efe8;background:rgba(0,0,0,.8);border:1px solid #55534e;border-radius:20px;padding:10px 20px;cursor:pointer}
+#ctl button:hover{border-color:#d9c28a}
+#ctl button:focus-visible{outline:2px solid #d9c28a;outline-offset:2px}
+html.static,html.static body{overflow:auto;height:auto}
+.static #ctl,.static #vig,.static #vig2{display:none}
+.static #scroller{position:static;overflow:visible}
+main.sh{padding-top:40vh;padding-bottom:30vh}.static main.sh{padding-top:72px;padding-bottom:96px}.sh .role{margin-top:44px}.sh .total{margin-top:56px}.sh .sec{margin:70px 0 28px}
+.sh .acts{margin-top:70px}.sh .acts .sec{margin:0 0 22px}
+.al{margin:0 0 18px;font-size:15px;line-height:1.7;letter-spacing:.06em;overflow-wrap:anywhere}
+.al i{display:block;font-style:normal;color:#d9c28a;font-size:12px;letter-spacing:.2em;margin-bottom:2px}
+.sh .cameo{margin:0}.sh .days{margin-top:80px}.sh .end{margin-top:110px}
+@media (max-width:480px){.row{gap:0 14px;font-size:15px}.row .l{font-size:13px;letter-spacing:.06em}.big{font-size:21px}.sec{letter-spacing:.35em}.end{font-size:52px}}
+</style>
+</head>
+<body>
+<div id="vig"></div><div id="vig2"></div>
+<div id="scroller"><main id="m"></main></div>
+<div id="ctl"><button id="pp" type="button"></button></div>
+<!--VJ:RUNTIME-->
+<script>
+(function () {
+  "use strict";
+  const { agg, items, data, lang, P, DAY, esc, num } = VJ;
+  const t = VJ.i18n({
+    zh: {
+      title: "VIBE",
+      tagline: v => `一部 ${v.n} 个项目的长片`,
+      produced: "出品", coproduced: "联合出品", claude: "Claude",
+      totalCommits: v => `全片共 ${v.n} 次提交`, totalPrompts: v => `全片共 ${v.n} 条输入`,
+      starring: "主演", byCommits: "提交次数最多", byPrompts: "输入次数最多",
+      unitCommits: v => `${num(v.n)} 次提交`, unitPrompts: v => `${num(v.n)} 条输入`,
+      act: v => `第${v.no}幕`, actNote: v => `${v.label} · ${v.n} 个项目`,
+      monthLabel: v => `${v.y} 年 ${v.m} 月`,
+      cameo: "友情客串", cameoNote: v => `没有提交记录的 ${v.n} 位`,
+      thanksH: "特别鸣谢",
+      lateAt: v => v.h === 0 ? "午夜零点" : `凌晨 ${v.h} 点`,
+      lateLine: v => `那 <b>${v.n}</b> ${v.u}`, uCommits: "次提交", uPrompts: "条输入",
+      lateTotal: v => `凌晨 0 点到 5 点，一共 ${v.n} 次<br>别人睡了，你还在拍`,
+      lateNone: "凌晨从没有被打扰过<br>感谢你的睡眠，它很重要",
+      thanksGeneric: "感谢每一个<br>没被统计到的深夜",
+      daysH: "本片拍摄历时", daysU: "天",
+      joke1: "本片没有动物在拍摄中受到伤害", joke2: "只有键盘受了点累",
+      joke3: v => `${v.n} 个项目没有提交记录，但它们都真实存在过`,
+      end: "完", play: "播放", pause: "暂停", replay: "重播",
+      untitled: "（未命名）",
+      actShort: v => `${v.act} · ${v.label} · ${v.n} 位演员`, actNames: v => `${v.names}${v.more ? " 等" : ""}`, nameSep: "、",
+      cameoShort: v => `友情客串 ${v.n} 位，没有提交记录，但都真实存在过`,
+    },
+    en: {
+      title: "VIBE",
+      tagline: v => `A feature film of ${v.n} projects`,
+      produced: "PRODUCED BY", coproduced: "CO-PRODUCED BY", claude: "Claude",
+      totalCommits: v => `${v.n} commits in total`, totalPrompts: v => `${v.n} prompts in total`,
+      starring: "STARRING", byCommits: "most commits", byPrompts: "most prompts",
+      unitCommits: v => `${num(v.n)} commits`, unitPrompts: v => `${num(v.n)} prompts`,
+      act: v => `ACT ${v.no}`, actNote: v => `${v.label} · ${v.n} ${v.n === 1 ? "project" : "projects"}`,
+      monthLabel: v => `${v.mon} ${v.y}`,
+      cameo: "SPECIAL APPEARANCES", cameoNote: v => `${v.n} with no commits`,
+      thanksH: "SPECIAL THANKS",
+      lateAt: v => v.h === 0 ? "Midnight" : `${v.h} a.m.`,
+      lateLine: v => `and the <b>${v.n}</b> ${v.u}`, uCommits: "commits", uPrompts: "prompts",
+      lateTotal: v => `${v.n} between midnight and 5 a.m.<br>everyone else was asleep; you were shooting`,
+      lateNone: "Never disturbed after midnight<br>thank you for sleeping, it matters",
+      thanksGeneric: "To every late night<br>nobody counted",
+      daysH: "FILMED OVER", daysU: "days",
+      joke1: "No animals were harmed in the making of this film", joke2: "Only the keyboard got a little tired",
+      joke3: v => `${v.n} ${v.n === 1 ? "project has" : "projects have"} no commits, but they all really existed`,
+      end: "THE END", play: "PLAY", pause: "PAUSE", replay: "REPLAY",
+      untitled: "(untitled)",
+      actShort: v => `${v.act} · ${v.label} · ${v.n} cast`, actNames: v => `${v.names}${v.more ? " and others" : ""}`, nameSep: ", ",
+      cameoShort: v => `${v.n} special ${v.n === 1 ? "appearance" : "appearances"} with no commits, all real`,
+    },
+  });
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const ZH = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+  const actNo = n => lang === "en" ? String(n) : n <= 10 ? ZH[n] : n < 20 ? "十" + ZH[n - 10] : n < 100 ? ZH[Math.floor(n / 10)] + "十" + (n % 10 ? ZH[n % 10] : "") : String(n);
+  const nameOf = i => (i.name && String(i.name).trim()) || t("untitled");
+  const cap = s => (lang === "en" && s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+  const short = s => VJ.fmtDate(s, "short");
+  const md = s => { const [, m, d] = s.split("-").map(Number); return `${m}.${String(d).padStart(2, "0")}`; };
+
+  document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+  document.documentElement.classList.add(lang);
+  const titleText = String(VJ.text("title", t("title")));
+  document.title = titleText;
+
+  /* ---- content ---- */
+  const hasCommits = agg.commits > 0;
+  const starKey = hasCommits ? "commits" : agg.prompts > 0 ? "prompts" : null;
+  const stars = starKey ? items.filter(i => (i[starKey] || 0) > 0).sort((a, b) => b[starKey] - a[starKey] || a.date.localeCompare(b.date)).slice(0, VJ.short ? (agg.n >= 20 ? 5 : 3) : agg.n >= 20 ? 6 : 3) : [];
+  const cameos = hasCommits ? items.filter(i => !i.commits) : [];
+  const roleLine = i => (i.line ? `<em>${esc(i.line)}</em>` : "");
+  const subject = cap((data.meta && data.meta.subject) || (lang === "zh" ? "你" : "you"));
+  const tcls = titleText.length <= 5 ? "" : titleText.length <= 10 ? " m" : " s";
+
+  let h = `<h1 class="title${tcls}">${esc(titleText)}</h1><p class="sub">${esc(VJ.text("tagline", t("tagline", { n: agg.n })))}</p>`;
+  h += `<p class="role">${t("produced")}</p><p class="big">${esc(subject)}</p><p class="role">${t("coproduced")}</p><p class="big">${t("claude")}</p>`;
+  if (hasCommits) h += `<p class="role total">${esc(t("totalCommits", { n: num(agg.commits) }))}</p>`;
+  else if (agg.prompts > 0) h += `<p class="role total">${esc(t("totalPrompts", { n: num(agg.prompts) }))}</p>`;
+
+  if (stars.length) {
+    h += `<div class="sec">${t("starring")}<small>${t(hasCommits ? "byCommits" : "byPrompts")}</small></div>`;
+    stars.forEach(i => { h += `<div class="row star"><div class="l">${esc(t(hasCommits ? "unitCommits" : "unitPrompts", { n: i[starKey] }))}</div><div class="r">${esc(nameOf(i))}${VJ.short ? "" : roleLine(i)}</div></div>`; });
+  }
+
+  // acts: months, or weeks for short spans
+  const acts = [];
+  if (agg.spanDays < 60) {
+    const t0 = +P(agg.first), map = new Map();
+    items.forEach(i => { const k = Math.max(0, Math.floor((+P(i.date) - t0) / (7 * DAY))); if (!map.has(k)) map.set(k, []); map.get(k).push(i); });
+    [...map.keys()].sort((a, b) => a - b).forEach(k => {
+      const a = new Date(t0 + k * 7 * DAY), b = new Date(t0 + (k * 7 + 6) * DAY);
+      acts.push({ label: `${short(a)} – ${short(b)}`, list: map.get(k) });
+    });
+  } else {
+    agg.monthly.filter(m => m.n).forEach(m => {
+      const [y, mm] = m.ym.split("-").map(Number);
+      acts.push({ label: t("monthLabel", { y, m: mm, mon: MON[mm - 1] }), list: m.items });
+    });
+  }
+  if (VJ.short) {
+    // one line per act: count + 1-2 standout names
+    const sk = starKey || "commits";
+    h += `<div class="acts">`;
+    acts.forEach((a, k) => {
+      const pick = a.list.filter(i => starKey ? (i[starKey] || 0) > 0 : true).sort((x, y) => (y[sk] || 0) - (x[sk] || 0) || x.date.localeCompare(y.date)).slice(0, 2);
+      const names = (pick.length ? pick : a.list.slice(0, 2)).map(nameOf);
+      const more = a.list.length > names.length;
+      h += `<p class="al"><i>${esc(t("actShort", { act: t("act", { no: actNo(k + 1) }), label: a.label, n: a.list.length }))}</i>${esc(t("actNames", { names: names.join(t("nameSep")), more }))}</p>`;
+    });
+    h += `</div>`;
+  } else acts.forEach((a, k) => {
+    h += `<div class="sec">${t("act", { no: actNo(k + 1) })}<small>${esc(t("actNote", { label: a.label, n: a.list.length }))}</small></div>`;
+    a.list.forEach(i => { h += `<div class="row"><div class="l">${md(i.date)}</div><div class="r">${esc(nameOf(i))}${roleLine(i)}</div></div>`; });
+  });
+
+  if (cameos.length && VJ.short) {
+    h += `<p class="cameo" style="margin-top:50px">${esc(t("cameoShort", { n: cameos.length }))}</p>`;
+  } else if (cameos.length) {
+    h += `<div class="sec">${t("cameo")}<small>${esc(t("cameoNote", { n: cameos.length }))}</small></div><p class="cameo">${cameos.map(i => `<span>${esc(nameOf(i))}</span>`).join("")}</p>`;
+  }
+
+  // special thanks
+  const H = agg.heat;
+  let th;
+  if (H && VJ.gates.heat) {
+    if (H.lateNight > 0) {
+      const u = H.source === "commits" ? t("uCommits") : t("uPrompts");
+      th = `${esc(t("lateAt", { h: H.lateNightPeakHour }))}<br>${t("lateLine", { n: num(H.lateNightPeak), u })}<span class="d">${t("lateTotal", { n: num(H.lateNight) })}</span>`;
+    } else th = t("lateNone");
+  } else th = t("thanksGeneric");
+  const extra = VJ.text("thanks", []);
+  const extraHtml = (Array.isArray(extra) ? extra : [extra]).map(x => `<span class="d">${esc(x)}</span>`).join("");
+  h += `<div class="sec">${t("thanksH")}</div><p class="thanks">${th}${extraHtml}</p>`;
+
+  h += `<p class="days">${t("daysH")}<br><b>${num(agg.spanDays)}</b>${t("daysU")}</p><p class="range">${esc(VJ.fmtDate(agg.first, "dot"))} — ${esc(VJ.fmtDate(agg.to, "dot"))}</p>`;
+  if (!VJ.short) h += `<p class="joke">${t("joke1")}<br>${t("joke2")}${cameos.length ? `<br>${esc(t("joke3", { n: cameos.length }))}` : ""}</p>`;
+  h += `<p class="end">${t("end")}</p>`;
+  if (VJ.short) document.getElementById("m").classList.add("sh");
+  document.getElementById("m").innerHTML = h;
+
+  /* ---- playback ---- */
+  const sc = document.getElementById("scroller"), pp = document.getElementById("pp");
+  let reduce = false;
+  try { reduce = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  if (reduce) { document.documentElement.classList.add("static"); return; }
+  let playing = true, done = false, pos = 0, last = performance.now(), touching = false;
+  const SPEED = VJ.short ? 50 : 38, max = () => sc.scrollHeight - sc.clientHeight;
+  const label = () => { pp.textContent = done ? t("replay") : playing ? t("pause") : t("play"); };
+  const stop = () => { if (playing) { playing = false; label(); } };
+  function tick(now) {
+    const dt = Math.min(now - last, 100); last = now;
+    if (Math.abs(sc.scrollTop - pos) > 1.5) pos = sc.scrollTop;
+    if (playing && !touching) {
+      pos = Math.min(max(), pos + SPEED * dt / 1000); sc.scrollTop = pos;
+      if (pos >= max() - 1) { playing = false; done = true; label(); }
+    }
+    requestAnimationFrame(tick);
+  }
+  pp.addEventListener("click", () => {
+    if (done) { done = false; pos = 0; sc.scrollTop = 0; playing = true; }
+    else playing = !playing;
+    pos = sc.scrollTop; label();
+  });
+  // the viewer takes over: wheel, touch and keys pause the autoplay
+  sc.addEventListener("wheel", stop, { passive: true });
+  sc.addEventListener("touchstart", () => { touching = true; stop(); }, { passive: true });
+  const te = () => { touching = false; pos = sc.scrollTop; };
+  sc.addEventListener("touchend", te, { passive: true });
+  sc.addEventListener("touchcancel", te, { passive: true });
+  addEventListener("keydown", e => { if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key) && e.target !== pp) stop(); });
+  label();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

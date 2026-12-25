@@ -1,0 +1,25 @@
+{
+  "id": "rpg",
+  "order": 18,
+  "stage": "C",
+  "name": {
+    "zh": "RPG 角色面板",
+    "en": "Character sheet"
+  },
+  "desc": {
+    "zh": "把你当成一个游戏角色：职业、等级、属性雷达、技能树、装备栏、任务日志和队友。",
+    "en": "You as a game character: class, level, attribute radar, skill tree, equipment, quest log and party."
+  },
+  "slots": [
+    "backstory",
+    "class_name"
+  ],
+  "fit": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "kind": "visual",
+  "density": "mixed",
+  "art": "ok"
+}

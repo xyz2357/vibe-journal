@@ -1,0 +1,28 @@
+{
+  "id": "newspaper",
+  "order": 14,
+  "stage": "C",
+  "name": {
+    "zh": "报纸头版",
+    "en": "Front page"
+  },
+  "desc": {
+    "zh": "VIBE 日报头版：头条、社论、家族体育版、作息天气预报、项目讣告、「求联合创始人」分类广告。",
+    "en": "The Vibe Times front page: banner headline, editorial, family sports page, activity weather report, obituaries for lost projects, and co-founder classifieds."
+  },
+  "slots": [
+    "headline",
+    "deck",
+    "lead",
+    "editorial",
+    "feature",
+    "obits"
+  ],
+  "fit": [
+    "medium",
+    "large"
+  ],
+  "kind": "report",
+  "density": "mixed",
+  "art": "ok"
+}
