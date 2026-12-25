@@ -26,6 +26,9 @@ first option 就这些 (recommended), and one more: 别读我的原话，改做�
 it). Leave out Codex and Cursor when the computer has
 no data from them. Sending it is not optional: it is how the user learns that their words will be on the page.
 
+If the user mentions another AI tool or projects in other places, or discover.py finds much less than they expect, ask the two
+questions in `other-sources.md`.
+
 ## Round 2 — after discovery, before scanning
 
 Show first: project count grouped by folder, exclusions with reasons, asset-only folders, cost estimate.

@@ -28,7 +28,8 @@ scripts/year.py       yearly page: data.json + your stories.json -> index.html, 
 scripts/check.py      developer check of all templates against demo data
 scripts/open_samples.py  open the bundled sample gallery (examples/gallery/<lang>/, fictional data)
 templates/<style>/    one folder per style: index.html + meta.json (slots, stage)
-references/           schema.md, questions.md, scanner.md, classify.md, styles.md, year.md (the yearly page)
+references/           schema.md, questions.md, scanner.md, classify.md, styles.md, year.md (the yearly page),
+                      other-sources.md (other AI tools, projects kept elsewhere)
 ```
 
 Run scripts with the Python that has `playwright` if PDF or thumbnails are wanted; everything else is standard library.
@@ -54,6 +55,9 @@ supports it. Publishing means reading all ~20 files first, so look for a copy pu
 list) and give that link instead. If they pick a style from the samples, remember it: in round 3 just confirm
 instead of asking again. The question box holds at most 4 options plus its own free-text "Other": a custom time
 range goes in Other (say so in the question, e.g. "type 2026-09-01 to 2026-10-01").
+
+If the user also works with other AIs (ChatGPT, DeepSeek, Codex, Cursor...), has no `~/.claude` at all, or keeps projects in
+many places, follow `references/other-sources.md`: the scripts can't do that part, you ask for the data and bring it in.
 
 ### 2. Discover
 ```

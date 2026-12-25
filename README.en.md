@@ -41,6 +41,25 @@ playwright install chromium        # optional
 Then start a new session and say "review everything I built this year". It asks a few questions first: what to make, who
 will see it, and what it may read.
 
+### Other AI tools, and projects all over the place
+
+On its own the skill reads Claude Code's records only. Your AI asks you for the rest; just tell it, for example "I also use
+ChatGPT and Codex" or "my projects aren't all in one place".
+
+- **Codex, Cursor**: their records are on your computer. What you typed in Codex can be read; for Cursor, only the folders it
+  opened are certain.
+- **ChatGPT, DeepSeek and other web chats**: the records are on their servers. You export them in the settings and hand over the
+  file. These chats tend to be more private, so you can have them counted without being read. For a page others
+  will see, don't have them quoted at all: leaving out sensitive content works per project and does not cover these.
+- **Scattered projects**: anything made with Claude Code or Codex is found on any drive. For the rest, name the folders, or let
+  the AI go over the whole computer: it looks at folder and file names, and at the dates and emails of
+  git commits, shows you a list, and opens only what you pick. Windows
+  needs no administrator rights. macOS asks before Desktop, Documents and Downloads are read; you don't need to give Full Disk
+  Access.
+
+Your AI does this by following [a guide](references/other-sources.md). It is not a built-in feature, so results depend on
+your AI.
+
 ## What personal data it uses
 
 It reads your chat history, so read this before you use it.
@@ -57,6 +76,8 @@ It reads your chat history, so read this before you use it.
 | Screenshots and web pages in your projects | your project folders | the wall of covers; pages are opened in a browser without network | yearly page only |
 | What the AI answered | `~/.claude/projects/` | how a project came about | only if you tick it |
 | Folders opened in Codex or Cursor | their own records | finding more projects | only if you tick it |
+| What you typed in Codex; ChatGPT or DeepSeek chats you exported | Codex's records; the file you give it | counting and quoting those too | only if you ask for it |
+| Names of folders and files on the whole computer, dates and emails of git commits | your drives | finding projects no AI has a record of | only if you ask for it; contents only after you pick |
 
 If you don't allow your messages to be read, the scripts still have to open the history files to get times and paths, but
 your words are not stored and not shown to Claude.

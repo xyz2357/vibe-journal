@@ -121,4 +121,5 @@ As an artifact: the page is WORK/year/index.html; `files` carries each STYLE.htm
 shown on the page instead, to long-press. The page is private until the user shares it.
 
 Adding days later (say, the last week of December): run discover and collect again with the new end date, classify the new
-projects, then `year.py --rescan`. The stories stay, their numbers are counted again.
+projects, then `year.py --rescan`. The stories stay, their numbers are counted again. If messages from other AI tools were
+added (`other-sources.md`), `--rescan` throws them away: run `moments.py --rescan`, then add_turns.py, then `year.py` without it.

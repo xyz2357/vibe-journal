@@ -17,8 +17,18 @@ This repository is a Claude Code skill. It finds the projects a person built wit
 4. You don't need a new session: open `SKILL.md` in the installed folder and follow it from "Flow". Later sessions find the
    skill by themselves.
 
-If you are not Claude Code: the scripts only need Python and the user's `~/.claude` folder, plus `--codex` and `--cursor` for
-folders those tools opened. Without a question tool, ask in the chat. Without subagents, read the projects yourself. Without
+## The user works with other AI tools, or keeps projects all over the computer
+
+The scripts read Claude Code only. For Codex, Cursor, ChatGPT, DeepSeek and the like, and for projects no AI tool has a record
+of, **you ask the user and bring the data in yourself**: `references/other-sources.md` says what to ask, how to get it and
+where to put it. In short:
+
+- Ask which other AIs they use, and where their projects are: only where an AI worked (recommended), a few more folders, or
+  the whole computer.
+- Web chats have to be exported by the user, who gives you the file. Never ask for a password or a cookie.
+- Scanning the whole computer needs a clear yes. Look at names only, show the list, and open only what the user picks.
+
+If you are not Claude Code yourself: the scripts only need Python. Without a question tool, ask in the chat. Without subagents, read the projects yourself. Without
 artifacts, hand over the HTML files.
 
 ## Rules that hold everywhere
@@ -39,6 +49,7 @@ artifacts, hand over the HTML files.
 | `references/questions.md` | what to ask, and when |
 | `references/styles.md`, `schema.md` | the 19 styles, adding one, the data format |
 | `references/scanner.md`, `classify.md` | reading and sorting the projects |
+| `references/other-sources.md` | other AI tools, projects kept elsewhere |
 | `scripts/` | Python, standard library only unless noted in the file |
 | `templates/<style>/`, `yearly/year.html` | the pages |
 | `examples/year/` | the author's own 2026, published on purpose: the page, stills, and a film cut from it by hand |
