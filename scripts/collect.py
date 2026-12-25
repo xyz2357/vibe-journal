@@ -155,6 +155,7 @@ def main():
     ap.add_argument("--until")
     ap.add_argument("--first-prompt", action="store_true", help="also save each project's first prompt (private)")
     ap.add_argument("--home", default=str(Path.home()))
+    ap.add_argument("--no-chats", action="store_true", help="names and dates only: leave the transcripts alone, count no messages")
     ap.add_argument("--archive", help="folder with saved transcripts (projects/*/*.jsonl.gz) older than Claude Code keeps")
     a = ap.parse_args()
 
@@ -208,14 +209,15 @@ def main():
     # what the user typed, per project: session transcripts turn by turn (sessions.py), plus history.jsonl
     # for the time before the oldest transcript still on disk (Claude Code deletes transcripts after ~30 days)
     places = sessions.with_aliases(private, cand["candidates"])
-    scanned = sessions.scan(a.home, places, since, until, keep_text=a.first_prompt, archive=a.archive)
+    scanned = (dict(turns=[], earliest=None, sessions=set()) if a.no_chats else
+               sessions.scan(a.home, places, since, until, keep_text=a.first_prompt, archive=a.archive))
     in_range = lambda t: (not since or t >= since) and (not until or t <= until)
     prompt_stamps, firsts, sess, seen = [], {}, {}, set()
     counts = {iid: 0 for iid in private}
     matcher = sessions.Matcher(places)
     hist = Path(a.home) / ".claude" / "history.jsonl"
     typed_by_script = sessions.auto_rules(a.home)[0]
-    if hist.exists():
+    if hist.exists() and not a.no_chats:
         for line in hist.open(encoding="utf-8", errors="ignore"):
             try:
                 o = json.loads(line)

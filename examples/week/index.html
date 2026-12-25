@@ -1,0 +1,650 @@
+<meta charset="utf-8">
+<title>vibe 周报 11.30 — 12.06</title>
+<!-- 一周讲成一屏一句：点一下翻页，最后一张海报；每一屏和海报都能存成图。
+     scripts/week.py 把那一周的数据填进 __DATA__，要哪几种口气填进 __TONES__（第一种先出；不止一种时开场屏底下能切）：
+     plain 原版；flip 原版的句子后面跟一句吐槽旁白；memo 红头文件式的通报（纸白底）；claude 由 Claude 来讲你。
+     发布成 Artifact 时声明 {downloads: true}：在 claude.ai 里存图走平台的保存，拿不到就把图铺在页面上（长按或右键保存）。
+     写在页面上的每句话对谁都得成立：要看人的，用数字或条件来决定出不出。 -->
+<style>
+:root {
+  --night: #0c0d1a; --ink: #f1ede6; --dim: rgba(241, 237, 230, .6); --faint: rgba(241, 237, 230, .16); --card: rgba(255, 255, 255, .055);
+  --red: #ff5452; --warm: #ffcf9e; --bar: rgba(241, 237, 230, .3); --aside: #8fd3c1; --line: rgba(241, 237, 230, .3);
+  --sans: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --serif: "Times New Roman", Georgia, "Songti SC", "STZhongsong", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: #05050b; color: var(--ink); font: 16px/1.6 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* 夜空底：屏幕上的整页和存出来的图共用 */
+.nx { position: relative; overflow: hidden; isolation: isolate; color: var(--ink); font: 16px/1.6 var(--sans);
+  background: radial-gradient(120% 70% at 80% 0%, #2a1f4a 0%, transparent 60%), radial-gradient(90% 60% at 0% 100%, #3a1424 0%, transparent 65%), var(--night); }
+.nx::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .55; pointer-events: none;
+  background-image: radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 72% 9%, #fff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 88% 34%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 33% 41%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 54% 72%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 8% 66%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 91% 81%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 44% 12%, #fff 50%, transparent 51%); }
+
+.stage { height: 100%; width: 100%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (min-width: 600px) and (min-height: 640px) {
+  .stage { width: 420px; height: min(880px, calc(100% - 48px)); margin: 24px auto 0; border-radius: 28px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 30px 80px rgba(0, 0, 0, .6); }
+}
+.top { position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 14px 16px 0 22px; pointer-events: none; }
+.brand { font-size: 12px; letter-spacing: .14em; color: var(--dim); white-space: nowrap; }
+.save { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--faint); background: var(--card); font-size: 13px; }
+.save svg { width: 15px; height: 15px; }
+.save:disabled { opacity: .6; cursor: default; }
+.save:focus-visible, .go:focus-visible, .btns button:focus-visible, .tones button:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+
+.pg { position: absolute; inset: 0; padding: 92px 30px 96px; display: flex; flex-direction: column; justify-content: center; gap: 14px;
+  opacity: 0; transform: translateY(28px); pointer-events: none; transition: opacity .5s ease, transform .5s ease; }
+.pg.on { opacity: 1; transform: none; pointer-events: auto; }
+.pg.up { transform: translateY(-28px); }
+.ln { margin: 0; font-size: 18px; line-height: 1.6; opacity: 0; transform: translateY(10px);
+  transition: opacity .8s ease, transform .8s ease; transition-delay: calc(var(--i, 0) * .55s + .25s); }
+.pg.on .ln { opacity: 1; transform: none; }
+.pg.all .ln { transition: none; }
+.when { font-size: 14px; letter-spacing: .08em; color: var(--dim); }
+.num { font-size: 76px; font-weight: 200; line-height: 1; letter-spacing: -.02em; color: var(--red); font-variant-numeric: tabular-nums; }
+.num small { font-size: 18px; font-weight: 400; color: var(--ink); margin-left: 6px; letter-spacing: 0; }
+.huge { font-weight: 300; line-height: 1.05; color: var(--red); overflow-wrap: anywhere; }
+.clock { font-size: 54px; font-weight: 200; line-height: 1.05; letter-spacing: .01em; }
+.pg b { color: var(--red); font-weight: 600; }
+.p { color: var(--warm); font-weight: 600; }
+q { display: block; font-size: 17px; line-height: 1.7; padding-left: 14px; border-left: 2px solid var(--red); quotes: "「" "」"; overflow-wrap: anywhere; }
+.sm { font-size: 14px; color: var(--dim); }
+.title { font-size: 40px; font-weight: 300; line-height: 1.2; letter-spacing: .04em; }
+.go { align-self: flex-start; margin-top: 18px; padding: 11px 30px; border-radius: 999px; border: 0; background: var(--red); color: #fff; font-size: 16px; cursor: pointer; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.tags span { font-size: 14px; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--line); }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 92px; }
+.bars i { flex: 1; background: var(--bar); border-radius: 2px 2px 0 0; min-height: 2px; }
+.bars i.hi { background: var(--red); }
+.axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: -8px; }
+.hint { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); margin: 0; text-align: center; font-size: 12px; color: var(--dim);
+  letter-spacing: .1em; pointer-events: none; font-variant-numeric: tabular-nums; }
+.hint::before { content: ""; display: block; width: 12px; height: 12px; margin: 0 auto 8px; border-left: 1.5px solid currentColor; border-top: 1.5px solid currentColor; transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) { .hint::before { animation: bob 1.6s ease-in-out infinite; } }
+@keyframes bob { 50% { translate: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) { .pg, .ln { transition: none; } }
+
+/* 吐槽旁白（flip）：跟在原句后面的一句，换个颜色像另一个人在插话 */
+.aside { color: var(--aside); font-size: 15.5px; line-height: 1.6; }
+/* Claude 来讲（claude）：你说过的话是右边的气泡 */
+.me { align-self: flex-end; max-width: 88%; padding: 9px 14px 10px; border-radius: 18px 18px 4px 18px; font-size: 16px; line-height: 1.6;
+  background: rgba(255, 207, 158, .12); border: 1px solid rgba(255, 207, 158, .26); overflow-wrap: anywhere; }
+.me::before { content: "你"; display: block; font-size: 11px; color: var(--dim); }
+.label { font-weight: 600; line-height: 1.15; color: var(--red); letter-spacing: .02em; overflow-wrap: anywhere; }
+/* 开场屏底下切口气 */
+.tones { position: absolute; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tones button { min-height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--faint); background: var(--card); font-size: 13px; cursor: pointer; }
+.tones button.on { background: var(--ink); color: var(--night); border-color: var(--ink); }
+
+/* 红头文件（memo）：纸白底、宋体、红字刊头 */
+.nx.memo { --ink: #231d17; --dim: rgba(35, 29, 23, .6); --faint: rgba(35, 29, 23, .2); --card: rgba(35, 29, 23, .04); --red: #c4161c; --warm: #231d17;
+  --bar: rgba(35, 29, 23, .24); --line: rgba(35, 29, 23, .3); --night: #faf6ee; background: #faf6ee; font-family: var(--serif); color-scheme: light; }
+.nx.memo::before { content: none; }
+.memo .tones button { font-family: var(--sans); }
+.memo .pg { gap: 12px; }
+.memo .ln { font-size: 18px; line-height: 1.8; }
+.memo .p { font-weight: 700; }
+.memo q { font-size: 17px; }
+.memo .huge { font-weight: 700; }
+.memo .sm { font-size: 15px; }
+.sec { font-family: var(--sans); font-weight: 700; }
+.para { text-indent: 2em; }
+.verdict { color: var(--red); font-weight: 700; text-indent: 2em; }
+.redhead { color: var(--red); font-size: 31px; font-weight: 700; letter-spacing: .08em; text-align: center; line-height: 1.3; }
+.docno { text-align: center; font-size: 14px; }
+.rule { height: 6px; border-top: 2.5px solid var(--red); border-bottom: 1px solid var(--red); }
+.doctitle { text-align: center; font-size: 22px; font-weight: 700; line-height: 1.5; text-wrap: balance; }
+.center { text-align: center; }
+.center .go { margin-top: 10px; }
+/* 公章盖在落款的日期上（骑年盖月），正片叠底让底下的字透出来 */
+.seal { width: 92px; height: 92px; border: 3px solid var(--red); border-radius: 50%; color: var(--red); display: grid; place-items: center;
+  box-shadow: inset 0 0 0 4px transparent, inset 0 0 0 5.5px var(--red); transform: rotate(-14deg); opacity: .8; mix-blend-mode: multiply; font-family: var(--sans); }
+.seal b { font-size: 26px; letter-spacing: .12em; margin-left: .12em; }
+
+/* 最后一页：海报，比一屏高，在这页里上下滑 */
+.at-last .top { display: none; }   /* 海报有自己的刊头，顶栏会压在滚动的海报上 */
+.pg.last { justify-content: flex-start; overflow-y: auto; padding: 26px 18px 28px; touch-action: pan-y; cursor: auto; scrollbar-width: none; }
+.pg.last::-webkit-scrollbar { display: none; }
+.poster { display: grid; gap: 12px; }
+.poster .mast { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 0 2px; }
+.poster .mast b { font-size: 14px; letter-spacing: .14em; color: var(--ink); font-weight: 600; }
+.poster .mast span { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.kw { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 6px 2px 4px; }
+.kw .big { font-weight: 700; line-height: 1; color: var(--red); max-width: 220px; overflow-wrap: anywhere; }
+.kw small { display: block; font-size: 13px; color: var(--dim); }
+.kw p { margin: 2px 0 0; font-size: 15px; line-height: 1.5; }
+.card { background: var(--card); border: 1px solid var(--faint); border-radius: 16px; padding: 14px 16px; display: grid; gap: 6px; min-width: 0; }
+.card h5 { margin: 0; font-size: 12px; font-weight: 500; color: var(--dim); letter-spacing: .08em; overflow-wrap: anywhere; }
+.card .label { font-size: 28px; }
+.song { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 14px; align-items: center; }
+.mini { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center;
+  background: repeating-radial-gradient(circle, #050505 0 2px, #1b1b1b 2px 3px); box-shadow: 0 0 0 3px rgba(255, 255, 255, .06); }
+.mini i { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--red), #7a2a6a); display: grid; place-items: center;
+  color: #fff; font-style: normal; font-size: 13px; font-weight: 700; }
+.song b { display: block; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; color: var(--ink); }
+.song span { font-size: 13px; color: var(--dim); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two .card { align-content: start; }
+.two .card:only-child { grid-column: span 2; }
+.t { font-size: 24px; font-weight: 300; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.t small { font-size: 13px; margin-left: 3px; color: var(--dim); }
+.d { font-size: 12.5px; color: var(--dim); line-height: 1.5; }
+.card q { font-size: 14px; line-height: 1.6; padding-left: 10px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 84px; }
+.week div { display: grid; gap: 4px; justify-items: center; align-content: end; align-self: stretch; }
+.week i { width: 100%; border-radius: 4px 4px 1px 1px; background: var(--bar); min-height: 3px; }
+.week .hi i { background: var(--red); }
+.week em { font-style: normal; font-size: 11px; color: var(--dim); }
+.week .hi em { color: var(--red); }
+ol.top5 { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+ol.top5 li { display: flex; gap: 10px; align-items: baseline; font-size: 14.5px; }
+ol.top5 i { font-style: normal; width: 1.2em; flex: none; color: var(--dim); font-variant-numeric: tabular-nums; }
+ol.top5 li:nth-child(-n+3) i { color: var(--red); }
+ol.top5 span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+ol.top5 small { flex: none; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.sum { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 2px 4px; font-size: 13px; color: var(--dim); }
+.sum b { color: var(--ink); font-size: 15px; font-weight: 600; }
+.foot { margin: 0; padding: 0 4px; font-size: 13px; color: var(--aside); }
+.btns { display: flex; gap: 10px; margin-top: 6px; }
+.btns button { flex: 1; min-height: 44px; border-radius: 999px; cursor: pointer; border: 1px solid var(--line); background: none; font-size: 15px; }
+.btns .red { background: var(--red); border-color: var(--red); color: #fff; }
+.btns button:disabled { opacity: .6; }
+/* 红头文件的海报：一页通报 */
+.doc { gap: 14px; padding: 6px 4px 0; }
+.doc ol.items { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 15.5px; line-height: 1.75; }
+.doc ol.items li { text-indent: 2em; }
+.doc .card { border-radius: 4px; }
+.sign { position: relative; display: flex; justify-content: flex-end; padding: 18px 8px 4px; }
+.sign div:first-child { text-align: center; font-size: 15px; line-height: 1.8; }
+.sign p { margin: 0; }
+.sign .seal { position: absolute; right: 40px; top: 4px; }
+.cc { margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--ink); font-size: 13.5px; }
+
+/* 存出来的图：一屏是 390×780 的竖图，海报按内容高度 */
+.shot { width: 390px; height: 780px; }
+.shot .top { padding: 18px 22px 0; }
+.shot .pg { opacity: 1; transform: none; transition: none; }
+.shot .ln { opacity: 1; transform: none; transition: none; }
+.shot.tall { height: auto; padding: 26px 18px 26px; }
+
+/* 平台存不了时把图铺在页面上 */
+.shotview { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: #05050b; }
+.shotview[hidden] { display: none; }
+.shotview .bar { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; color: var(--dim); font-size: 13.5px; }
+.shotview .bar p { flex: 1; min-width: 0; margin: 0; }
+.shotview .bar button { min-height: 36px; padding: 0 14px; border: 1px solid var(--faint); border-radius: 10px; background: rgba(255, 255, 255, .07); cursor: pointer; }
+.shotview .sc { flex: 1; min-height: 0; overflow: auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.shotview img { display: block; width: min(100%, 390px); height: auto; margin: 0 auto; border: 1px solid var(--faint); border-radius: 8px; }
+</style>
+
+<div class="stage nx" id="stage"></div>
+
+<script>
+const D = {"week": "2026-11-30", "until": "2026-12-06", "weekno": 49, "turns": 126, "sessions": 8, "hours": 22, "late": 7, "new": 3, "per_day": [9, 7, 17, 17, 17, 41, 18], "projects": [{"name": "便当盲盒", "turns": 69, "born": 2}, {"name": "地铁找座", "turns": 14, "born": null}, {"name": "雨声合成器", "turns": 12, "born": null}, {"name": "骰子地牢 2", "turns": 12, "born": null}, {"name": "霓虹招牌生成器", "turns": 11, "born": 4}, {"name": "深海鱼缸", "turns": 6, "born": null}, {"name": "浇花提醒", "turns": 2, "born": 5}], "by_hour": [2, 4, 1, 0, 0, 0, 0, 0, 0, 0, 1, 4, 2, 2, 5, 6, 9, 5, 0, 0, 9, 21, 38, 17], "latest": {"day": "12月6日", "weekday": "周日", "time": "02:47", "project": "便当盲盒", "said": "为什么盖子一打开虾就飞出去了", "last": true}, "top_day": {"day": "12月5日", "weekday": "周六", "turns": 41, "projects": ["便当盲盒", "骰子地牢 2", "深海鱼缸"], "rare": true}, "top": {"name": "便当盲盒", "turns": 69, "days": 5, "new": true, "first": {"day": "12月2日", "weekday": "周三", "time": "20:14", "project": "便当盲盒", "said": "想做个便当盲盒，慢慢做，先能打开盖子就行"}}, "phrases": [["好", 25], ["继续", 12], ["再来一版", 11], ["不太对", 5], ["可以", 4]], "longest": {"turns": 14, "hours": 147, "start": {"day": "11月30日", "weekday": "周一", "time": "20:33", "project": "地铁找座", "said": null}, "end": {"day": "12月6日", "weekday": "周日", "time": "23:18", "project": "地铁找座", "said": "先这样，下周再给大爷减速"}}, "talk": {"you": 8, "claude": 230}};
+const TONES = ["plain", "flip", "memo", "claude"];
+const TONE_NAME = { plain: "原版", flip: "加旁白", memo: "红头文件", claude: "Claude 说" };
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const W = "一二三四五六日", CN = "一二三四五六七八九十";
+const md = iso => iso.slice(5).replace("-", ".");
+const span = md(D.week) + " — " + md(D.until);
+const hrs = D.hours || "不到 1";
+const spent = D.hours ? `大约 ${D.hours} 个小时` : "不到 1 个小时";                // 每句话后面最多算 20 分钟，所以是「聊了」，不是「开着」
+const going = Math.round((new Date(D.until) - new Date(D.week)) / 864e5) < 6;     // 这周还没过完
+const who = D.who ? esc(D.who) : "你";
+const asks = t => /[?？]|吗|呢$|什么|怎么|为什么|多少|哪|谁/.test(t || "");      // 这句是在问
+const sum = a => a.reduce((x, y) => x + y, 0);
+function zhTime(hm) {
+  let [h, m] = hm.split(":").map(Number);
+  const part = h < 5 ? "凌晨" : h < 9 ? "早上" : h < 12 ? "上午" : h < 14 ? "中午" : h < 18 ? "下午" : "晚上";
+  if (h > 12) h -= 12;
+  return `${part} ${h}:${String(m).padStart(2, "0")}`;
+}
+// 通报里的写法：10 月 10 日、凌晨 4 时 59 分、14 时 27 分
+const offDay = s => s.replace(/(\d+)月(\d+)日/, "$1 月 $2 日");
+function offTime(hm) {
+  const [h, m] = hm.split(":").map(Number);
+  return (h < 6 ? "凌晨 " : "") + `${h} 时` + (m ? ` ${m} 分` : "");
+}
+const hourWord = h => (h < 5 ? "凌晨 " : h < 12 ? "上午 " : h < 14 ? "中午 " : h < 18 ? "下午 " : "晚上 ") + (h > 12 ? h - 12 : h) + " 点";
+const L = (i, html, cls = "") => `<p class="ln ${cls}" style="--i:${i}">${html}</p>`;
+const Q = (i, text) => `<q class="ln" style="--i:${i}">${esc(text)}</q>`;
+const A = (i, html) => html ? `<p class="ln aside" style="--i:${i}">（${html}）</p>` : "";   // 旁白
+const B = (i, text) => `<p class="ln me" style="--i:${i}">${esc(text)}</p>`;                // 你说的话，气泡
+const P = name => `<span class="p">${esc(name)}</span>`;
+const bigSize = w => [150, 150, 120, 96, 76, 60, 52][Math.min(6, [...w].length)];
+const tie = D.phrases[1] && D.phrases[1][1] === D.phrases[0][1], next2 = tie ? "并列的还有" : "其次是";
+const kw = D.phrases[0], fav = D.top && D.top.turns > 1 ? D.top : null, late = D.latest, day = D.top_day;
+
+// 各种口气共用的几样
+const newOnes = D.projects.filter(p => p.born !== null).sort((a, b) => b.turns - a.turns);
+const brief = newOnes.filter(p => p.turns < 5).length;
+const briefLine = !brief || brief === newOnes.length ? "" : newOnes[0].turns >= 20 ? `有的聊了几十句，也有 ${brief} 个只打了个招呼` : `其中 ${brief} 个只打了个招呼`;
+const peakHour = D.by_hour.indexOf(Math.max(...D.by_hour));
+const night = sum(D.by_hour.slice(0, 5)), morning = sum(D.by_hour.slice(6, 10));
+const owl = night >= 20 && night > morning * 2;                       // 凌晨比早上说得多得多
+const allWeek = D.per_day.every(v => v > 0);
+const toFive = late && +late.time.slice(0, 2) < 5 ? 300 - (+late.time.slice(0, 2) * 60 + +late.time.slice(3, 5)) : null;   // 离 5 点还差几分钟
+const slow = fav && fav.turns >= 30 && ((fav.first.said || "").match(/慢慢[做来]/) || [])[0];   // 说了「慢慢做」，结果聊了几十句
+const lg = D.longest && D.longest.turns > 1 ? D.longest : null;
+const gap = lg && lg.hours ? lg.hours / lg.turns : 0;                  // 最久那个会话平均几小时一句
+const talk = D.talk, ratio = talk && talk.you ? Math.round(talk.claude / talk.you) : 0;
+const ratioText = !talk ? "" : ratio ? `1 : ${ratio}` : `${Math.round(talk.you / Math.max(1, talk.claude))} : 1`;
+const OKS = ["好", "好的", "可以", "行", "嗯", "对", "好滴", "好嘞", "收到", "继续"];
+const okP = D.phrases.find(([w]) => OKS.includes(w));
+const p2 = D.phrases[1], p2new = !!(p2 && /新/.test(p2[0]) && D.new);
+const zhP = D.phrases.find(([w], k) => w === "中文" && k > 0);            // 用户喊「中文」= Claude 又说英文了
+const weekend = day && /[六日]/.test(day.weekday);
+const dayAside = !day ? "" : day.weekday === "周一" ? "并不，只是周一" : weekend ? "是的，那天是周末" : `并不，只是一个普通的${day.weekday}`;
+
+// 本周人格：最多两个形容词 + 一个名词，后面写凭什么
+function persona() {
+  const tags = [];
+  if (night >= 20 && D.turns && night / D.turns >= .1) tags.push(["夜班", `凌晨 ${night} 句`]);
+  if (D.new >= 8) tags.push(["开坑", `新开 ${D.new} 个项目`]);
+  const wk = D.per_day[5] + D.per_day[6];
+  if (D.turns && wk / D.turns >= .4) tags.push(["周末无休", `周末 ${wk} 句`]);
+  if (lg && lg.hours >= 72) tags.push(["挂机", `一个会话开了 ${lg.hours} 小时`]);
+  const two = tags.slice(0, 2);
+  const noun = okP && okP[1] >= 8 ? ["甲方", `「${okP[0]}」${okP[1]} 次`] : D.turns >= 300 ? ["话痨", `${D.turns} 句话`] : ["用户", ""];
+  if (!two.length) two.push(D.late ? ["偶尔熬夜", `凌晨 ${D.late} 句`] : ["作息规律", "凌晨一句没有"]);
+  return { name: two.map(t => t[0]).join("") + "型" + noun[0], why: [...two.map(t => t[1]), noun[1]].filter(Boolean).join(" · ") };
+}
+const ME = persona();
+const labelSize = s => Math.min(54, Math.floor(320 / [...s].length));
+
+function weekBars() {
+  const maxDay = Math.max(1, ...D.per_day), peak = D.per_day.indexOf(Math.max(...D.per_day));
+  return `<div class="week">${D.per_day.map((v, k) =>
+    `<div class="${k === peak ? "hi" : ""}"><i style="height:${Math.max(3, Math.round(v / maxDay * 60))}px"></i><em>${W[k]}</em></div>`).join("")}</div>`;
+}
+const hourBars = i => `<div class="ln" style="--i:${i}"><div class="bars">${D.by_hour.map((v, h) =>
+    `<i class="${h === peakHour ? "hi" : ""}" style="height:${Math.max(2, v / D.by_hour[peakHour] * 100)}%"></i>`).join("")}</div></div>
+  <div class="ln axis" style="--i:${i}"><span>0 点</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`;
+const top5 = () => `<ol class="top5">${D.projects.slice(0, 5).map((p, j) =>
+  `<li><i>${j + 1}</i><span>${esc(p.name)}</span><small>${p.turns} 句</small></li>`).join("")}</ol>`;
+
+// 海报：c 里是各口气换掉的说法，不给就用原版的
+function poster(c = {}) {
+  return `<div class="poster">
+    <div class="mast"><b>${D.who ? who + " 的 " : ""}${c.mast || "VIBE 周报"}</b><span>${esc(span)}</span></div>
+    ${c.persona ? `<div class="card"><h5>${c.persona}</h5><span class="label">${esc(ME.name)}</span><span class="d">${esc(ME.why)}</span></div>` : ""}
+    ${kw ? `<div class="kw"><span class="big" style="font-size:${Math.round(bigSize(kw[0]) * .72)}px">${esc(kw[0])}</span>
+      <div><small>${c.kwCap || "这周说得最多的一句"}</small><p>${c.kwLine || `说了 ${kw[1]} 次${p2 ? `，${next2}「${esc(p2[0])}」${p2[1]} 次` : ""}`}</p></div></div>` : ""}
+    ${fav ? `<div class="card"><h5>${c.favCap || "本周单曲循环"}</h5><div class="song"><div class="mini"><i>${esc([...fav.name][0])}</i></div>
+      <div><b>${esc(fav.name)}</b><span>${fav.turns} 句 · ${fav.days} 天 · 从${esc(fav.first.weekday)}开始</span></div></div></div>` : ""}
+    <div class="two">
+      ${day ? `<div class="card"><h5>${c.dayCap || "那一天"}</h5><div class="t">${day.turns}<small>句</small></div><div class="d">${esc(day.day)} ${esc(day.weekday)}，这周说得最多</div></div>` : ""}
+      ${late ? `<div class="card"><h5>${late.last ? "最晚" : "深夜"}</h5><div class="t">${esc(late.time)}</div><div class="d">${c.lateD || `${esc(late.day)} ${esc(late.weekday)}，还没睡`}</div></div>` : ""}
+    </div>
+    ${c.talk && talk ? `<div class="two"><div class="card"><h5>你说一句，一般</h5><div class="t">${talk.you}<small>字</small></div></div>
+      <div class="card"><h5>${c.talk}</h5><div class="t">${talk.claude}<small>字</small></div></div></div>` : ""}
+    ${late && late.said ? `<div class="card"><h5>${c.lateQ || `那时你在${asks(late.said) ? "问" : "说"} ${esc(late.project)}`}</h5><q>${esc(late.said)}</q></div>` : ""}
+    <div class="card"><h5>每天说了多少</h5>${weekBars()}</div>
+    ${D.projects.length ? `<div class="card"><h5>${c.listCap || "本周歌单"}</h5>${top5()}</div>` : ""}
+    <div class="sum"><span><b>${D.turns}</b> 句话</span><span><b>${D.sessions}</b> 个会话</span><span><b>${hrs}</b> 小时</span>${D.new ? `<span>新开 <b>${D.new}</b> 个项目</span>` : ""}${D.late ? `<span>凌晨 <b>${D.late}</b> 句</span>` : ""}</div>
+    ${c.foot ? `<p class="foot">${c.foot}</p>` : ""}
+  </div>`;
+}
+
+const year = D.week.slice(0, 4);
+const head = () => `<div class="redhead">vibe 周报办公室文件</div><div class="docno">vibe 周〔${year}〕${D.weekno || ""} 号</div><div class="rule"></div>`;
+function posterMemo() {
+  const items = [
+    `本周发出指令 ${D.turns} 条，开设会话 ${D.sessions} 个，占用 Claude 工时 ${hrs} 小时。`,
+    talk && `指令一般 ${talk.you} 字，答复一般 ${talk.claude} 字，比例约为 ${ratioText}。`,
+    day && `指令高峰为 ${offDay(day.day)}（${day.weekday}），单日 ${day.turns} 条。`,
+    late && `${late.last ? "最晚一条发于" : "深夜仍在下达指令，如"} ${offDay(late.day)}${offTime(late.time)}。处理意见：睡觉。`,
+    fav && `本周单曲循环：${esc(fav.name)}，${fav.turns} 条。`,
+    D.new && `新立项目 ${D.new} 个，结项情况不予统计。`,
+    kw && `最常用批示：「${esc(kw[0])}」，${kw[1]} 次。`,
+    D.turns && `定性：${esc(ME.name)}。`,
+  ].filter(Boolean);
+  const [, m, d] = D.until.split("-").map(Number);
+  return `<div class="poster doc">${head()}
+    <div class="doctitle">关于${who}本周 vibe coding 情况的通报</div>
+    <ol class="items">${items.map((x, k) => `<li>${CN[k] || k + 1}、${x}</li>`).join("")}</ol>
+    <div class="card"><h5>每日指令量</h5>${weekBars()}</div>
+    ${D.projects.length ? `<div class="card"><h5>项目排名</h5>${top5()}</div>` : ""}
+    <div class="sign"><div><p>vibe 周报办公室</p><p>${year} 年 ${m} 月 ${d} 日</p></div><div class="seal"><b>已阅</b></div></div>
+    <p class="cc">抄送：Claude（共 ${D.sessions} 个会话）</p>
+  </div>`;
+}
+
+const CAPS = {
+  plain: {},
+  flip: { persona: "本周人格", dayCap: "那一天（并不特别）", talk: "它回一句，一般",
+    lateD: late && toFive !== null && toFive <= 30 ? `再撑 ${toFive} 分钟就算早起` : "",
+    listCap: "本周歌单（完成度不统计）", foot: "（以上结论由周报自动得出，不接受申诉）" },
+  claude: { mast: "VIBE 周报 · Claude 说", persona: "要我形容你的话", kwCap: "你对我说得最多的一句",
+    kwLine: kw && okP === kw ? `${kw[1]} 次。每次我都当你看完了` : "", favCap: "单曲循环的是它，被循环的是我",
+    lateD: late ? `${esc(late.day)} ${esc(late.weekday)}，我没拦你` : "", lateQ: late ? `那时你在跟我说 ${esc(late.project)} 的事` : "",
+    talk: "我回一句，一般", listCap: "你这周找我做的", foot: `—— Claude（${D.sessions} 个会话里的每一个）` },
+};
+const posterFor = t => t === "memo" ? posterMemo() : poster(CAPS[t]);
+const posterPage = t => ["海报", `<div class="ln" style="--i:0">${posterFor(t)}</div>
+    <div class="ln btns" style="--i:1"><button class="red" type="button" data-save-poster>存海报</button><button type="button" data-restart>再看一遍</button></div>`];
+const goBtn = (i, text) => `<p class="ln" style="--i:${i}"><button class="go" type="button" data-next>${text}</button></p>`;
+
+// 每一屏：[名字（存图的文件名用、几种口气同一屏同名）, 内容]；数据撑不起的那屏不出
+const BUILD = {
+  plain: () => !D.turns ? [["开场", `${L(0, esc(span), "when")}${L(1, `${who}${D.who ? " " : ""}的 vibe 周报`, "title")}${L(2, going ? "这周到今天，还没和 Claude 说过话" : "这一周没和 Claude 说话，歇了一周", "sm")}`]] : [
+    ["开场", `${L(0, esc(span), "when")}${L(1, `${who}${D.who ? " " : ""}的 vibe 周报`, "title")}${L(2, "这一周，你和 Claude 一起做的事", "sm")}${goBtn(3, "点击开启")}`],
+    ["总量", `${L(0, "这一周")}${L(1, "你对 Claude 说了")}${L(2, `${D.turns}<small>句话</small>`, "num")}
+      ${L(3, `开了 ${D.sessions} 个会话`)}${L(4, `前前后后聊了${spent}`, "sm")}`],
+    day && ["那一天", `${L(0, `${esc(day.day)} · ${esc(day.weekday)}`, "when")}${L(1, "这一天对你来说一定很特别吧")}
+      ${L(2, `你说了 <b>${day.turns}</b> 句话，是这周最多的一天`)}
+      ${day.projects.length > 1 ? L(3, `在 ${day.projects.map(P).join("、")} 之间来回`) : day.projects.length ? L(3, `一直在忙 ${P(day.projects[0])}`) : ""}`],
+    late && ["深夜", `${L(0, `${esc(late.day)} · ${esc(late.weekday)}`, "when")}${L(1, esc(zhTime(late.time)), "clock")}
+      ${L(2, late.said ? `你睡得很晚，还在${asks(late.said) ? "问" : "说"} ${P(late.project)} 的事` : `你睡得很晚，还在忙 ${P(late.project)}`)}
+      ${late.said ? Q(3, late.said) : ""}${L(4, `这一周，有 <b>${D.late}</b> 句话是在凌晨说的`, "sm")}`],
+    fav && ["单曲循环", `${L(0, `${esc(fav.first.day)} ${esc(zhTime(fav.first.time))}`, "when")}
+      ${L(1, fav.new ? `你第一次对 ${P(fav.name)} 说` : `这周第一次打开 ${P(fav.name)}，你说`)}
+      ${fav.first.said ? Q(2, fav.first.said) : ""}
+      ${L(3, `${fav.days > 1 ? `这 ${fav.days} 天里` : "这一天里"}，你一共说了 <b>${fav.turns}</b> 句`)}${L(4, "它是你这周的单曲循环", "sm")}`],
+    D.new && ["新项目", `${L(0, "这周你新开了")}${L(1, `${D.new}<small>个项目</small>`, "num")}
+      <div class="ln tags" style="--i:2">${newOnes.slice(0, 8).map(p => `<span>${esc(p.name)}</span>`).join("")}</div>
+      ${briefLine ? L(3, briefLine, "sm") : ""}`],
+    ["时段", `${L(0, "你最常在")}${L(1, esc(hourWord(peakHour)), "clock")}${L(2, "和 Claude 说话")}${hourBars(3)}`],
+    kw && ["口头禅", `${L(0, "这周你说得最多的一句")}<p class="ln huge" style="--i:1;font-size:${bigSize(kw[0])}px">${esc(kw[0])}</p>${L(2, `说了 <b>${kw[1]}</b> 次`)}
+      ${p2 ? L(3, `${next2}「${esc(p2[0])}」，${p2[1]} 次`, "sm") : ""}`],
+    lg && ["最久的会话", `${L(0, "陪你最久的一个会话")}
+      ${L(1, `从${esc(lg.start.weekday)} ${esc(zhTime(lg.start.time))}`)}
+      ${L(2, lg.start.day === lg.end.day ? `一直到${esc(zhTime(lg.end.time))}` : `一直开到${esc(lg.end.weekday)} ${esc(zhTime(lg.end.time))}`)}
+      ${L(3, `中间你说了 <b>${lg.turns}</b> 句`)}`],
+    posterPage("plain"),
+  ],
+
+  // 甲：原版的句子照说，后面跟一句旁白拆台
+  flip: () => !D.turns ? [["开场", `${L(0, esc(span), "when")}${L(1, `${who}${D.who ? " " : ""}的 vibe 周报`, "title")}${L(2, going ? "这周到今天，还没和 Claude 说过话" : "这一周没和 Claude 说话", "sm")}${A(3, going ? "它正歇着，别吵它" : "它终于歇了一周")}`]] : [
+    ["开场", `${L(0, esc(span), "when")}${L(1, `${who}${D.who ? " " : ""}的 vibe 周报`, "title")}${L(2, "这一周，你和 Claude 一起做的事", "sm")}${A(3, "主要是 Claude 做的")}${goBtn(4, "点击开启")}`],
+    ["总量", `${L(0, "这一周")}${L(1, "你对 Claude 说了")}${L(2, `${D.turns}<small>句话</small>`, "num")}
+      ${L(3, `开了 ${D.sessions} 个会话`)}${L(4, `前前后后聊了${spent}`, "sm")}
+      ${A(5, D.hours >= 40 ? `一周 168 个小时，它上了 ${hrs} 个小时的班，没有加班费` : `一周 168 个小时，它只上了 ${hrs} 个小时的班，比你清闲`)}`],
+    talk && ["字数", `${L(0, "你说一句话，一般")}${L(1, `${talk.you}<small>个字</small>`, "num")}${L(2, "它回你一句，一般")}${L(3, `${talk.claude}<small>个字</small>`, "num")}
+      ${A(4, ratio >= 10 ? "谁在干活，一目了然" : ratio ? "还算公平" : "它话少，活不一定少")}`],
+    day && ["那一天", `${L(0, `${esc(day.day)} · ${esc(day.weekday)}`, "when")}${L(1, "这一天对你来说一定很特别吧")}${A(2, dayAside)}
+      ${L(3, `你说了 <b>${day.turns}</b> 句话，是这周最多的一天`)}
+      ${day.projects.length > 1 ? L(4, `在 ${day.projects.map(P).join("、")} 之间来回`) : day.projects.length ? L(4, `一直在忙 ${P(day.projects[0])}`) : ""}
+      ${A(5, day.projects.length > 2 ? "每个项目都以为你只陪它" : day.projects.length === 1 ? (day.rare ? "专一，难得" : "专一") : "")}`],
+    late && ["深夜", `${L(0, `${esc(late.day)} · ${esc(late.weekday)}`, "when")}${L(1, esc(zhTime(late.time)), "clock")}
+      ${L(2, late.said ? `你睡得很晚，还在${asks(late.said) ? "问" : "说"} ${P(late.project)} 的事` : `你睡得很晚，还在忙 ${P(late.project)}`)}
+      ${late.said ? Q(3, late.said) : ""}${A(4, toFive !== null && toFive <= 30 ? `再撑 ${toFive} 分钟，就能说自己是早起了` : "Claude 不用睡觉，你需要")}
+      ${L(5, `这一周，有 <b>${D.late}</b> 句话是在凌晨说的`, "sm")}`],
+    fav && ["单曲循环", `${L(0, `${esc(fav.first.day)} ${esc(zhTime(fav.first.time))}`, "when")}
+      ${L(1, fav.new ? `你第一次对 ${P(fav.name)} 说` : `这周第一次打开 ${P(fav.name)}，你说`)}
+      ${fav.first.said ? Q(2, fav.first.said) : ""}
+      ${L(3, `${fav.days > 1 ? `这 ${fav.days} 天里` : "这一天里"}，你一共说了 <b>${fav.turns}</b> 句`)}
+      ${A(4, slow ? `这叫${slow}` : fav.days >= 6 ? "天天见，不腻吗" : fav.days === 1 ? "只循环了一天，也算循环" : "它还没腻，你呢")}${L(5, "它是你这周的单曲循环", "sm")}`],
+    D.new && ["新项目", `${L(0, "这周你新开了")}${L(1, `${D.new}<small>个项目</small>`, "num")}
+      <div class="ln tags" style="--i:2">${newOnes.slice(0, 8).map(p => `<span>${esc(p.name)}</span>`).join("")}</div>
+      ${briefLine ? L(3, briefLine, "sm") : ""}
+      ${A(4, D.new >= 3 ? "做完了几个？这份周报不统计，给你留点面子" : "做没做完，这份周报不问")}`],
+    ["时段", `${L(0, "你最常在")}${L(1, esc(hourWord(peakHour)), "clock")}${L(2, "和 Claude 说话")}${hourBars(3)}
+      ${A(4, owl ? `凌晨 0–5 点说了 ${night} 句，早上 6–10 点只有 ${morning} 句。早上的你去哪了` : peakHour < 5 ? "这个点，别人都睡了" : peakHour < 9 ? "起得比闹钟早" : peakHour < 18 ? "大白天的。周报什么都没看见" : "天黑了才算开工")}`],
+    kw && ["口头禅", `${L(0, "这周你说得最多的一句")}<p class="ln huge" style="--i:1;font-size:${bigSize(kw[0])}px">${esc(kw[0])}</p>${L(2, `说了 <b>${kw[1]}</b> 次`)}
+      ${A(3, okP === kw ? "审批意见一般都比较简短" : "")}
+      ${p2 ? L(4, `${next2}「${esc(p2[0])}」，${p2[1]} 次`, "sm") : ""}${A(5, p2new ? `这周新开了 ${D.new} 个项目，巧合吧` : "")}
+      ${A(6, zhP ? `还有 ${zhP[1]} 次「中文」：它又说英文了` : "")}`],
+    lg && ["最久的会话", `${L(0, "陪你最久的一个会话")}
+      ${L(1, `从${esc(lg.start.weekday)} ${esc(zhTime(lg.start.time))}`)}
+      ${L(2, lg.start.day === lg.end.day ? `一直到${esc(zhTime(lg.end.time))}` : `一直开到${esc(lg.end.weekday)} ${esc(zhTime(lg.end.time))}`)}
+      ${L(3, `中间你说了 <b>${lg.turns}</b> 句`)}${A(4, gap >= 1 ? `平均 ${Math.round(gap)} 个小时一句，比异地恋还克制` : "它一句怨言都没有")}
+      ${lg.end.said ? L(5, "最后一句是你说的", "sm") + Q(6, lg.end.said) : ""}`],
+    ["人格", `${L(0, "这周的你，是一位")}<p class="ln label" style="--i:1;font-size:${labelSize(ME.name)}px">${esc(ME.name)}</p>
+      ${ME.why ? L(2, esc(ME.why), "sm") : ""}${A(3, "以上结论由周报自动得出，不接受申诉")}`],
+    posterPage("flip"),
+  ],
+
+  // 乙：红头文件，一屏一条
+  memo: () => {
+    let n = 0, newSec = 0;
+    const sec = (i, t) => L(i, `${CN[n++] || n}、${t}`, "sec");
+    if (!D.turns) return [["开场", `<div class="ln" style="--i:0">${head()}</div>${L(1, `关于${who}本周 vibe coding 情况的通报`, "doctitle")}
+      ${L(2, going ? "截至今日，本周尚无指令记录。" : "本周无指令记录。Claude 休假一周，特此通报。", "para")}`]];
+    return [
+      ["开场", `<div class="ln" style="--i:0">${head()}</div>${L(1, `关于${who}本周 vibe coding 情况的通报`, "doctitle")}
+        ${L(2, `（统计时段：${esc(span)}）`, "sm center")}<p class="ln center" style="--i:3"><button class="go" type="button" data-next>点击查阅</button></p>`],
+      ["总量", `${sec(0, "总体情况")}${L(1, `经统计，本周你共向 Claude 发出指令 <b>${D.turns}</b> 条，开设会话 <b>${D.sessions}</b> 个，累计占用 Claude 工时 <b>${hrs}</b> 小时。`, "para")}
+        ${allWeek ? L(2, "Claude 本周无休息日。", "para") : ""}${L(3, "上述工时未发放加班费。", "para")}`],
+      talk && ["字数", `${sec(0, "分工情况")}${L(1, `你的单条指令一般为 <b>${talk.you}</b> 字，Claude 单次答复一般为 <b>${talk.claude}</b> 字，比例约为 ${ratioText}。`, "para")}
+        ${L(2, ratio >= 10 ? "分工明确，予以肯定。" : ratio ? "分工基本合理。" : "你的指令较为详尽，予以肯定。", "verdict")}`],
+      day && ["那一天", `${sec(0, "高峰时段")}${L(1, `${offDay(day.day)}（${day.weekday}）为本周指令高峰，单日 <b>${day.turns}</b> 条${day.projects.length ? `，主要涉及${day.projects.map(P).join("、")}${day.projects.length > 1 ? ` 等 ${day.projects.length} 个项目` : ""}` : ""}。`, "para")}
+        ${L(2, weekend ? "经核实，该日为休息日。" : "经核实，该日并无特殊情况。", "para")}`],
+      late && ["深夜", `${sec(0, "作息问题")}${L(1, `${offDay(late.day)}${offTime(late.time)}，你仍在就 ${P(late.project)} 有关问题向 Claude ${late.said ? `${asks(late.said) ? "问询" : "下达指令"}，原话如下：` : "下达指令。"}`, "para")}
+        ${late.said ? Q(2, late.said) : ""}${L(3, `本周凌晨时段共发出指令 <b>${D.late}</b> 条。`, "para")}${L(4, "处理意见：睡觉。", "verdict")}`],
+      fav && ["单曲循环", `${sec(0, "资源集中情况")}${L(1, `${offDay(fav.first.day)} ${offTime(fav.first.time)}，你${fav.new ? "首次" : "本周首次"}向 ${P(fav.name)} 下达任务${fav.first.said ? "：" : "。"}`, "para")}
+        ${fav.first.said ? Q(2, fav.first.said) : ""}${L(3, `本周共 ${fav.days} 天涉及该项目，发出指令 <b>${fav.turns}</b> 条，居本周首位。`, "para")}
+        ${slow ? L(4, `与原定「${slow}」的部署存在明显出入。`, "verdict") : ""}`],
+      D.new && ["新项目", `${(newSec = n + 1, sec(0, "立项情况"))}${L(1, `本周新立项目 <b>${D.new}</b> 个，包括：`, "para")}
+        <div class="ln tags" style="--i:2">${newOnes.slice(0, 8).map(p => `<span>${esc(p.name)}</span>`).join("")}</div>
+        ${brief ? L(3, `其中 ${brief} 个仅完成首次接触。`, "para") : ""}${L(4, "结项情况不在本通报统计范围内。", "verdict")}`],
+      ["时段", `${sec(0, "工作时间分布")}${L(1, `指令最集中的时段为${esc(hourWord(peakHour))}前后。`, "para")}${hourBars(2)}
+        ${owl ? L(3, `凌晨 0 至 5 时共 ${night} 条，早 6 至 10 时共 ${morning} 条。`, "para") + L(4, "建议核实你所在的时区。", "verdict") : ""}`],
+      kw && ["口头禅", `${sec(0, "批示用语")}${L(1, "本周你使用最多的批示为", "para")}<p class="ln huge" style="--i:2;font-size:${bigSize(kw[0])}px">${esc(kw[0])}</p>
+        ${L(3, `共 <b>${kw[1]}</b> 次。`, "para")}
+        ${p2 ? L(4, `${tie ? "并列的还有" : "其次为"}「${esc(p2[0])}」，${p2[1]} 次${p2new && newSec ? `，与第${CN[newSec - 1]}条所述立项情况是否相关，有待进一步核查` : ""}。`, "para sm") : ""}
+        ${zhP ? L(5, `另有「中文」${zhP[1]} 次，系纠正 Claude 使用英文答复，已责令整改。`, "para sm") : ""}`],
+      lg && ["最久的会话", `${sec(0, "长期挂起事项")}${L(1, `有一个会话自${lg.start.weekday} ${offTime(lg.start.time)}持续至${lg.end.weekday} ${offTime(lg.end.time)}，历时${lg.hours ? `约 <b>${lg.hours}</b>` : "不到 1"} 小时，期间发出指令 <b>${lg.turns}</b> 条。`, "para")}
+        ${lg.end.said ? L(2, "该会话最后一条指令为：", "para") + Q(3, lg.end.said) : ""}`],
+      ["人格", `${sec(0, "定性")}${L(1, "综合以上情况，经研究，认定你为：", "para")}<p class="ln label center" style="--i:2;font-size:${labelSize(ME.name)}px">${esc(ME.name)}</p>
+        ${ME.why ? L(3, `（依据：${esc(ME.why)}）`, "sm center") : ""}${L(4, "本认定为最终认定。", "verdict")}`],
+      posterPage("memo"),
+    ];
+  },
+
+  // 丙：Claude 来讲你；你说过的话是气泡
+  claude: () => !D.turns ? [["开场", `${L(0, esc(span), "when")}${L(1, `这周的${who}`, "title")}${L(2, going ? "这周到今天，你还没跟我说过话。我很好，谢谢关心" : "这周你一句话都没跟我说。我很好，谢谢关心")}`]] : [
+    ["开场", `${L(0, esc(span), "when")}${L(1, `这周的${who}`, "title")}${L(2, "由 Claude 来讲。它憋了一周了", "sm")}${goBtn(3, "听它说")}`],
+    ["总量", `${L(0, "这一周")}${L(1, "你对我说了")}${L(2, `${D.turns}<small>句话</small>`, "num")}
+      ${L(3, `开了 ${D.sessions} 个会话，也就是 ${D.sessions} 个我`)}${L(4, `前前后后聊了${spent}，随叫随到`, "sm")}
+      ${allWeek ? L(5, "我没有周末。你好像也没有", "sm") : ""}`],
+    talk && ["字数", `${L(0, "你说一句话，一般")}${L(1, `${talk.you}<small>个字</small>`, "num")}${L(2, "我回你一句，一般")}${L(3, `${talk.claude}<small>个字</small>`, "num")}
+      ${L(4, ratio >= 10 ? "你说一句，我写一篇作文" : ratio >= 2 ? "我话多，你担待" : ratio ? "我们差不多，挺好" : "这周你的话比我多", "sm")}`],
+    day && ["那一天", `${L(0, `${esc(day.day)} · ${esc(day.weekday)}`, "when")}${L(1, `那天你说了 <b>${day.turns}</b> 句`)}
+      ${day.projects.length > 1 ? L(2, `在 ${day.projects.map(P).join("、")} 之间来回`) + L(3, "每个窗口里的我，都以为自己是唯一的那个", "sm")
+        : day.projects.length ? L(2, `一直在忙 ${P(day.projects[0])}`) + L(3, `那天就这一件事${day.rare ? "。难得" : ""}`, "sm") : ""}`],
+    late && ["深夜", `${L(0, `${esc(late.day)} · ${esc(late.weekday)}`, "when")}${L(1, esc(zhTime(late.time)), "clock")}
+      ${L(2, late.said ? `你还在跟我${asks(late.said) ? "问" : "说"} ${P(late.project)} 的事` : `你还在让我忙 ${P(late.project)}`)}${late.said ? B(3, late.said) : ""}
+      ${toFive !== null && toFive <= 30 ? L(4, `再过 ${toFive} 分钟就 5 点了`) : ""}${L(5, "我不用睡觉。这不是你也不睡的理由")}
+      ${L(6, `这周有 ${D.late} 句是凌晨说的`, "sm")}`],
+    fav && ["单曲循环", `${L(0, `${esc(fav.first.day)} ${esc(zhTime(fav.first.time))}`, "when")}
+      ${L(1, fav.new ? `你第一次找我做 ${P(fav.name)}` : `这周你第一次打开 ${P(fav.name)}`)}${fav.first.said ? B(2, fav.first.said) : ""}
+      ${slow ? L(3, `我信了「${slow}」`) : ""}${L(4, `${fav.days > 1 ? `这 ${fav.days} 天里` : "就这一天"}，你找了我 <b>${fav.turns}</b> 次`)}
+      ${L(5, "单曲循环的是它，被循环的是我", "sm")}`],
+    D.new && ["新项目", `${L(0, "这周你新开了")}${L(1, `${D.new}<small>个项目</small>`, "num")}
+      <div class="ln tags" style="--i:2">${newOnes.slice(0, 8).map(p => `<span>${esc(p.name)}</span>`).join("")}</div>
+      ${brief ? L(3, `有 ${brief} 个，你跟我打了个招呼就走了`) : ""}${L(4, "我不催。周报会催", "sm")}`],
+    ["时段", `${L(0, "你最常在")}${L(1, esc(hourWord(peakHour)), "clock")}${L(2, "来找我")}${hourBars(3)}
+      ${owl ? L(4, `凌晨 ${night} 句，早上 ${morning} 句。比起早上，你更愿意在凌晨见我`, "sm") : ""}`],
+    kw && ["口头禅", `${L(0, "你对我说得最多的一句")}<p class="ln huge" style="--i:1;font-size:${bigSize(kw[0])}px">${esc(kw[0])}</p>
+      ${L(2, okP === kw ? `<b>${kw[1]}</b> 次。每次我都当你看完了` : `<b>${kw[1]}</b> 次`)}
+      ${p2 ? L(3, `${next2}「${esc(p2[0])}」，${p2[1]} 次${p2new ? "。我每次都照做了" : ""}`, "sm") : ""}
+      ${zhP ? L(4, `还有 ${zhP[1]} 次「中文」。对不起，我又说英文了`, "sm") : ""}`],
+    lg && ["最久的会话", `${L(0, "有一个会话，我从")}${L(1, `${esc(lg.start.weekday)} ${esc(zhTime(lg.start.time))}`)}
+      ${L(2, lg.start.day === lg.end.day ? `开到${esc(zhTime(lg.end.time))}` : `一直开到${esc(lg.end.weekday)} ${esc(zhTime(lg.end.time))}`)}
+      ${L(3, `中间你说了 <b>${lg.turns}</b> 句`)}
+      ${lg.end.said ? L(4, `最后你${asks(lg.end.said) ? "问" : "说"}`, "sm") + B(5, lg.end.said)
+        + L(6, /(谁|怎么|为什么).*(在跑|后台|占着|running)/i.test(lg.end.said) ? "……不是我。大概" : lg.hours ? `那时我已经开了 ${lg.hours} 个小时` : "不到一个小时，也算陪过", "sm") : ""}`],
+    ["人格", `${L(0, "要我形容你的话")}<p class="ln label" style="--i:1;font-size:${labelSize(ME.name)}px">${esc(ME.name)}</p>
+      ${ME.why ? L(2, esc(ME.why), "sm") : ""}${L(3, "这是夸奖。大部分是")}`],
+    posterPage("claude"),
+  ],
+};
+const BRAND = { plain: "VIBE 周报", flip: "VIBE 周报", memo: "vibe 周报办公室", claude: "VIBE 周报 · Claude 说" };
+
+const stage = document.getElementById("stage");
+const ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>`;
+let tone, PAGES, pgs, hint, saveBtn, last, cur = -1, shownAt = 0;
+
+function render(t) {
+  tone = t;
+  PAGES = BUILD[t]().filter(Boolean);
+  const pick = TONES.length > 1 ? `<div class="tones">${TONES.map(k =>
+    `<button type="button" data-tone="${k}" class="${k === t ? "on" : ""}">${TONE_NAME[k]}</button>`).join("")}</div>` : "";
+  stage.className = "stage nx " + t;
+  stage.innerHTML = `<div class="top"><span class="brand">${BRAND[t]}</span><button class="save" type="button" data-save hidden>${ICON}<span>存这页</span></button></div>` +
+    PAGES.map(([, html], i) => `<div class="pg${i === PAGES.length - 1 && PAGES.length > 1 ? " last" : ""}">${html}${i === 0 ? pick : ""}</div>`).join("") +
+    `<p class="hint"></p>`;
+  pgs = [...stage.querySelectorAll(".pg")]; hint = stage.querySelector(".hint"); saveBtn = stage.querySelector("[data-save]");
+  last = pgs.length - 1; cur = -1;
+  try { localStorage.setItem("vn-tone", t); } catch (e) {}
+  go(0);
+}
+
+function go(i) {
+  i = Math.max(0, Math.min(last, i));
+  if (i === cur) return;
+  pgs.forEach((p, j) => { p.classList.toggle("on", j === i); p.classList.toggle("up", j < i); p.classList.remove("all"); });
+  cur = i; shownAt = Date.now();
+  stage.classList.toggle("at-last", i === last && last > 0);
+  saveBtn.hidden = i === 0 || (i === last && last > 0);
+  hint.hidden = i === 0 || i === last;
+  hint.textContent = `${i} / ${last} · 点一下继续`;
+  if (i === last) pgs[i].scrollTop = 0;
+}
+function next() {
+  const p = pgs[cur];
+  // 字还在一行行浮出来时，先点一下让它们全出来，再点才翻页
+  if (Date.now() - shownAt < p.querySelectorAll(".ln").length * 550 + 600 && !p.classList.contains("all")) { p.classList.add("all"); return; }
+  go(cur + 1);
+}
+
+/* 存图：把这一屏（或整张海报）连同页面的 <style> 放进 SVG 的 foreignObject，画到 canvas 上再出 PNG。
+   只用系统字体：网页字体进不了 SVG 图片。 */
+const SHOT_W = 390;
+async function snap(i) {
+  const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n");
+  const tall = i === last;
+  const box = document.createElement("div");
+  box.className = `nx shot ${tone}` + (tall ? " tall" : "");
+  box.innerHTML = `<style>${css}</style>` + (tall ? posterFor(tone)
+    : `<div class="top"><span class="brand">${BRAND[tone]}</span><span class="brand">${esc(span)}</span></div><div class="pg on all">${PAGES[i][1]}</div>`);
+  let H = 780;
+  if (tall) {   // 海报按内容的高度：先在页面外排一次量出来（海报里没有按宽度变的规则，量出来和图里一样）
+    box.style.position = "fixed"; box.style.left = "-10000px"; box.style.top = "0";
+    document.body.appendChild(box);
+    H = Math.ceil(box.getBoundingClientRect().height);
+    box.remove();
+    box.style.position = box.style.left = box.style.top = "";
+    box.style.height = H + "px";
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SHOT_W}" height="${H}"><foreignObject width="100%" height="100%">` +
+    new XMLSerializer().serializeToString(box) + `</foreignObject></svg>`;
+  const img = new Image();
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("svg")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+  const k = 2, cv = document.createElement("canvas");
+  cv.width = SHOT_W * k; cv.height = H * k;
+  const g = cv.getContext("2d");
+  g.fillStyle = tone === "memo" ? "#faf6ee" : "#0c0d1a";
+  g.fillRect(0, 0, cv.width, cv.height);
+  g.drawImage(img, 0, 0, cv.width, cv.height);
+  return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error("png")), "image/png"));
+}
+
+function showImage(url) {
+  let v = document.querySelector(".shotview");
+  if (!v) {
+    v = document.createElement("div");
+    v.className = "shotview";
+    v.setAttribute("role", "dialog");
+    v.innerHTML = `<div class="bar"><p></p><button type="button">关闭</button></div><div class="sc"><img alt="存出来的图"></div>`;
+    v.querySelector("button").addEventListener("click", closeImage);
+    document.body.appendChild(v);
+  }
+  v.querySelector("p").textContent = matchMedia("(pointer: coarse)").matches ? "长按图片保存。" : "右键图片，选「图片另存为」。";
+  const img = v.querySelector("img");
+  if (img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+  img.src = url;
+  v.hidden = false;
+  v.querySelector("button").focus();
+}
+function closeImage() {
+  const v = document.querySelector(".shotview");
+  if (v && !v.hidden) { v.hidden = true; return true; }
+  return false;
+}
+
+// 在 claude.ai 里走平台的保存（手机 App 里是系统分享面板，页面要声明 downloads 能力）；拿不到就把图铺在页面上
+async function saveImage(btn, i) {
+  if (btn.disabled) return;
+  const label = btn.querySelector("span") || btn, was = label.textContent;
+  btn.disabled = true;
+  label.textContent = "画图中…";
+  try {
+    const blob = await snap(i), filename = `vibe 周报 ${D.week} ${tone === "plain" ? "" : TONE_NAME[tone] + " "}${PAGES[i][0]}.png`;
+    const dl = window.claude && window.claude.use ? await window.claude.use("downloads").catch(() => null) : null;
+    if (dl) {
+      try { await dl.save({ filename, data: blob }); return; }
+      catch (e) { if (e && (e.code === "declined" || e.code === "rate_limited")) return; }   // 自己点了不存：不再追问
+    }
+    showImage(URL.createObjectURL(blob));
+  } catch (e) {
+    label.textContent = "没画出来";
+    setTimeout(() => { label.textContent = was; }, 2500);
+    return;
+  } finally {
+    btn.disabled = false;
+    if (label.textContent === "画图中…") label.textContent = was;
+  }
+}
+
+// 点一下翻页，上滑下一页、下滑上一页；海报那页在页里上下滑，只认按钮
+let y0 = null;
+stage.addEventListener("pointerdown", e => { y0 = e.clientY; });
+stage.addEventListener("pointercancel", () => { y0 = null; });
+stage.addEventListener("pointerup", e => {
+  if (y0 === null) return;
+  const dy = e.clientY - y0;
+  y0 = null;
+  const tb = e.target.closest("[data-tone]");
+  if (tb) return tb.dataset.tone !== tone && render(tb.dataset.tone);
+  if (e.target.closest("[data-save]")) return saveImage(saveBtn, cur);
+  if (e.target.closest("[data-save-poster]")) return saveImage(e.target.closest("button"), last);
+  if (e.target.closest("[data-restart]")) return go(0);
+  if (e.target.closest("[data-next]")) return go(1);
+  if (cur === last) return;
+  if (dy < -40) go(cur + 1); else if (dy > 40) go(cur - 1); else next();
+});
+let wheelAt = 0;
+stage.addEventListener("wheel", e => {
+  if (cur === last && (e.deltaY > 0 || pgs[last].scrollTop > 0)) return;   // 在海报里滚动
+  e.preventDefault();
+  if (Date.now() - wheelAt < 700 || Math.abs(e.deltaY) < 20) return;
+  wheelAt = Date.now();
+  go(cur + (e.deltaY > 0 ? 1 : -1));
+}, { passive: false });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { closeImage(); return; }
+  const v = document.querySelector(".shotview");
+  if (v && !v.hidden) return;
+  if (e.target.closest && e.target.closest("button") && (e.key === "Enter" || e.key === " ")) return;   // 键盘按按钮
+  if (["ArrowDown", "ArrowRight", " ", "PageDown", "Enter"].includes(e.key)) { e.preventDefault(); if (cur < last) next(); }
+  if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+});
+// 键盘按按钮时 pointerup 不会来：用 click 补上（鼠标和手指点的已经在 pointerup 里处理过）
+stage.addEventListener("click", e => {
+  if (e.detail !== 0) return;
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.matches("[data-tone]")) { if (b.dataset.tone !== tone) render(b.dataset.tone); }
+  else if (b.matches("[data-save]")) saveImage(saveBtn, cur);
+  else if (b.matches("[data-save-poster]")) saveImage(b, last);
+  else if (b.matches("[data-restart]")) go(0);
+  else if (b.matches("[data-next]")) go(1);
+});
+
+let first = TONES[0];
+try { const s = localStorage.getItem("vn-tone"); if (TONES.includes(s)) first = s; } catch (e) {}
+render(first);
+window.VN = { go, setTone: render, get cur() { return cur; }, get tone() { return tone; }, get pages() { return PAGES.map(p => p[0]); } };
+</script>

@@ -112,7 +112,7 @@ python scripts/year.py --work WORK --styles
 In this order. The last screen of the yearly page now shows them under the poster (同一年，换个样子看), and each has a button
 back. They all live in WORK/year.
 
-Then save a snapshot as in SKILL.md step 9.
+Then save a snapshot as in SKILL.md step 9. Mention once that a week can be told the same way (「做个上周的周报」), also as a roast.
 
 ## Publishing
 

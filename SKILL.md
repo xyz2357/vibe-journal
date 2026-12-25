@@ -1,14 +1,17 @@
 ---
 name: vibe-journal
-description: Find every project a person has built with AI coding tools and turn the year into a page that tells it one sentence a screen, like a music app's year-end recap (first message, longest silence, latest night, a poster to save), and/or a playful data-driven report in one of 19 styles (mock academic journal, medical check-up, metro map, receipt, almanac, newspaper, award night, stock terminal, court verdict...). Use when the user wants to look back on what they built: a year or month in review, "回顾一下我做过的项目", "做个年度总结 / 年终总结 / 年报 / 月刊", "vibe 学报", "我这一年 vibe coding 都做了啥", "盘点我的点子", or asks for the next monthly issue. Works across projects scattered over many folders and drives. Not for usage or token statistics alone (ccusage-style tools do that) and not for reviewing code quality.
+description: Find every project a person has built with AI coding tools and turn the year into a page that tells it one sentence a screen, like a music app's year-end recap (first message, longest silence, latest night, a poster to save), tell a single week the same way (plain or as a roast), and/or a playful data-driven report in one of 19 styles (mock academic journal, medical check-up, metro map, receipt, almanac, newspaper, award night, stock terminal, court verdict...). Use when the user wants to look back on what they built: a year or month in review, "回顾一下我做过的项目", "做个年度总结 / 年终总结 / 年报 / 月刊", "vibe 学报", "我这一年 vibe coding 都做了啥", "盘点我的点子", "做个周报", "这周我都做了啥", "吐槽版周报", or asks for the next monthly issue. Works across projects scattered over many folders and drives. Not for usage or token statistics alone (ccusage-style tools do that) and not for reviewing code quality.
 ---
 
 # vibe-journal
 
 Turn "everything I made with AI" into something the user is proud of. The skill finds projects on its own, reads them
-cheaply, and makes one of two things from a single data file, or both:
+cheaply, and makes one of these from a single data file, or both:
 - **the yearly page**: the year told one sentence a screen, with the user's own words and a poster (Chinese only);
 - **a style report**: one or several of 19 styles, from a mock journal to a receipt.
+
+There is also **the weekly page** (Chinese only), one week in the same form, plain or with jokes. It has its own short path:
+**when the user wants a week, follow `references/week.md` and skip the flow below.**
 
 Everything runs locally. Nothing is uploaded except a page the user chooses to publish.
 
@@ -25,10 +28,11 @@ scripts/render.py     data.json -> standalone HTML per style, gallery, PDF, shar
 scripts/moments.py    yearly page: what the user said, sorted into places where a story hides -> moments.txt
 scripts/covers.py     yearly page: one picture per project (optional)
 scripts/year.py       yearly page: data.json + your stories.json -> index.html, check.txt
+scripts/week.py       weekly page: finds, counts and builds in one go (references/week.md)
 scripts/check.py      developer check of all templates against demo data
 scripts/open_samples.py  open the bundled sample gallery (examples/gallery/<lang>/, fictional data)
 templates/<style>/    one folder per style: index.html + meta.json (slots, stage)
-references/           schema.md, questions.md, scanner.md, classify.md, styles.md, year.md (the yearly page),
+references/           schema.md, questions.md, scanner.md, classify.md, styles.md, year.md (the yearly page), week.md (the weekly page),
                       other-sources.md (other AI tools, projects kept elsewhere)
 ```
 
@@ -184,8 +188,8 @@ a new project that continues an older family counts as a sequel.
 - Never put file paths, folder names of untitled projects that the user excluded, or `sensitive` flags into a page.
   render.py whitelists fields; keep it that way.
 - Ruins (projects that only survive in session records) are listed by name only.
-- Before anyone but the user sees a page: build it with `--public` or `--share`, then tell the user what it gives away: the
+- Before anyone but the user sees a page: build it with `--public` or `--share` (the weekly page: `references/week.md`, part 4), then tell the user what it gives away: the
   words quoted from them, project names and pictures, the days and hours they work. The data sits in the page's source,
   also what no screen shows. README.md (会用到哪些个人信息) and README.en.md (What personal data it uses) list all of it.
 - WORK holds the user's messages in plain text (all of them in `turns.json`; some in `moments.txt`, `firsts.json`,
-  `check.txt`, `year/`). Never commit it, and say when you deliver that deleting `~/.vibe-journal/` removes all of it.
+  `check.txt`, `year/`; for a week `week.json`). Never commit it, and say when you deliver that deleting `~/.vibe-journal/` removes all of it.

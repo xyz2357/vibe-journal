@@ -136,6 +136,11 @@ class PageTest(unittest.TestCase):
                 pg.evaluate("i => VY.go(i)", i)
                 self.assertLessEqual(pg.evaluate("document.querySelector('.pg.on').scrollWidth"), 360, names[i])
             self.assertGreater(pg.evaluate("VY.snap(VY.last).then(b => b.size)"), 20000)
+            pg.evaluate("i => VY.go(i)", names.index("总量"))
+            pg.wait_for_timeout(500)
+            pg.mouse.click(180, 400)                                        # a tap brings out the lines still to come
+            pg.wait_for_timeout(120)
+            self.assertEqual(pg.evaluate("[VY.pages[VY.cur], Math.min(...[...document.querySelectorAll('.pg.on .ln')].map(e => +getComputedStyle(e).opacity))]"), ["总量", 1])
             pg.goto("about:blank")
             pg.goto(f.as_uri() + "#styles")                                 # where the back button of a style page lands
             self.assertTrue(pg.evaluate("document.querySelector('.pg.on').contains(document.getElementById('styles'))"))

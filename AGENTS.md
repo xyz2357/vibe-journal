@@ -1,20 +1,21 @@
 # For AI agents
 
 This repository is a Claude Code skill. It finds the projects a person built with AI coding tools and makes a yearly recap
-(Chinese) or a report in one of 19 styles (Chinese or English). People read `README.md`; you read this file, then `SKILL.md`.
+(Chinese), a weekly page (Chinese), or a report in one of 19 styles (Chinese or English). People read `README.md`; you read this file, then `SKILL.md`.
 
 ## A user sent you this repository and wants to use it
 
 1. Before installing, tell the user in two or three sentences what it reads and where that goes (README.md, section
-   会用到哪些个人信息, or README.en.md, "What personal data it uses"): their chat history with Claude Code (a yearly
-   page quotes it word for word), project descriptions, git dates, and screenshots of the projects' own web pages, opened
+   会用到哪些个人信息, or README.en.md, "What personal data it uses"): their chat history with Claude Code (the yearly and weekly
+   pages quote it word for word), project descriptions, git dates, and screenshots of the projects' own web pages, opened
    without network; intermediate files with their messages in plain text stay in `~/.vibe-journal/`; what you read
    goes to the model as in any conversation. Go on when they agree.
 2. Install it: `git clone https://github.com/xyz2357/vibe-journal ~/.claude/skills/vibe-journal`
    (Windows: `%USERPROFILE%\.claude\skills\vibe-journal`). If the folder exists, `git pull` in it instead.
 3. Check Python 3.9+. Playwright with Chromium and Pillow are optional (covers, thumbnails, PDF): offer them, and don't
    install them without asking.
-4. You don't need a new session: open `SKILL.md` in the installed folder and follow it from "Flow". Later sessions find the
+4. You don't need a new session: open `SKILL.md` in the installed folder and follow it from "Flow" (for a single week:
+   `references/week.md`). Later sessions find the
    skill by themselves.
 
 ## The user works with other AI tools, or keeps projects all over the computer
@@ -33,12 +34,12 @@ artifacts, hand over the HTML files.
 
 ## Rules that hold everywhere
 
-- Ask before reading the user's words. Choosing the yearly page counts, as long as the question said it quotes them.
+- Ask before reading the user's words. Choosing the yearly or weekly page counts, as long as the question said it quotes them.
 - Quotes and numbers are looked up by the scripts, never typed from memory.
 - Never open `.env` files, keys or credentials while reading projects.
 - Work files belong in `~/.vibe-journal/runs/<date>/`, never inside a repository.
 - Don't publish, push or share a page unless the user asked for that. Before anyone else sees it, build it with `--public` or
-  `--share` and tell the user what it still gives away: quotes, hours, project names, covers, and the data in the page source.
+  `--share` (a week: show the user the names and quotes the script printed, then `--drop`) and tell the user what it still gives away: quotes, hours, project names, covers, and the data in the page source.
 
 ## Files
 
@@ -46,14 +47,15 @@ artifacts, hand over the HTML files.
 |---|---|
 | `SKILL.md` | the flow, step by step |
 | `references/year.md` | the yearly page |
+| `references/week.md` | the weekly page: everything about it is in there |
 | `references/questions.md` | what to ask, and when |
 | `references/styles.md`, `schema.md` | the 19 styles, adding one, the data format |
 | `references/scanner.md`, `classify.md` | reading and sorting the projects |
 | `references/other-sources.md` | other AI tools, projects kept elsewhere |
 | `scripts/` | Python, standard library only unless noted in the file |
-| `templates/<style>/`, `yearly/year.html` | the pages |
+| `templates/<style>/`, `yearly/year.html`, `weekly/week.html` | the pages |
 | `examples/year/` | the author's own 2026, published on purpose: the page, stills, and a film cut from it by hand |
-| `examples/demo`, `gallery`, `screens` | fictional data |
+| `examples/demo`, `gallery`, `screens`, `week` | fictional data |
 
 ## Changing the code
 

@@ -49,6 +49,8 @@ The yearly page takes every message from WORK/turns.json, a list sorted by `t`:
 `t` is in seconds since 1970. `iid` is the project's id in WORK/paths.json, or null when it belongs to none. Start
 `uid` with the tool's name, so you can tell later where a quote came from. Cut `text` at 3000 characters.
 
+This is for the yearly page. The weekly page (`week.md`) reads Claude Code only; say so if the user asks for a week.
+
 1. Run discover.py (with `--codex` for Codex, `--cursor` for Cursor), collect.py, then moments.py once: it writes turns.json
    from Claude Code, `[]` if there is nothing.
 2. Write a small script WORK/add_turns.py that reads the other tool's records and adds its messages. Keep only what the user

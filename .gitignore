@@ -11,12 +11,11 @@ mock/
 CLAUDE.md
 CLAUDE.local.md
 DESIGN.md
-# 每周周报：接在作者自己电脑上的别的工具里
-weekly/
+# 旧的极简周报：接在作者自己电脑上的别的工具里（公开的周报是 weekly/week.html 和 scripts/week.py）
+weekly/*
+!weekly/week.html
 scripts/weekly.py
-scripts/netease.py
 tests/test_weekly*.py
-tests/test_netease.py
 # 别的
 node_modules/
 .env*

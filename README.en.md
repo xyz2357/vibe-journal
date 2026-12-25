@@ -19,6 +19,7 @@ cut separately; the skill does not make videos.)
 - **The yearly page** (Chinese only for now): your first message of the year, the longest silence, the latest night, the
   ideas you kept coming back to, and a few stories that only make sense for you. Every quote is looked up in your history
   and every number is counted.
+- **The weekly page** (Chinese only): one week told the same way, in a plain voice or as a roast.
 - **19 report styles** (Chinese and English) from the same data: a mock academic journal, a medical check-up, a receipt, a
   metro map, a court verdict... Open `examples/gallery/en/index.html` to browse them (fictional data).
 
@@ -72,9 +73,9 @@ It reads your chat history, so read this before you use it.
 | Which files the AI touched (paths only) | `~/.claude/projects/` | telling which project a message was about | always |
 | README, design docs and page titles of your projects | your project folders | one line about each project | always |
 | Dates and author emails of git commits | your home folder, 4 levels deep, and around known projects | counting your own commits | always |
-| **Every message you typed** | the two chat histories above | picking stories, quoting you, counting phrases | for the yearly page; for a report only if you tick it |
+| **Every message you typed** | the two chat histories above | picking stories, quoting you, counting phrases | for the yearly and weekly pages; for a report only if you tick it |
 | Screenshots and web pages in your projects | your project folders | the wall of covers; pages are opened in a browser without network | yearly page only |
-| What the AI answered | `~/.claude/projects/` | how a project came about | only if you tick it |
+| What the AI answered | `~/.claude/projects/` | how a project came about; the weekly page only counts how long its answers are | only if you tick it; counted for the weekly page |
 | Folders opened in Codex or Cursor | their own records | finding more projects | only if you tick it |
 | What you typed in Codex; ChatGPT or DeepSeek chats you exported | Codex's records; the file you give it | counting and quoting those too | only if you ask for it |
 | Names of folders and files on the whole computer, dates and emails of git commits | your drives | finding projects no AI has a record of | only if you ask for it; contents only after you pick |
@@ -85,12 +86,12 @@ your words are not stored and not shown to Claude.
 ### Where it goes
 
 - **Your computer**: everything in between lives in `~/.vibe-journal/`. `runs/<date>/turns.json` holds everything you
-  said this year, and a few files next to it hold excerpts, **all in plain text, and nothing deletes them**. Claude Code keeps full transcripts for 30 days by default; this file stays.
+  said this year, and a few files next to it hold excerpts; a weekly page's `week.json` holds the quotes on it. **All in plain text, and nothing deletes them**. Claude Code keeps full transcripts for 30 days by default; this file stays.
 - **Anthropic**: the scripts run locally and upload nothing. But Claude has to read the project descriptions and a few
   hundred of your messages to write the recap, and those go to the model like anything else in Claude Code, under your
   account's data settings.
 - **Google**: 14 of the 19 report styles load web fonts from Google, which sees the IP address of whoever opens them. The
-  yearly page connects to nothing.
+  yearly and weekly pages connect to nothing.
 - **claude.ai**: only if you ask to publish the page. It stays private until you share it.
 
 ### Before you share a page
@@ -111,6 +112,8 @@ your words are not stored and not shown to Claude.
 - Full file paths are never put into a page.
 - Adult, work and personal projects (finance, health, named people) are flagged. Ask for a version you can share, and their
   names, quotes and covers are left out. The flags are an AI's judgement and **may miss some**.
+- The weekly page has no such step. Before you share one, the AI lists the project names and quotes on it, and leaves out what
+  you say.
 
 So the last check is yours: go through every screen before you send it.
 
